@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { TeamList, type TeamSummary } from './team-list'
-import { NewTeam } from './new-team'
+import { NewTeam, useTeamAdder } from './new-team'
 import { AppBar, Screen } from '@/components/app-shell'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { createClient } from '@/lib/supabase/client'
@@ -53,6 +53,10 @@ export function TeamsScreen() {
     })()
   }, [load])
 
+  // Who may add one here (0299): the people who run the club, and a
+  // coordinator in their own groups. A coach sees the list without it.
+  const adder = useTeamAdder(academy?.id)
+
   if (!academy || !teams) return <ScreenSkeleton />
 
   const active = teams.filter((t) => t.status === 'active').length
@@ -63,10 +67,23 @@ export function TeamsScreen() {
         title="Teams"
         meta={`${active} active · ${academy.name}`}
         back="/admin"
-        action={<NewTeam academyId={academy.id} onCreated={() => load(academy.id)} />}
       />
       <Screen>
         <div className="p-3.5">
+          {/* The first thing on the page (the usability pass, 29 Nov 2026):
+              it was a ＋ in the corner of the bar, which nobody read as
+              "add a team". The same form as the Team tab's. */}
+          {adder && (
+            <div className="mb-3.5">
+              <NewTeam
+                academyId={academy.id}
+                variant="button"
+                label={active === 0 ? 'Add your first team' : '+ Add team'}
+                adder={adder}
+                onCreated={() => load(academy.id)}
+              />
+            </div>
+          )}
           <TeamList teams={teams} />
         </div>
       </Screen>

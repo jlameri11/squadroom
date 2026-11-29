@@ -21,6 +21,9 @@ import { ChildChips, childColour, type Child } from './child-chips'
 import { TrainingBlock, groupTraining } from './training-block'
 import { DEFAULT_TZ } from '@/lib/time'
 import { roleWordFor } from '@/lib/role-word'
+import { HomeLeagueGames } from './home-league'
+import { rememberOrgType, useLeagueGames } from '@/lib/hooks/use-league-games'
+import { NewTeam } from './admin/teams/new-team'
 
 export type HomeEvent = {
   id: string
@@ -187,6 +190,33 @@ function HomeScreen({
   const isLeague = academy.type === 'league'
   const roleWord = isLeague && isStaff ? 'Organiser' : `${role[0].toUpperCase()}${role.slice(1)}`
 
+  // A league's "Coming up" is the league's own games (0298), not the
+  // organisation's events — it has none, and this section said "Nothing in
+  // the next three weeks" under a strip counting nine games this weekend.
+  // Home already knows the organisation's type, so nobody is asked for it.
+  useState(() => rememberOrgType(academy.id, academy.type))
+  const league = useLeagueGames(academy.id)
+
+  // A club with no teams yet: adding the first one is the main thing on Home
+  // for the people who run it (the usability pass, 29 Nov 2026). Asked only
+  // of owners and admins of a club; one head count, no rows.
+  const [teamCount, setTeamCount] = useState<number | null>(null)
+  useEffect(() => {
+    if (!isStaff || isLeague) return
+    let live = true
+    ;(async () => {
+      const { count } = await createClient()
+        .from('teams')
+        .select('id', { count: 'exact', head: true })
+        .eq('academy_id', academy.id)
+        .eq('status', 'active')
+      if (live) setTeamCount(count ?? null)
+    })()
+    return () => {
+      live = false
+    }
+  }, [academy.id, isStaff, isLeague])
+
   // Which child's Saturday this is. Null is everyone, which is the default
   // and what a parent getting the family out the door wants; filtering is for
   // checking one thing. Deliberately NOT remembered between visits — a
@@ -252,7 +282,9 @@ function HomeScreen({
   // no data for costs them no space.
   const panels: Record<SectionId, React.ReactNode> = {
     needs: <NeedsYou jobs={role === 'parent' ? jobs : null} />,
-    upcoming: (
+    upcoming: league.state === 'ready' ? (
+      <HomeLeagueGames data={league.data} onChanged={league.refresh} />
+    ) : league.state === 'loading' ? null : (
           <section className="px-3.5 pb-5 pt-4">
             <div className="sect">
               <span className="eyebrow">Coming up</span>
@@ -349,6 +381,13 @@ function HomeScreen({
         job in two taps, and switches organisation in one.
       */}
       <HomeJobs onJobs={setJobs} />
+
+      {teamCount === 0 && (
+        <section className="px-3.5 pt-4" data-first-team>
+          <NewTeam academyId={academy.id} variant="button" label="Add your first team" />
+          <p className="mt-2 text-center text-xs text-ink-3">Then add its players, and send its link to the families.</p>
+        </section>
+      )}
 
       {/*
         Everything waiting on this person, in one strip. It replaced a

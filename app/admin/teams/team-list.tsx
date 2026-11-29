@@ -28,7 +28,7 @@ export function TeamList({ teams }: { teams: TeamSummary[] }) {
   if (teams.length === 0) {
     return (
       <p className="card p-6 text-center text-sm text-ink-2">
-        No teams yet. Create one with the + above — its channel appears automatically.
+        No teams yet. Add one above — its chat appears automatically.
       </p>
     )
   }

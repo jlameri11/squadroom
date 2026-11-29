@@ -7,6 +7,9 @@ import { AppBar, Screen } from '@/components/app-shell'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { createClient } from '@/lib/supabase/client'
 import { getOrg } from '@/lib/org'
+import { NewTeam, useTeamAdder } from '@/app/admin/teams/new-team'
+import { EnterTeam } from '@/app/competitions/enter-team'
+import { rememberOrgType, useLeagueGames } from '@/lib/hooks/use-league-games'
 
 type Person = {
   profile_id: string
@@ -27,7 +30,7 @@ type Person = {
  */
 export function DirectoryScreen() {
   const [state, setState] = useState<{
-    academy: { id: string; name: string; dm_policy: string }
+    academy: { id: string; name: string; dm_policy: string; type: string }
     me: string
     isStaff: boolean
     people: Person[]
@@ -35,6 +38,13 @@ export function DirectoryScreen() {
   } | null>(null)
   const [failed, setFailed] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [entering, setEntering] = useState(false)
+  // "+ Add team" (0299): owners, admins and coordinators; nobody else is
+  // shown it. A league has no squads of its own — its organiser enters a
+  // team into a competition and a division instead.
+  const isLeague = state?.academy.type === 'league'
+  const adder = useTeamAdder(state && !isLeague ? state.academy.id : null)
+  const league = useLeagueGames(state && isLeague ? state.academy.id : null)
 
   useEffect(() => {
     let live = true
@@ -50,7 +60,7 @@ export function DirectoryScreen() {
 
       const { data: academies } = await supabase
         .from('academies')
-        .select('id, name, dm_policy')
+        .select('id, name, dm_policy, type')
         .order('name')
       // The organisation the browser is showing, else the first by name.
       const academy = academies?.find((a) => a.id === getOrg()) ?? academies?.[0]
@@ -75,6 +85,7 @@ export function DirectoryScreen() {
 
       if (!live) return
       if (!people) return setFailed(true)
+      rememberOrgType(academy.id, academy.type)
 
       setState({
         academy,
@@ -119,6 +130,36 @@ export function DirectoryScreen() {
       />
       <Screen>
         <div className="p-4">
+          {/* The one way to add a team, where people look for teams (the
+              usability pass, 29 Nov 2026): the same form as Admin → Teams
+              and players, landing on the new team ready for its players. */}
+          {!isLeague && adder && (
+            <div className="mb-4" data-team-tab-add>
+              <NewTeam
+                academyId={state.academy.id}
+                variant="button"
+                label={state.teams.length === 0 ? 'Add your first team' : '+ Add team'}
+                adder={adder}
+              />
+              {state.teams.length === 0 && (
+                <p className="mt-2 text-center text-xs text-ink-3">Then add its players, and send its link to the families.</p>
+              )}
+            </div>
+          )}
+          {isLeague && league.state === 'ready' && league.data.can_enter && (
+            <div className="mb-4" data-team-tab-enter>
+              <button
+                onClick={() => setEntering(true)}
+                className="w-full rounded-xl px-4 py-3 text-center font-semibold text-brand-ink"
+                style={{ background: 'var(--brand)' }}
+                data-enter-team-open
+              >
+                + Enter a team
+              </button>
+              <p className="mt-2 text-center text-xs text-ink-3">Into a competition and a division. The club gets a link to claim it.</p>
+            </div>
+          )}
+
           {/*
             Saving twenty families one tap at a time is a thing a coach does
             three times and then stops, spending the season asking the group
@@ -165,6 +206,15 @@ export function DirectoryScreen() {
           />
         </div>
       </Screen>
+
+      {entering && league.state === 'ready' && (
+        <EnterTeam
+          competitions={league.data.competitions}
+          current={league.data.current}
+          onClose={() => setEntering(false)}
+          onEntered={league.refresh}
+        />
+      )}
 
       {adding && (
         <AddContact

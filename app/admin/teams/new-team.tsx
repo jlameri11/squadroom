@@ -27,21 +27,77 @@ const GENDERS: { value: '' | TeamGender; label: string; adult?: boolean }[] = [
   { value: 'women', label: 'Women', adult: true },
 ]
 
+/**
+ * Who may add a team here, and where (0299).
+ *
+ * `all` for the people who run the club (owners, admins, the President and
+ * Secretary); a coordinator gets the age groups and streams they coordinate
+ * and may add a team in those; everyone else — a coach, a team manager, a
+ * Treasurer, a parent, a player — gets null, and the button is not drawn.
+ * The database decides (teams_insert → may_add_team); this is only so the
+ * screen offers what will be accepted. Undefined while it is being asked.
+ */
+export type TeamAdder = { all: true } | { all: false; ageGroups: string[]; streams: string[] }
+
+export function useTeamAdder(academyId: string | null | undefined): TeamAdder | null | undefined {
+  const [adder, setAdder] = useState<TeamAdder | null | undefined>(undefined)
+  useEffect(() => {
+    if (!academyId) return
+    let live = true
+    ;(async () => {
+      const { data } = await createClient().rpc('my_club_access', { p_academy: academyId })
+      if (!live) return
+      const access = data as unknown as { areas?: string[]; scopes?: { role: string; scope_kind: string; stream_id: string | null; age_group: string | null }[] } | null
+      const areas = access?.areas ?? []
+      if (areas.includes('staff') || areas.includes('club')) return setAdder({ all: true })
+      // 'teams' is how two-step is honoured for a coordinator: without it the scopes are not theirs to use.
+      const mine = areas.includes('teams') ? (access?.scopes ?? []).filter((x) => x.role === 'coordinator') : []
+      const ageGroups = mine.filter((x) => x.scope_kind === 'age_group' && x.age_group).map((x) => x.age_group as string)
+      const streams = mine.filter((x) => x.scope_kind === 'stream' && x.stream_id).map((x) => x.stream_id as string)
+      setAdder(ageGroups.length + streams.length > 0 ? { all: false, ageGroups, streams } : null)
+    })()
+    return () => {
+      live = false
+    }
+  }, [academyId])
+  return adder
+}
+
+/**
+ * The one way to add a team: the same form from the Team tab, from Home (a
+ * club with no teams yet) and from Admin → Teams and players. After it is
+ * made the person lands on the new team's page, ready to add players.
+ */
 export function NewTeam({
   academyId,
   onCreated,
+  variant = 'bar',
+  label = '+ Add team',
+  adder,
 }: {
   academyId: string
-  /** Re-reads the list. router.refresh() could be served from the client
-      router cache, so a coach made a team and did not see it. */
+  /** Told once the team exists, before the move to its page. */
   onCreated?: () => void
+  /** 'bar': the ＋ in the app bar. 'button': a full-width button on the page, reading `label`. */
+  variant?: 'bar' | 'button'
+  label?: string
+  /** A coordinator's limits; omitted (or `all`) for the people who run the club. */
+  adder?: TeamAdder | null
 }) {
   const router = useRouter()
+  const limited = adder && !adder.all ? adder : null
+  // A coordinator of age groups only is offered those age groups; one with a
+  // stream may add any age group in it, so the stream is what is asked.
+  const onlyGroups = limited && limited.streams.length === 0 ? limited.ageGroups : null
+  const onlyStreams = limited && limited.ageGroups.length === 0 ? limited.streams : null
+  const categories = onlyGroups
+    ? CATEGORIES.map((c) => ({ ...c, groups: c.groups.filter((g) => onlyGroups.includes(g)) })).filter((c) => c.groups.length > 0)
+    : CATEGORIES
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
-  const [category, setCategory] = useState('junior')
-  const [ageGroup, setAgeGroup] = useState('U8')
-  const [label, setLabel] = useState('')
+  const [category, setCategory] = useState(categories[0]?.id ?? 'junior')
+  const [ageGroup, setAgeGroup] = useState(onlyGroups ? (categories[0]?.groups[0] ?? 'U8') : 'U8')
+  const [ownLabel, setOwnLabel] = useState('')
   const [season, setSeason] = useState(String(new Date().getFullYear()))
   const [gender, setGender] = useState<'' | TeamGender>('')
   const [streamId, setStreamId] = useState('')
@@ -54,11 +110,17 @@ export function NewTeam({
     let live = true
     ;(async () => {
       const { data } = await createClient().from('streams').select('id, name').eq('academy_id', academyId).order('sort_order').order('name')
-      if (live) setStreams((data as { id: string; name: string }[] | null) ?? [])
+      if (!live) return
+      const all = (data as { id: string; name: string }[] | null) ?? []
+      const offered = onlyStreams ? all.filter((st) => onlyStreams.includes(st.id)) : all
+      setStreams(offered)
+      if (onlyStreams && offered[0]) setStreamId((was) => was || offered[0].id)
     })()
     return () => {
       live = false
     }
+    // onlyStreams is derived from `adder`, which does not change while the form is up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [academyId])
 
   async function submit(e: React.FormEvent) {
@@ -67,15 +129,15 @@ export function NewTeam({
     setError(null)
 
     const supabase = createClient()
-    const { error } = await supabase.from('teams').insert({
+    const { data: made, error } = await supabase.from('teams').insert({
       academy_id: academyId,
       name: name.trim(),
       age_group: ageGroup,
       season,
       gender: gender || null,
-      label: label.trim() || null,
+      label: ownLabel.trim() || null,
       stream_id: streamId || null,
-    })
+    }).select('id').single()
 
     setBusy(false)
     if (error) {
@@ -84,13 +146,32 @@ export function NewTeam({
       return setError(
         error.code === '23505'
           ? `You already have a team called “${name.trim()}” this season.`
-          : error.message
+          : error.code === '42501'
+            ? limited
+              ? 'You can add a team only in the age groups or streams you coordinate.'
+              : 'Only the people who run the club can add a team.'
+            : error.message
       )
     }
     setName('')
     setOpen(false)
-    if (onCreated) onCreated()
+    onCreated?.()
+    // Straight to the new team, ready to add players.
+    if (made?.id) router.push(`/admin/teams/${made.id}`)
     else router.refresh()
+  }
+
+  if (!open && variant === 'button') {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="w-full rounded-xl px-4 py-3 text-center font-semibold text-brand-ink"
+        style={{ background: 'var(--brand)' }}
+        data-add-team
+      >
+        {label}
+      </button>
+    )
   }
 
   if (!open) {
@@ -128,7 +209,7 @@ export function NewTeam({
           <select
             value={category}
             onChange={(e) => {
-              const next = CATEGORIES.find((c) => c.id === e.target.value) ?? CATEGORIES[0]
+              const next = categories.find((c) => c.id === e.target.value) ?? categories[0]
               setCategory(next.id)
               setAgeGroup(next.groups[0])
               if (next.id !== 'junior' && next.id !== 'youth' && (gender === 'boys' || gender === 'girls')) setGender('')
@@ -136,10 +217,10 @@ export function NewTeam({
             className="rounded-xl border border-[var(--line)] px-3 py-3"
             data-team-category
           >
-            {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </label>
-        {(CATEGORIES.find((c) => c.id === category)?.groups.length ?? 0) > 1 && (
+        {(categories.find((c) => c.id === category)?.groups.length ?? 0) > 1 && (
           <label className="flex flex-1 flex-col gap-1.5">
             <span className="text-xs font-semibold uppercase tracking-wide text-ink-2">Age group</span>
             <select
@@ -148,7 +229,7 @@ export function NewTeam({
               className="rounded-xl border border-[var(--line)] px-3 py-3"
               data-team-age-group
             >
-              {(CATEGORIES.find((c) => c.id === category)?.groups ?? []).map((g) => <option key={g}>{g}</option>)}
+              {(categories.find((c) => c.id === category)?.groups ?? []).map((g) => <option key={g}>{g}</option>)}
             </select>
           </label>
         )}
@@ -176,7 +257,7 @@ export function NewTeam({
           <label className="flex flex-1 flex-col gap-1.5">
             <span className="text-xs font-semibold uppercase tracking-wide text-ink-2">Stream</span>
             <select value={streamId} onChange={(e) => setStreamId(e.target.value)} className="rounded-xl border border-[var(--line)] px-3 py-3" data-team-stream>
-              <option value="">None</option>
+              {!onlyStreams && <option value="">None</option>}
               {streams.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
             </select>
           </label>
@@ -186,8 +267,8 @@ export function NewTeam({
       <label className="flex flex-col gap-1.5">
         <span className="text-xs font-semibold uppercase tracking-wide text-ink-2">Your own label <span className="font-normal normal-case text-ink-3">(optional)</span></span>
         <input
-          value={label}
-          onChange={(e) => setLabel(e.target.value.slice(0, 60))}
+          value={ownLabel}
+          onChange={(e) => setOwnLabel(e.target.value.slice(0, 60))}
           className="rounded-xl border border-[var(--line)] px-3 py-3"
           placeholder="Women’s Premier League"
           data-team-label
@@ -196,7 +277,7 @@ export function NewTeam({
 
       </div>
 
-      {error && <p className="mt-3 text-sm ">{error}</p>}
+      {error && <p className="mt-3 text-sm" style={{ color: 'var(--no)' }}>{error}</p>}
 
       <div className="mt-3 flex gap-2">
         <button

@@ -17,6 +17,8 @@ import { AppBar, Screen } from '@/components/app-shell'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { useScreen } from '@/lib/hooks/use-screen'
 import { useOrg } from '@/lib/org'
+import { useLeagueGames } from '@/lib/hooks/use-league-games'
+import { LeagueFixtures } from './league-fixtures'
 
 type Data = {
   academy: { id: string; name: string; slug: string } | null
@@ -66,6 +68,11 @@ export function FixturesScreen() {
     return () => ro.disconnect()
   }, [data])
 
+  // A league's games are not its own events (0298): the people who run one
+  // get the league's draw, every division. Anyone else in a league — and
+  // every club — gets the screen below, as before.
+  const league = useLeagueGames(data?.academy?.id)
+
   if (failed) {
     return (
       <div className="mx-auto grid min-h-dvh w-full max-w-md place-items-center p-6">
@@ -73,7 +80,8 @@ export function FixturesScreen() {
       </div>
     )
   }
-  if (!data?.academy) return <ScreenSkeleton />
+  if (!data?.academy || league.state === 'loading') return <ScreenSkeleton />
+  if (league.state === 'ready') return <LeagueFixtures data={league.data} onChanged={league.refresh} />
 
   const all = data.events ?? []
   const shown = applyDrawFilter(all, filter)

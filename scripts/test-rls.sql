@@ -5593,6 +5593,88 @@ begin
      and (not c.relrowsecurity or not exists (select 1 from pg_policy where polrelid = c.oid));
   insert into rls_results values (249,'every table has RLS on and says who may touch it, even if nobody (0293)', case when n = 0 then 'PASS' else 'FAIL: '||n||' tables' end);
 
+  -- 250 (0298): a league's own games are for the people who run the league.
+  -- Its owner reads them; a coach and a parent of a club ENTERED in its
+  -- competition, and somebody from another club, get nothing — they read
+  -- the draw through their own screens.
+  declare
+    v_owner boolean; v_coach boolean; v_parent boolean; v_out boolean;
+    SPL constant uuid := '00000000-0000-0000-0000-0000000a0003';
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_owner := jsonb_typeof(public.league_games(SPL, 60) -> 'games') = 'array';
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_coach := public.league_games(SPL, 60) is null;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_parent := public.league_games(SPL, 60) is null;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_out := public.league_games(SPL, 60) is null and public.league_games(ACAD_A, 60) is null;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (250,'a league''s games are read by the people who run it, and by nobody else (0298)',
+      case when coalesce(v_owner, false) and coalesce(v_coach, false) and coalesce(v_parent, false) and coalesce(v_out, false) then 'PASS'
+           else 'FAIL (owner reads '||coalesce(v_owner::text,'null')||', entered club''s coach refused '||coalesce(v_coach::text,'null')
+                ||', parent refused '||coalesce(v_parent::text,'null')||', outsider refused '||coalesce(v_out::text,'null')||')' end);
+  end;
+
+  -- 251 (0299): a coordinator adds a team in the age group they coordinate
+  -- and nowhere else; a coach and a parent add none. Rolled back.
+  declare
+    v_in boolean := false; v_outside boolean := false; v_coach_no boolean := false; v_parent_no boolean := false;
+    r251 text := 'FAIL (never ran)';
+  begin
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.grant_club_role(ACAD_A, MARCUS, 'coordinator', 'age_group', null, 'U97', null);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin
+        insert into public.teams (academy_id, name, age_group, season) values (ACAD_A, 'RLS Probe U97', 'U97', '2099');
+        v_in := true;
+      exception when others then v_in := false;
+      end;
+      begin
+        insert into public.teams (academy_id, name, age_group, season) values (ACAD_A, 'RLS Probe U98', 'U98', '2099');
+      exception when others then v_outside := true;
+      end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin
+        insert into public.teams (academy_id, name, age_group, season) values (ACAD_A, 'RLS Probe Parent', 'U97', '2099');
+      exception when others then v_parent_no := true;
+      end;
+      execute 'reset role';
+      delete from public.club_roles where academy_id = ACAD_A and profile_id = MARCUS and role = 'coordinator' and age_group = 'U97';
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin
+        insert into public.teams (academy_id, name, age_group, season) values (ACAD_A, 'RLS Probe Coach', 'U97', '2099');
+      exception when others then v_coach_no := true;
+      end;
+      execute 'reset role';
+      r251 := case when v_in and v_outside and v_coach_no and v_parent_no then 'PASS'
+                   else 'FAIL (own group added '||v_in||', other group refused '||v_outside||', coach refused '||v_coach_no||', parent refused '||v_parent_no||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r251 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (251,'a coordinator adds a team in their own age group and nowhere else; a coach and a parent add none (0299)', r251);
+  end;
+
   -- 260–261 (0304): "Going to all training". A parent answers every
   -- scheduled session for their OWN child in one call and for nobody
   -- else's; a called-off session takes no answer; an answer already given
