@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { money } from '@/lib/money'
 
 type Refund = {
   id: string
@@ -57,7 +58,6 @@ export function RefundsPanel({ academyId }: { academyId: string }) {
 
   if (!refunds || refunds.length === 0) return null
   const waiting = refunds.filter((r) => r.status === 'requested')
-  const money = (c: number) => `$${(c / 100).toFixed(2)}`
 
   return (
     <section className="mt-5 rounded-xl border border-[var(--line)] p-4">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
+import { money } from '@/lib/money'
 
 type Receipt = {
   id: string
@@ -27,8 +28,6 @@ type Receipt = {
   voucher_label: string | null
 }
 
-const money = (cents: number, currency: string) =>
-  new Intl.NumberFormat('en-AU', { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100)
 const when = (iso: string) => new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 /**

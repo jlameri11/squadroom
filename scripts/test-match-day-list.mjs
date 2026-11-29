@@ -89,7 +89,7 @@ qe ? bad(`queue: ${qe.message}`) : ok(`the sweep queued ${n} push(es) for games 
 const { data: pushes } = await admin.from('notification_queue').select('profile_id, kind, title, body, url').eq('kind', 'match_day').filter('payload->>event_id', 'eq', ev.id)
 const toCoach = (pushes ?? []).find((p) => p.profile_id === MARCUS)
 toCoach && /U8 SPL v Hornsby Heat kicks off at/.test(toCoach.title) ? ok(`the coach: "${toCoach.title}"`) : bad(`coach push: ${JSON.stringify(toCoach)}`)
-toCoach && /Still to do:/.test(toCoach.body) && /Publish the side/.test(toCoach.body) && /register/.test(toCoach.body) && !/sheet/i.test(toCoach.body) ? ok(`naming what is left (the sheet is ticked): "${toCoach.body}"`) : bad(`body: ${toCoach?.body}`)
+toCoach && /Still to do:/.test(toCoach.body) && /Publish the side/.test(toCoach.body) && /attendance/i.test(toCoach.body) && !/sheet/i.test(toCoach.body) ? ok(`naming what is left (the sheet is ticked): "${toCoach.body}"`) : bad(`body: ${toCoach?.body}`)
 toCoach?.url === `/calendar/${ev.id}` ? ok('and opening the game') : bad(`url: ${toCoach?.url}`)
 ;(pushes ?? []).some((p) => p.profile_id === PARENT) ? bad('a parent was pushed the match-day list') : ok('no parent is told')
 const { data: trainingPush } = await admin.from('notification_queue').select('id').eq('kind', 'match_day').filter('payload->>event_id', 'eq', training.id)

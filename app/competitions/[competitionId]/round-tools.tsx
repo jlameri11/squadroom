@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { count } from '@/lib/plural'
 
 type Game = { fixture_id: string; round: string | null; home_name: string | null; away_name: string | null; status: string; home_score: number | null; away_score: number | null; starts_at: string | null }
 
@@ -85,7 +86,7 @@ export function RoundTools({ competitionId, division, fixtures, grounds }: { com
           <span>Move every unplayed game in {round} by</span>
           <input value={days} onChange={(e) => setDays(e.target.value)} inputMode="numeric" className="w-12 rounded-lg border px-1 py-1 text-center tabular-nums" style={{ borderColor: 'var(--line)' }} aria-label="Days" />
           <span>days (minus to bring forward). Every family is told.</span>
-          <button onClick={() => run('shift_round', { p_competition: competitionId, p_division: division, p_round: round, p_days: Number(days) }, (n) => `${n} games moved.`)} disabled={busy || !Number(days)} className="rounded-lg px-3 py-1.5 font-semibold text-brand-ink disabled:opacity-50" style={{ background: 'var(--brand)' }}>Move</button>
+          <button onClick={() => run('shift_round', { p_competition: competitionId, p_division: division, p_round: round, p_days: Number(days) }, (n) => `${count(Number(n), 'game')} moved.`)} disabled={busy || !Number(days)} className="rounded-lg px-3 py-1.5 font-semibold text-brand-ink disabled:opacity-50" style={{ background: 'var(--brand)' }}>Move</button>
         </div>
       )}
 
@@ -95,7 +96,7 @@ export function RoundTools({ competitionId, division, fixtures, grounds }: { com
           <select value={reason} onChange={(e) => setReason(e.target.value)} className="rounded-lg border px-2 py-1" style={{ borderColor: 'var(--line)' }} aria-label="Reason">
             {REASONS.map(([k, l]) => (<option key={k} value={k}>{l}</option>))}
           </select>
-          <button onClick={() => run('abandon_round', { p_competition: competitionId, p_division: division, p_round: round, p_reason: reason }, (n) => `${n} games postponed. Reschedule them when you know.`)} disabled={busy} className="rounded-lg px-3 py-1.5 font-semibold text-maybe-ink disabled:opacity-50" style={{ background: 'var(--maybe)' }}>Postpone the round</button>
+          <button onClick={() => run('abandon_round', { p_competition: competitionId, p_division: division, p_round: round, p_reason: reason }, (n) => `${count(Number(n), 'game')} postponed. Reschedule them when you know.`)} disabled={busy} className="rounded-lg px-3 py-1.5 font-semibold text-maybe-ink disabled:opacity-50" style={{ background: 'var(--maybe)' }}>Postpone the round</button>
         </div>
       )}
 

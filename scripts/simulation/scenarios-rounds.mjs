@@ -278,7 +278,7 @@ export async function round1(ctx, S, add) {
     scenario('R3', 'Results', 'Late result, missing result, a correction after the game, a result entered offline and synced later')
     const jobs = await rpc(pool, who.compManager, 'home_jobs', { p_academy: LEAGUE, p_persona: 'league' })
     const results = (jobs.data?.jobs ?? []).find((j) => j.id === 'results')
-    check(/sheets missing/.test(results?.detail ?? ''), { what: 'Sunday morning the league sees how many sheets are missing', expected: '"N sheets missing"', actual: results?.detail, role: 'league', where: 'home_jobs (league)' })
+    check(/sheets? missing/.test(results?.detail ?? ''), { what: 'Sunday morning the league sees how many sheets are missing', expected: '"N sheets missing"', actual: results?.detail, role: 'league', where: 'home_jobs (league)' })
   })
   add(`${plusDays(S, 2)} 19:00`, 'R3 a late result on Monday night, and a correction', async () => {
     const [late, missing, corr] = ctx.bench.r3

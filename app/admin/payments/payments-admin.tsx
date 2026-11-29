@@ -7,6 +7,7 @@ import { VouchersPanel } from './vouchers-panel'
 import { ActiveKidsPanel } from './active-kids-panel'
 import { ConnectStatus } from './connect-status'
 import { createClient } from '@/lib/supabase/client'
+import { money } from '@/lib/money'
 
 export type BillingStatus = {
   stripe_account_id: string | null
@@ -47,10 +48,6 @@ function dayOf(ymd: string) {
 /** A fill keeps the club's colour; text uses INK. See --brand-text. */
 const BRAND = 'var(--brand)'
 const INK = 'var(--brand-text)'
-const money = (cents: number, currency = 'aud') =>
-  new Intl.NumberFormat('en-AU', { style: 'currency', currency: currency.toUpperCase() }).format(
-    cents / 100
-  )
 
 export function PaymentsAdmin({
   academyId,

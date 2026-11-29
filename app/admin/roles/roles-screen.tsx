@@ -185,7 +185,7 @@ export function RolesScreen() {
 
 const HATS: { role: 'admin' | 'coach' | 'parent' | 'player'; label: string; what: string }[] = [
   { role: 'admin', label: 'Admin', what: 'Runs the whole club beside the owner. Needs a Working With Children Check on record.' },
-  { role: 'coach', label: 'Coach', what: 'Their own teams: post, select, take the register. Needs a check on record.' },
+  { role: 'coach', label: 'Coach', what: 'Their own teams: post, select, mark attendance. Needs a check on record.' },
   { role: 'parent', label: 'Parent', what: 'Their children\u2019s games, chats and fees.' },
   { role: 'player', label: 'Player', what: 'Plays themselves: an adult, or a teenager with a parent\u2019s yes.' },
 ]

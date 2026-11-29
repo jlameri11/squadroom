@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { money } from '@/lib/money'
 
 type Row = {
   request_id: string
@@ -179,6 +180,3 @@ function dayOf(ymd: string) {
 }
 
 /** Integer cents, never a float. 49.9 * 100 is 4989.999999999999. */
-function money(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`
-}

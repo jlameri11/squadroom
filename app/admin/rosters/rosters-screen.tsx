@@ -7,6 +7,7 @@ import { useCurrentOrg } from '@/lib/use-current-org'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { WhenOn } from '@/components/when-on'
 import { DEFAULT_TZ } from '@/lib/time'
+import { count } from '@/lib/plural'
 
 type GroundDay = { event_id: string; title: string; venue: string | null; venue_id: string | null; date: string; spots: number; filled: number; open: number; games: number }
 type DayWithout = { venue_id: string; venue: string; date: string; games: number }
@@ -89,7 +90,7 @@ export function RostersScreen() {
                 </Link>
                 {g.open > 0 && (
                   <button onClick={() => ask(g)} disabled={busy !== null || asked[g.event_id] !== undefined} className="tap mt-1 text-xs font-semibold underline underline-offset-4 disabled:opacity-60" data-ask-ground={g.event_id}>
-                    {asked[g.event_id] !== undefined ? `Asked ${asked[g.event_id]} people` : 'Ask the club'}
+                    {asked[g.event_id] !== undefined ? `Asked ${count(asked[g.event_id], 'person', 'people')}` : 'Ask the club'}
                   </button>
                 )}
               </li>

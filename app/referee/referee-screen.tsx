@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { WhenOn } from '@/components/when-on'
 import { createClient } from '@/lib/supabase/client'
 import { MarksPicker, type Marks } from '@/components/respect-marks'
+import { money } from '@/lib/money'
 
 const SYDNEY = 'Australia/Sydney'
 
@@ -325,7 +326,7 @@ export function RefereeScreen() {
                 <p className="mt-1 text-xs text-ink-3">
                   {a.checked_in_at ? 'Checked in' : 'No check-in'}
                   {a.reported_at ? ' · report sent' : ''}
-                  {a.fee_cents != null ? ` · ${(a.fee_cents / 100).toFixed(2)}${a.paid_at ? ' paid' : a.checked_in_at ? ' owed' : ''}` : ''}
+                  {a.fee_cents != null ? ` · ${money(a.fee_cents)}${a.paid_at ? ' paid' : a.checked_in_at ? ' owed' : ''}` : ''}
                 </p>
                 {!a.reported_at && (
                   <ReportForm a={a} open={reporting === a.id} onOpen={() => setReporting(a.id)} onClose={() => setReporting(null)} report={report} setReport={setReport} marks={marks} setMarks={setMarks} onSend={() => sendReport(a.id)} busy={busy === a.id} />
@@ -343,7 +344,7 @@ export function RefereeScreen() {
           const owed = mine.appointments.filter((a) => !a.paid_at && a.status === 'accepted' && a.checked_in_at).reduce((s, a) => s + (a.fee_cents ?? 0), 0)
           return (
             <p>
-              <b>Owed to you:</b> ${(owed / 100).toFixed(2)} · <span className="text-ink-3">paid so far ${(paid / 100).toFixed(2)}</span>
+              <b>Owed to you:</b> {money(owed)} · <span className="text-ink-3">paid so far {money(paid)}</span>
             </p>
           )
         })()}

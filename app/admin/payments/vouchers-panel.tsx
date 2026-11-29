@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { money } from '@/lib/money'
 
 type Voucher = {
   id: string
@@ -134,7 +135,7 @@ export function VouchersPanel({ academyId }: { academyId: string }) {
               <span className="min-w-0 flex-1">
                 <span className="block font-medium"><span className="font-mono">{v.code}</span> · {v.label}</span>
                 <span className="block text-xs text-ink-3">
-                  {v.amount_cents != null ? `$${(v.amount_cents / 100).toFixed(2)} off` : `${(v.percent_bps ?? 0) / 100}% off`}
+                  {v.amount_cents != null ? `${money(v.amount_cents)} off` : `${(v.percent_bps ?? 0) / 100}% off`}
                   {' · '}{v.used_count}{v.max_uses ? ` of ${v.max_uses}` : ''} used
                   {v.expires_on ? ` · until ${new Date(v.expires_on).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}` : ''}
                   {!v.active ? ' · off' : ''}

@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { money } from '@/lib/money'
+import { count } from '@/lib/plural'
 
 export type CaptainTeam = {
   competition: string
@@ -19,7 +21,6 @@ export type CaptainTeam = {
 }
 type Joined = { captain: boolean; share_cents: number | null; join_code: string | null; members: number; squad_size: number | null; email: string | null; newAccount: boolean }
 
-const money = (cents: number) => `$${(cents / 100).toFixed(2)}`
 
 export function JoinTeamForm({ slug, code, team }: { slug: string; code: string; team: CaptainTeam }) {
   const [form, setForm] = useState({ fullName: '', phone: '', email: '', dob: '' })
@@ -80,7 +81,7 @@ export function JoinTeamForm({ slug, code, team }: { slug: string; code: string;
         </div>
       ) : !team.open ? (
         <div className="p-5">
-          <p className="card p-5 text-center text-sm"><b>The team is full</b> — {team.squad_size} players. Ask your captain.</p>
+          <p className="card p-5 text-center text-sm"><b>The team is full</b> — {count(team.squad_size ?? 0, 'player')}. Ask your captain.</p>
         </div>
       ) : (
         <form onSubmit={submit} className="p-5">

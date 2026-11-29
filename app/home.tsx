@@ -20,6 +20,7 @@ import { WhyOut } from '@/components/why-out'
 import { ChildChips, childColour, type Child } from './child-chips'
 import { TrainingBlock, groupTraining } from './training-block'
 import { DEFAULT_TZ } from '@/lib/time'
+import { roleWordFor } from '@/lib/role-word'
 
 export type HomeEvent = {
   id: string
@@ -309,7 +310,7 @@ function HomeScreen({
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
       <AppBar
         title={academy.name}
-        meta={`${roleWord} · ${todayLabel()}`}
+        meta={`${roleWordFor(jobs?.persona, roleWord)} · ${todayLabel()}`}
         crest={academy.name.slice(0, 2).toUpperCase()}
         logo={academy.logo_url}
         action={
@@ -430,7 +431,7 @@ function HomeScreen({
       <footer className="mt-8 border-t px-4 pb-2 pt-4" style={{ borderColor: 'var(--line-2)' }}>
         <p className="px-1 text-xs text-ink-3">
           Signed in as <b>{me ?? 'you'}</b>
-          {role ? ` · ${role}` : ''} at {academy.name}
+          {role ? ` · ${roleWordFor(jobs?.persona, role).toLowerCase()}` : ''} at {academy.name}
         </p>
         {/*
           `isPlatformAdmin` was threaded all the way from home_screen into

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useCurrentOrg } from '@/lib/use-current-org'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
+import { count } from '@/lib/plural'
 
 type TeamRow = { id: string; name: string; players: number; with_family: number; pct: number }
 type Health = {
@@ -58,7 +59,7 @@ export function HealthScreen() {
     <div className="p-4 pb-10" data-club-health>
       {/* The numbers first, in the order a committee worries about them. */}
       <div className="grid grid-cols-2 gap-2.5">
-        <Stat label="Families in the app" value={`${f.pct}%`} hint={`${f.with_family} of ${f.players} players`} tone={f.pct >= 80 ? 'good' : f.pct >= 50 ? 'warn' : 'bad'} />
+        <Stat label="Families in the app" value={`${f.pct}%`} hint={`${f.with_family} of ${count(f.players, 'player')}`} tone={f.pct >= 80 ? 'good' : f.pct >= 50 ? 'warn' : 'bad'} />
         <Stat label="Nobody in front of" value={String(health.teams_without_manager.length)} hint={health.teams_without_manager.length === 1 ? 'squad' : 'squads'} tone={health.teams_without_manager.length === 0 ? 'good' : 'bad'} />
         <Stat label="Checks to chase" value={String(checkProblems)} hint={`of ${c.people} staff and coaches`} tone={checkProblems === 0 ? 'good' : c.barred + c.expired + c.missing > 0 ? 'bad' : 'warn'} />
         <Stat label="PlayFootball not done" value={String(health.playfootball_not_done)} hint={health.playfootball_not_done === 1 ? 'player' : 'players'} tone={health.playfootball_not_done === 0 ? 'good' : 'warn'} />

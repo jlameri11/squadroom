@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useCurrentOrg } from '@/lib/use-current-org'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { roleLabel } from '../roles/roles-screen'
+import { money } from '@/lib/money'
 
 type Entry = {
   id: number
@@ -29,7 +30,7 @@ export function describe(e: Entry): string {
     const v = d[k] as { from?: string | null; to?: string | null } | undefined
     return v ? `${v.from ?? '—'} → ${v.to ?? '—'}` : null
   }
-  const dollars = (c: unknown) => (typeof c === 'number' ? `$${(c / 100).toFixed(2)}` : '')
+  const dollars = (c: unknown) => (typeof c === 'number' ? money(c) : '')
   switch (e.action) {
     case 'role.granted': return `${who} made ${roleLabel(str('role') ?? '')}${str('age_group') ? ` of ${str('age_group')}` : ''}`
     case 'role.revoked': return `${who} no longer ${roleLabel(str('role') ?? '')}`

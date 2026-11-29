@@ -12,6 +12,7 @@ import { OfficialRegoToggle } from './official-rego-toggle'
 import { PayTimingToggle } from './pay-timing-toggle'
 import { TrialGrading } from './trial-grading'
 import { WhenOn } from '@/components/when-on'
+import { count } from '@/lib/plural'
 
 type Registration = {
   id: string
@@ -212,7 +213,7 @@ export function ProgramScreen({ programId }: { programId: string }) {
         title={program.name}
         meta={
           program.capacity
-            ? `${approved.length} of ${program.capacity} places`
+            ? `${approved.length} of ${count(program.capacity, 'place')}`
             : `${approved.length} registered`
         }
         back="/admin/programs"

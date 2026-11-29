@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { WithdrawButton } from '@/app/programs/withdraw-button'
+import { money } from '@/lib/money'
 
 type Request = {
   id: string
@@ -80,8 +81,6 @@ const born = (ymd: string) => {
   const [y, m, d] = ymd.slice(0, 10).split('-').map(Number)
   return new Date(y, m - 1, d).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
 }
-const money = (cents: number, currency: string) =>
-  new Intl.NumberFormat('en-AU', { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100)
 
 /**
  * A family's own view of everything they have put in: the registrations

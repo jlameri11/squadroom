@@ -115,7 +115,7 @@ export function TwoStepWall() {
     }
     if (res.status === 429) {
       setPhase('code')
-      setError(`Too many codes have been sent. Try again in ${json.wait ?? 'a few'} minutes, or use an authenticator app.`)
+      setError(`Too many codes have been sent. Try again in ${json.wait === 1 ? '1 minute' : `${json.wait ?? 'a few'} minutes`}, or use an authenticator app.`)
       return
     }
     setPhase('no-delivery')

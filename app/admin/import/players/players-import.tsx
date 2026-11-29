@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { AppBar, Screen } from '@/components/app-shell'
 import { createClient } from '@/lib/supabase/client'
 import { PLAYER_FIELDS, suggestMapping, toKitSize, toSockSize } from '@/lib/import/columns'
+import { count } from '@/lib/plural'
 
 type Row = Record<string, unknown>
 type Mapping = Partial<Record<string, string>>
@@ -320,7 +321,7 @@ export function PlayersImport({
               <section className="mt-5">
                 <h2 className="eyebrow">Which column is which</h2>
                 <p className="mt-0.5 text-xs text-ink-3">
-                  {fileName} · {rows.length} rows. Suggestions only — check them.
+                  {fileName} · {count(rows.length, 'row')}. Suggestions only — check them.
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-2.5">
                   {PLAYER_FIELDS.map((field) => (

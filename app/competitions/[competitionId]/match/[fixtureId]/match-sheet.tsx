@@ -9,6 +9,7 @@ import { RespectPanel } from '@/components/respect-marks'
 import Link from 'next/link'
 import { DEFAULT_TZ } from '@/lib/time'
 import { useFeatures } from '@/lib/features'
+import { count } from '@/lib/plural'
 
 type SquadPlayer = { player_id: string; number: number | null; name: string; ineligible: string | null }
 type SheetPlayer = { player_id: string; number: number | null; starting: boolean; name: string }
@@ -707,7 +708,7 @@ function ClubAllocate({ fixtureId, onDone }: { fixtureId: string; onDone: () => 
 
   if (!win || !win.mine || win.has_referee || win.hours <= 0) return null
   if (!win.open) {
-    return <p className="mt-2 text-xs text-ink-3">No referee yet. Inside {win.hours} hours of kick-off your club may put up its own.</p>
+    return <p className="mt-2 text-xs text-ink-3">No referee yet. Inside {count(win.hours, 'hour')} of kick-off your club may put up its own.</p>
   }
   if (!open) {
     return (

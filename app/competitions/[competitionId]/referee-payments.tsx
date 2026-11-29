@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { money } from '@/lib/money'
 
 const SYDNEY = 'Australia/Sydney'
 type Role = 'referee' | 'assistant' | 'fourth'
 const ROLES: [Role, string][] = [['referee', 'Referee'], ['assistant', 'Assistant'], ['fourth', '4th official']]
-const money = (cents: number) => `$${(cents / 100).toFixed(2)}`
 
 type Unpaid = { appointment_id: string; referee: string; role: Role; starts_at: string | null; home: string | null; away: string | null; fee_cents: number }
 type Run = {

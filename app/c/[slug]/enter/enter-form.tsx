@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { money } from '@/lib/money'
 
 export type EntryInfo = {
   name: string
@@ -11,7 +12,6 @@ export type EntryInfo = {
   instructions: string | null
 }
 
-const money = (cents: number) => `$${(cents / 100).toFixed(2)}`
 
 export function EnterForm({ slug, info, teamCreator = false }: { slug: string; info: EntryInfo; teamCreator?: boolean }) {
   const [form, setForm] = useState({ clubName: '', teamName: '', division: info.divisions[0]?.division ?? '', contactName: '', contactPhone: '', contactEmail: '', note: '' })

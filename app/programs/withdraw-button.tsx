@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { money } from '@/lib/money'
 
 /**
  * A family withdrawing a child from a program.
@@ -58,7 +59,7 @@ export function WithdrawButton({
       <p className="mt-1 text-xs" style={{ color: 'var(--ink-2)' }}>
         Withdrawn.{' '}
         {result.refund_cents > 0
-          ? `A refund of $${(result.refund_cents / 100).toFixed(2)} is recorded for the club to issue.`
+          ? `A refund of ${money(result.refund_cents)} is recorded for the club to issue.`
           : result.policy === 'none'
             ? 'No refund applies after the cut-off.'
             : 'Nothing had been paid, so nothing to refund.'}

@@ -334,7 +334,14 @@ export function EventDetail({
     </section>
   )
 
-  const register = isCoach && <Register eventId={event.id} started={new Date(event.starts_at) <= new Date()} />
+  // A session that is on right now opens its attendance list by itself: a
+  // coach arriving from Home's Attendance tile marks the squad in three taps
+  // (the tile, "Everyone's here", Save), not four.
+  const startedAt = new Date(event.starts_at).getTime()
+  const endsAt = event.ends_at ? new Date(event.ends_at).getTime() : startedAt + 2 * 3600e3
+  // eslint-disable-next-line react-hooks/purity -- the clock, read once per render, as the line below always has
+  const nowMs = Date.now()
+  const register = isCoach && <Register eventId={event.id} started={startedAt <= nowMs} openNow={!cancelled && startedAt <= nowMs && nowMs <= endsAt + 3600e3} />
   // 0253: an incident or injury, reported from the ground by the squad's coach or manager.
   const incident = isCoach && !cancelled && <ReportIncident eventId={event.id} academyId={event.academy_id} teamId={event.team_id} />
 

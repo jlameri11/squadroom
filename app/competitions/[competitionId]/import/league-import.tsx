@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { LEAGUE_DRAW_FIELDS, suggestMapping, toLocalDate, toLocalTime } from '@/lib/import/columns'
+import { count } from '@/lib/plural'
 
 type Row = Record<string, unknown>
 type Mapping = Partial<Record<string, string>>
@@ -165,7 +166,7 @@ export function LeagueImport({ competitionId }: { competitionId: string }) {
         <>
           <section className="mt-5">
             <h2 className="eyebrow">Which column is which</h2>
-            <p className="mt-0.5 text-xs text-ink-3">{fileName} · {rows.length} rows. Suggestions only — check them.</p>
+            <p className="mt-0.5 text-xs text-ink-3">{fileName} · {count(rows.length, 'row')}. Suggestions only — check them.</p>
             <div className="mt-2 grid grid-cols-2 gap-2.5">
               {LEAGUE_DRAW_FIELDS.map((field) => (
                 <label key={field.key} className="text-sm">

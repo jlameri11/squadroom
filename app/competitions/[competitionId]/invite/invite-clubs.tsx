@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { count } from '@/lib/plural'
 
 export type ExistingInvite = {
   id: string
@@ -108,7 +109,7 @@ export function InviteClubs({
         <button onClick={invite} disabled={busy || names.length === 0}
                 className="mt-3 w-full rounded-xl px-4 py-3 font-medium text-brand-ink disabled:opacity-50"
                 style={{ background: 'var(--brand)' }}>
-          {busy ? 'Adding…' : names.length ? `Add ${names.length} clubs to the draw` : 'Nothing to add'}
+          {busy ? 'Adding…' : names.length ? `Add ${count(names.length, 'club')} to the draw` : 'Nothing to add'}
         </button>
 
         <p className="mt-2 text-xs text-ink-2">

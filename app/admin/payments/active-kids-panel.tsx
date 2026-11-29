@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { WhenOn } from '@/components/when-on'
+import { money } from '@/lib/money'
 
 type Row = {
   voucher_id: string
@@ -98,7 +99,7 @@ export function ActiveKidsPanel({ academyId }: { academyId: string }) {
                   <span className="block text-xs text-ink-3">
                     {r.family ? `${r.family} · ` : ''}
                     {r.fee_title ?? 'a fee'}
-                    {r.off_cents != null ? ` · $${(r.off_cents / 100).toFixed(2)} off` : ''}
+                    {r.off_cents != null ? ` · ${money(r.off_cents)} off` : ''}
                     {` · ${dayOf(r.entered_at)}`}
                   </span>
                   {r.waiting && (

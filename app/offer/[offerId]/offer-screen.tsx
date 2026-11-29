@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
+import { moneyShort } from '@/lib/money'
 
 export type Offer = {
   id: string
@@ -24,9 +25,7 @@ export type Offer = {
   registration_status?: string | null
 }
 
-export function money(cents: number) {
-  return `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`
-}
+const money = moneyShort
 
 export function when(iso: string) {
   return new Date(iso).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })

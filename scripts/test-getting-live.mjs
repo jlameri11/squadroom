@@ -149,7 +149,7 @@ try {
     clubMode = Boolean(acad?.club_mode)
     ;['managers', 'grounds', 'families'].every((k) => ids.includes(k)) ? ok(`the setup steps: ${ids.join(', ')}`) : bad(`steps: ${ids.join(', ')}`)
     const managers = (setup?.steps ?? []).find((s) => s.id === 'managers')
-    managers && !managers.done && /2 of \d+ squads with nobody yet|of \d+ squads/.test(managers.detail) ? ok(`"${managers.label}": ${managers.detail}`) : bad(`managers step: ${JSON.stringify(managers)}`)
+    managers && !managers.done && /2 of \d+ squads? with nobody yet|of \d+ squads?/.test(managers.detail) ? ok(`"${managers.label}": ${managers.detail}`) : bad(`managers step: ${JSON.stringify(managers)}`)
     if (clubMode) {
       ids.includes('streams') && ids.includes('committee') ? ok('club mode adds streams and committee roles') : bad('club mode steps missing')
     } else {

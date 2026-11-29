@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { getOrg } from '@/lib/org'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { PublishTeams } from './publish-teams'
+import { count } from '@/lib/plural'
 
 type PlanPlayer = { id: string; name: string; dob: string | null; number: number | null; clash: boolean; ageing_out: boolean }
 type PlanSquad = {
@@ -498,7 +499,7 @@ export function SeasonScreen() {
                   <p className="text-xs text-ink-3">A squad with nobody on it yet and its registration open, so new families sign up straight into it.</p>
                   {intake.map((i, n) => (
                     <p key={n} className="mt-1 flex items-center gap-2 text-sm">
-                      <span className="min-w-0 flex-1 truncate">{i.name} <span className="text-ink-3">· {i.age_group}{i.capacity ? ` · ${i.capacity} places` : ''}</span></span>
+                      <span className="min-w-0 flex-1 truncate">{i.name} <span className="text-ink-3">· {i.age_group}{i.capacity ? ` · ${count(Number(i.capacity), 'place')}` : ''}</span></span>
                       <button onClick={() => setIntake((all) => all.filter((_, k) => k !== n))} className="text-xs text-ink-3 underline underline-offset-2">remove</button>
                     </p>
                   ))}
@@ -557,8 +558,8 @@ export function SeasonScreen() {
 
         {result && (
           <p className="mt-3 rounded-lg p-2.5 text-sm" style={{ background: 'var(--yes-bg)', color: 'var(--yes)' }} data-result>
-            Done. {result.teams} squads, {result.players} players placed{result.left_out ? `, ${result.left_out} left out` : ''}
-            {result.intake ? `, ${result.intake} new intake` : ''}, {result.numbers_kept} numbers kept
+            Done. {count(result.teams, 'squad')}, {count(result.players, 'player')} placed{result.left_out ? `, ${result.left_out} left out` : ''}
+            {result.intake ? `, ${result.intake} new intake` : ''}, {count(result.numbers_kept, 'number')} kept
             {result.numbers_not_kept ? `, ${result.numbers_not_kept} to reissue` : ''}. Nobody has been told yet: offer each family their place below.
           </p>
         )}

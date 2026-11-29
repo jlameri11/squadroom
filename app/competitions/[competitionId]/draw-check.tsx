@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import { count } from '@/lib/plural'
 
 type Quality = {
   games: number
@@ -82,7 +83,7 @@ export function DrawCheck({ competitionId, division }: { competitionId: string; 
             <li>Each pair meets {q.pairs.min === q.pairs.max ? `${q.pairs.min}×` : `${q.pairs.min}–${q.pairs.max}×`}{q.pairs.uneven.length > 0 ? ` — uneven: ${q.pairs.uneven.map((u) => `${u.a} v ${u.b} ${u.games}×`).join(', ')}` : ''}</li>
             {q.teams.map((t) => (
               <li key={t.entry_id}>
-                {t.name}: {t.games} games, {t.home} home / {t.away} away{t.early > 0 ? `, first slot ${t.early}×` : ''}{t.late > 0 ? `, last slot ${t.late}×` : ''}
+                {t.name}: {count(t.games, 'game')}, {t.home} home / {t.away} away{t.early > 0 ? `, first slot ${t.early}×` : ''}{t.late > 0 ? `, last slot ${t.late}×` : ''}
               </li>
             ))}
             {q.staff_clashes.map((c, i) => (

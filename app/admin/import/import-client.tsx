@@ -18,6 +18,7 @@ import {
 } from '@/lib/import/columns'
 import { ImportDiff, type Diff } from './import-diff'
 import { DEFAULT_TZ } from '@/lib/time'
+import { count } from '@/lib/plural'
 
 type Row = Record<string, unknown>
 // Keyed by string rather than FieldKey, so the same screen can serve the
@@ -596,7 +597,7 @@ function Importer({
       ) : (
         <>
           <p className="mt-4 text-sm text-ink-2">
-            <b>{fileName}</b> · {rows.length} rows
+            <b>{fileName}</b> · {count(rows.length, 'row')}
           </p>
 
           <section className="mt-4 rounded-xl border border-[var(--line)] p-4">

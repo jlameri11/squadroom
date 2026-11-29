@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
 import { escapeHtml, fromAs, mailConfigured, sendEach } from '@/lib/mail/resend'
 import { siteUrl } from '@/lib/stripe/client'
+import { money as formatMoney } from '@/lib/money'
 
 /**
  * The emailed receipt (the registration brief, gap 9; 0270). Sent by the
@@ -26,7 +27,7 @@ export async function sendReceiptEmail(admin: SupabaseClient<Database>, paymentI
   ])
   const to = (email as { email?: string } | null)?.email
   if (!to || !club) return false
-  const money = (c: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: pay.currency.toUpperCase() }).format(c / 100)
+  const money = (c: number) => formatMoney(c, pay.currency)
   const total = pay.amount_cents + (pay.card_fee_cents ?? 0)
   const url = `${siteUrl()}/receipts/${pay.id}`
   const lines = [

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { money, plainDollars } from '@/lib/money'
 
-const money = (cents: number) => `$${(cents / 100).toFixed(2)}`
 const SYDNEY = 'Australia/Sydney'
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: SYDNEY }) : '')
 
@@ -83,6 +83,12 @@ export function EntriesAndFees({ competitionId, divisions, entriesOpen }: { comp
   useEffect(() => {
     ;(async () => {
       await load()
+      // The league's Admin links straight here ("Entry fees" → ?tab=clubs#fees):
+      // once the card has its content, bring it into view with the fees open.
+      if (window.location.hash === '#fees') {
+        setShowFees(true)
+        document.getElementById('fees')?.scrollIntoView({ block: 'start' })
+      }
     })()
   }, [load])
 
@@ -221,7 +227,7 @@ export function EntriesAndFees({ competitionId, divisions, entriesOpen }: { comp
   const decided = requests.filter((r) => r.status !== 'pending')
 
   return (
-    <div className="m-3.5 rounded-xl border p-3.5" style={{ borderColor: 'var(--line)' }}>
+    <div id="fees" className="m-3.5 scroll-mt-20 rounded-xl border p-3.5" style={{ borderColor: 'var(--line)' }}>
       <div className="flex items-center gap-3">
         <span className="min-w-0 flex-1 text-sm">
           <b>Entries from the public page</b>
@@ -417,7 +423,7 @@ export function EntriesAndFees({ competitionId, divisions, entriesOpen }: { comp
                         </span>
                       </span>
                       {payFor !== c.club_id && (
-                        <button onClick={() => { setPayFor(c.club_id); setPayDraft({ dollars: c.balance_cents > 0 ? (c.balance_cents / 100).toFixed(2) : '', method: 'bank', note: '' }) }} className="flex-none rounded-lg px-2 py-1 font-semibold text-brand-ink" style={{ background: 'var(--brand)' }} data-levy-pay={c.club_id}>Paid</button>
+                        <button onClick={() => { setPayFor(c.club_id); setPayDraft({ dollars: c.balance_cents > 0 ? plainDollars(c.balance_cents) : '', method: 'bank', note: '' }) }} className="flex-none rounded-lg px-2 py-1 font-semibold text-brand-ink" style={{ background: 'var(--brand)' }} data-levy-pay={c.club_id}>Paid</button>
                       )}
                     </div>
                     {c.lines.length > 1 && (

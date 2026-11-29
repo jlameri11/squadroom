@@ -5,6 +5,7 @@ import { AppBar, Screen } from '@/components/app-shell'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { createClient } from '@/lib/supabase/client'
 import { getOrg } from '@/lib/org'
+import { count } from '@/lib/plural'
 
 type Count = { garment: string; size: string; n: number }
 type Player = {
@@ -84,7 +85,7 @@ export function KitScreen() {
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
-      <AppBar title="Kit" meta={`${data.players.length} players`} back="/admin" />
+      <AppBar title="Kit" meta={count(data.players.length, 'player')} back="/admin" />
       <Screen>
         <div className="px-3.5 pt-3">
           <select

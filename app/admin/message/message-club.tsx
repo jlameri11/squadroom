@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useCurrentOrg } from '@/lib/use-current-org'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
+import { count } from '@/lib/plural'
 
 type Kind = 'club' | 'streams' | 'age_groups' | 'teams' | 'staff' | 'unpaid' | 'unregistered' | 'playfootball'
 type Audience = { kind: Kind; ids?: string[]; age_groups?: string[] }
@@ -104,7 +105,7 @@ export function MessageClub() {
     })
     setBusy(false)
     if (error) return setError(error.message)
-    setDone(`Sent to ${preview?.count ?? 0} people. Pushes go out in batches over the next minute or two.`)
+    setDone(`Sent to ${count(preview?.count ?? 0, 'person', 'people')}. Pushes go out in batches over the next minute or two.`)
     setBody('')
     setPinned(false)
     setUntil('')
@@ -117,7 +118,7 @@ export function MessageClub() {
   async function reping(id: string) {
     const { data, error } = await createClient().rpc('reping_club_message', { p_message: id })
     if (error) return setError(error.message)
-    setDone(`Re-pinged ${data as number} people who had not opened it.`)
+    setDone(`Re-pinged ${count(data as number, 'person', 'people')} who had not opened it.`)
   }
 
   const when = (iso: string) => new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })

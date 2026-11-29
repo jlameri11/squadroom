@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { WhenOn } from '@/components/when-on'
+import { money } from '@/lib/money'
 
 export type Owing = {
   request_id: string
@@ -41,10 +42,6 @@ const inDays = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateStrin
 const BRAND = 'var(--brand)'
 const INK = 'var(--brand-text)'
 
-const money = (cents: number, currency: string) =>
-  new Intl.NumberFormat('en-AU', { style: 'currency', currency: currency.toUpperCase() }).format(
-    cents / 100
-  )
 
 export function PaymentsList({
   owing,

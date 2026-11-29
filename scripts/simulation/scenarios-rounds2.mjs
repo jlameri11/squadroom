@@ -130,7 +130,7 @@ export async function round9(ctx, S, add) {
     const games = await gamesOn(pool, S, { status: 'scheduled' })
     check(S === '2027-04-03' && games.length > 100, { what: 'the round falls on Easter Saturday with a full card', expected: '2027-04-03, >100 games', actual: `${S}, ${games.length} games`, role: 'league', where: 'fixtures' })
     const jobs = await rpc(pool, who.compManager, 'home_jobs', { p_academy: LEAGUE, p_persona: 'league' })
-    check(/games this weekend/.test((jobs.data?.jobs ?? []).find((j) => j.id === 'draw')?.detail ?? ''), { what: 'the league\'s Home counts the weekend\'s games', expected: 'N games this weekend', actual: (jobs.data?.jobs ?? []).find((j) => j.id === 'draw')?.detail, role: 'league', where: 'home_jobs' })
+    check(/games? this weekend/.test((jobs.data?.jobs ?? []).find((j) => j.id === 'draw')?.detail ?? ''), { what: 'the league\'s Home counts the weekend\'s games', expected: 'N games this weekend', actual: (jobs.data?.jobs ?? []).find((j) => j.id === 'draw')?.detail, role: 'league', where: 'home_jobs' })
   })
 }
 

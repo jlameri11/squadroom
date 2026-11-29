@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { DEFAULT_TZ } from '@/lib/time'
+import { count } from '@/lib/plural'
 
 type MyEntry = { entry_id: string; name: string; division: string; proposed_division: string | null; note: string | null; nominated_at: string | null; locked: boolean; players: number }
 type Nomination = MyEntry & { club: string | null; outside_band: number }
@@ -57,7 +58,7 @@ export function MyNominations({ competitionId }: { competitionId: string }) {
               <span className="min-w-0">
                 <span className="block font-medium">{e.name}</span>
                 <span className="block text-xs text-ink-3">
-                  {e.players} players · in {e.division}
+                  {count(e.players, 'player')} · in {e.division}
                   {e.nominated_at ? ` · nominated ${day(e.nominated_at)} for ${e.proposed_division}` : ''}
                   {e.locked ? ' · squad locked' : ''}
                 </span>
@@ -124,7 +125,7 @@ export function Nominations({ competitionId }: { competitionId: string }) {
   return (
     <section className="m-3.5 rounded-xl border p-3.5" style={{ borderColor: 'var(--line)' }} data-nominations>
       <h3 className="text-sm font-semibold">Nominations</h3>
-      <p className="mt-0.5 text-xs text-ink-2">{nominated} of {rows.length} teams nominated. Set the division each plays in; unlock a squad if a club needs to change it.</p>
+      <p className="mt-0.5 text-xs text-ink-2">{nominated} of {count(rows.length, 'team')} nominated. Set the division each plays in; unlock a squad if a club needs to change it.</p>
       <ul className="mt-2 flex flex-col gap-1.5">
         {rows.map((e) => (
           <li key={e.entry_id} className="rounded-lg border p-2.5 text-sm" style={{ borderColor: 'var(--line-2)' }}>
@@ -134,7 +135,7 @@ export function Nominations({ competitionId }: { competitionId: string }) {
                 <span className="block text-xs text-ink-3">
                   in {e.division}{e.proposed_division && e.proposed_division !== e.division ? ` · proposed ${e.proposed_division}` : ''}
                   {e.nominated_at ? ` · nominated ${day(e.nominated_at)}` : ' · not nominated'}
-                  {' · '}{e.players} players{e.locked ? ' · locked' : ''}
+                  {' · '}{count(e.players, 'player')}{e.locked ? ' · locked' : ''}
                   {e.outside_band > 0 ? <span style={{ color: 'var(--no)' }}> · {e.outside_band} outside the age band</span> : null}
                 </span>
               </span>

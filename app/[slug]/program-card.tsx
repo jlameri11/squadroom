@@ -1,6 +1,7 @@
 'use client'
 
 import type { Question } from '@/components/question-field'
+import { moneyShort } from '@/lib/money'
 
 /**
  * One program, as a parent reads it: name, who it is for, when, how much,
@@ -77,10 +78,8 @@ export function ProgramSummary({ program: p }: { program: PublicProgram }) {
   )
 }
 
-export function money(cents: number) {
-  // Integer cents, formatted once. Never arithmetic on dollars.
-  return `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`
-}
+/** Integer cents, formatted once (lib/money). Never arithmetic on dollars. */
+export const money = moneyShort
 
 export function shortDate(value: string) {
   // A plain yyyy-mm-dd is read as UTC midnight by `new Date`, which shows the

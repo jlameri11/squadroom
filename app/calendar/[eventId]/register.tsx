@@ -37,14 +37,14 @@ const MARKS = [
  * It only appears for a session that has started. A register taken on Monday
  * for Tuesday's training is not a register.
  */
-export function Register({ eventId, started }: { eventId: string; started: boolean }) {
+export function Register({ eventId, started, openNow = false }: { eventId: string; started: boolean; /** The session is on right now: the list is open already, one tap fewer at the ground. */ openNow?: boolean }) {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [draft, setDraft] = useState<Record<string, Row['status']>>({})
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [queued, setQueued] = useState<number | null>(null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(openNow)
 
   const load = useCallback(async () => {
     const { data, error } = await createClient().rpc('event_register', { p_event: eventId })
@@ -112,7 +112,7 @@ export function Register({ eventId, started }: { eventId: string; started: boole
         className="sect w-full rounded-xl border px-4 py-3 text-left text-sm font-semibold"
         style={{ borderColor: 'var(--line)', color: 'var(--brand-text)' }}
       >
-        Take the register
+        Mark attendance
       </button>
     )
   }

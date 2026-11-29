@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { secretMatches, syntheticEmail } from '@/lib/join'
 import { adoptEmail } from '@/lib/account-email'
 import { stripeOrNull, siteUrl } from '@/lib/stripe/client'
+import { money } from '@/lib/money'
 
 /**
  * Pay now (the registration brief, gap 1; 0262): a program that charges on
@@ -196,7 +197,7 @@ export async function POST(request: Request) {
             unit_amount: p.charge,
             product_data: {
               name: `${p.fee.title} — ${p.req.child_name}`,
-              description: (p.fee.description ?? `${p.program.name}: refunded in full if the club cannot take the registration.`) + (p.off ? ` $${(p.off / 100).toFixed(2)} Active & Creative Kids voucher taken off.` : ''),
+              description: (p.fee.description ?? `${p.program.name}: refunded in full if the club cannot take the registration.`) + (p.off ? ` ${money(p.off)} Active & Creative Kids voucher taken off.` : ''),
             },
           },
         })),

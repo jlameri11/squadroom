@@ -12,6 +12,7 @@ import { ScheduledStrip } from './scheduled-strip'
 import { ChannelSettings } from './channel-settings'
 import { NoticeComposer } from './notice-composer'
 import { GroupPeople } from './group-people'
+import { count } from '@/lib/plural'
 
 /** A competition's Notices (0213): whose they are, for the header and the footer. */
 export type NoticesInfo = { competitionId: string; competition: string; league: string }
@@ -129,7 +130,7 @@ export function ChannelView({
     typingNames.length === 0 ? null
       : typingNames.length === 1 ? `${typingNames[0]} is typing…`
       : typingNames.length === 2 ? `${typingNames[0]} and ${typingNames[1]} are typing…`
-      : `${typingNames[0]} and ${typingNames.length - 1} others are typing…`
+      : `${typingNames[0]} and ${count(typingNames.length - 1, 'other')} are typing…`
   const translations = useTranslations(messages, lang)
   const [showSettings, setShowSettings] = useState(false)
   const [showPeople, setShowPeople] = useState(false)

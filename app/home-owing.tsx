@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { getOrg } from '@/lib/org'
+import { money } from '@/lib/money'
 
 type Row = {
   player_name: string
@@ -87,6 +88,3 @@ export function HomeOwing() {
 }
 
 /** Integer cents, never a float. 49.9 * 100 is 4989.999999999999. */
-function money(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`
-}

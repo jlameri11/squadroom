@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { count } from '@/lib/plural'
 
 type Rules = {
   division: string
@@ -117,7 +118,7 @@ export function DivisionSettings({
             r.match_length_mins ? `${r.match_length_mins} min` : null,
             r.squad_size_min ? `at least ${r.squad_size_min} on a sheet` : null,
             `sheets lock T-${r.sheet_lock_mins ?? 30}`,
-            r.finals_min_games ? `finals need ${r.finals_min_games} games` : null,
+            r.finals_min_games ? `finals need ${count(r.finals_min_games, 'game')}` : null,
             r.borrow_cap != null ? `play up ×${r.borrow_cap}` : null,
             r.born_after || r.born_before ? `born ${r.born_after?.slice(0, 4) ?? '…'}–${r.born_before?.slice(0, 4) ?? '…'}` : null,
           ]
