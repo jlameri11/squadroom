@@ -123,7 +123,7 @@ try {
     const { context, page } = await open(ravens, '/chat', RAVENS)
     await page.waitForSelector('[data-group="clubs"]', { timeout: 20000 }).catch(() => null)
     const t = await page.evaluate(() => document.body.textContent ?? '')
-    t.includes('Competitions') && (await page.$('[data-group="clubs"]')) ? ok('the head\'s chat list: "Competitions", with the Clubs chat') : bad('no Clubs chat in the list')
+    t.includes('Competition') && (await page.$('[data-group="clubs"]')) ? ok('the head\'s chat list has the Clubs chat, marked "Competition"') : bad('no Clubs chat in the list')
     ;(await bothThemes(page, 'list')) ? ok('fits 375px, light and dark') : bad('wider than the phone')
     await page.goto(`${BASE}/chat/${ch.id}`, { waitUntil: 'networkidle2', timeout: 60000 })
     await page.waitForSelector('textarea', { timeout: 20000 }).catch(() => null)

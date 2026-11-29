@@ -76,20 +76,33 @@ export function ChannelList({ channels }: { channels: Row[] }) {
     }
   }, [query])
 
-  // The three groups from the prototype. Direct messages are separated
-  // because they are a different kind of thing — one person rather than a
-  // room — and an ended season is separated because it is read-only and
-  // should not sit among the channels people still post in.
+  // One list, newest first — the way every messenger a parent already
+  // uses is read (Joey's usability pass, 29 Nov 2026). It used to be four
+  // groups in a fixed order, "Competitions" first: an owner's ten empty
+  // Notices and Clubs rooms filled the first screen and a half, and the
+  // team chat with this morning's message sat under them.
   //
-  // A competition's Notices (0213) sit apart and first: they are the league
-  // speaking, read-only, and nobody should mistake one for a team chat.
-  // ...and beside them (0235) the two-way rooms a league runs: each
-  // competition's Clubs chat (league staff and the entered clubs' heads) and
-  // the league's Referees chat. Computed membership, like Notices.
+  //   · Chats: every room with a message — team channels, Announcements,
+  //     direct messages, a competition's Notices / Clubs / Referees rooms —
+  //     by its latest message, most recent first.
+  //   · Nothing posted yet: rooms nobody has written in. A person's own
+  //     channels and direct chats first, a competition's empty rooms last.
+  //   · Archived: an ended season, read-only, as before.
+  //
+  // What stays: a competition's rooms keep their own marks (the megaphone,
+  // the ground, the card) and now say "Competition" on the row, so the
+  // league speaking is never mistaken for a team chat (0213, 0235); muted
+  // rooms still count; nothing was ever pinned in this list, and
+  // Announcements sorts with the rest (its pinned message is inside it).
   const GROUPS = ['notices', 'clubs', 'referees']
-  const notices = channels.filter((c) => c.status === 'active' && GROUPS.includes(c.type as string))
-  const active = channels.filter((c) => c.status === 'active' && c.type !== 'direct' && !GROUPS.includes(c.type as string))
-  const direct = channels.filter((c) => c.status === 'active' && c.type === 'direct')
+  const live = channels.filter((c) => c.status === 'active')
+  const newest = (a: Row, b: Row) => (b.last_message_at ?? '').localeCompare(a.last_message_at ?? '')
+  const byName = (a: Row, b: Row) => (a.name ?? '').localeCompare(b.name ?? '')
+  const chats = live.filter((c) => c.last_message_at).sort(newest)
+  const quiet = [
+    ...live.filter((c) => !c.last_message_at && !GROUPS.includes(c.type as string)).sort(byName),
+    ...live.filter((c) => !c.last_message_at && GROUPS.includes(c.type as string)).sort(byName),
+  ]
   const archived = channels.filter((c) => c.status === 'archived')
 
   return (
@@ -111,9 +124,8 @@ export function ChannelList({ channels }: { channels: Row[] }) {
         </p>
       ) : (
         <>
-          <Group title="Competitions" rows={notices} />
-          <Group title="Your channels" rows={active} />
-          <Group title="Direct" rows={direct} />
+          <Group title="Chats" rows={chats} />
+          <Group title="Nothing posted yet" rows={quiet} />
           <Group title={`Archived · past seasons`} rows={archived} />
         </>
       )}
@@ -124,7 +136,7 @@ export function ChannelList({ channels }: { channels: Row[] }) {
 function Group({ title, rows }: { title: string; rows: Row[] }) {
   if (rows.length === 0) return null
   return (
-    <section className="mt-5">
+    <section className="mt-5" data-chat-group={title}>
       <h2 className="eyebrow px-1 pb-2">{title}</h2>
       <div className="card overflow-hidden">
         {rows.map((c) => (
@@ -326,6 +338,7 @@ function ChannelRow({ c }: { c: Row }) {
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-sm font-semibold">{c.name ?? 'Direct message'}</span>
+          {['notices', 'clubs', 'referees'].includes(c.type as string) && c.status === 'active' && <span className="badge flex-none">Competition</span>}
           {c.muted && <span className="badge">muted</span>}
         </span>
         <span className="block truncate text-xs text-ink-2">
