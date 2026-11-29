@@ -6,6 +6,78 @@ every item on it is something no amount of building can get past.
 
 ---
 
+**Session log.** 29 Nov 2026 (Sun), Sydney — **the usability pass** (Joey,
+29 Nov: ease and simplicity). Screenshots before and after in `.shots/ux/`.
+**Not deployed — it is the weekend; it goes out Monday morning once the full
+suite is green.** What changed, by Joey's numbers:
+
+1. **A league sees its own games.** The organiser's Fixtures said "Nothing
+   coming up for your teams" and Home "Nothing in the next three weeks" under
+   a strip counting 9 games. Both now show the league's draw, every division,
+   by day (0298, 0300 `league_games`); a game past full time with no score
+   carries **Enter result** in place. The club-only actions are gone from a
+   league's Fixtures.
+2. **League Admin is a league's:** The draw, Referees, Results and match
+   sheets, Clubs entered, Entry fees, Notices, + Enter a team; then People
+   and safety, Grounds, League set-up. Hidden for a league: kit list,
+   sponsors, club health, new season, rosters — and teams and players,
+   programs, the register link, imports, collect payments, game day and
+   message the club, which are a club's too.
+3. **`sweep-screens.mjs` opens the real Team tab** (`/directory`; it had been
+   opening `/team`, a calm "Not found" that passed) and now fails on a
+   not-found page. Re-run: 183 loads, none wrong — and looked at, which found
+   item 12.
+4. **Owner Admin:** This week (Registrations and requests · Collect payments ·
+   Game day · Message the club · Teams and players), then four headings that
+   open. **One place for everyone waiting** — Admin → Registrations and
+   requests (`/admin/requests`, "Waiting on you"); the banner, Programs and
+   Sign-ups no longer compete with it, and Home's tile and Needs-you row lead
+   there too.
+5. **Settings is a menu** (812px, was ~3,600): Me, My family, Payments,
+   Notifications, Sign-in & security, Help — plus Refereeing and Club
+   settings for those who have them. Nothing removed.
+6. **Parent Fixtures:** **Going to all training** per child, to the end of
+   term, with Undo (0304 `answer_all_training`; never overwrites an answer,
+   skips called-off sessions); rows name the child where a family has two;
+   "To answer" is an outline, not a shout.
+7. **Money with separators everywhere** — one `lib/money.ts`, and the SQL
+   that writes amounts (0305). CSV exports stay plain numbers.
+8. **Plain words:** attendance to mark; counts that can be one ("1 sheet
+   missing"); the Treasurer's header says Treasurer (`lib/role-word.ts`).
+9. **Chat:** one list by latest message; rooms nobody has posted in go
+   below, a competition's empty Notices last. Direct messages are in the same
+   list now.
+10. **Register:** the only open program is chosen already.
+11. **+ Add team** at the top of the Team tab for owners, admins and
+    coordinators (a coordinator in their own age groups — 0299, which is a
+    widening: say if you would rather they could not), first on Admin → Teams
+    and players, "Add your first team" on a new club's Team tab and Home; for
+    a league it reads **+ Enter a team** (competition, division, name).
+12. **Found by looking (item 3):** a big club's parent opened the Team tab
+    onto every family in the club — 1,100 rows, a 69,517px page — and four
+    icon buttons squeezed names to "Aisha Rah…". It now opens on **your own
+    squads** and the people who run the club, Everyone one tap away, fifty at
+    a time; a row is the name, and Message / Call / WhatsApp / Save to my
+    phone open under it in words.
+
+**The walks at 375px, taps from Home:** owner adds a team 3 (then the squad's
+page, ready for players); organiser enters a team 3, sees this weekend's
+games 0, enters a result 2, reaches referees 3; parent answers a game 1,
+reaches Pay 1; coach posts 2, marks attendance 3 in a live session; a new
+parent on `/nrifa/register` starts on the child's details with the program
+chosen. **Not exercised, said plainly:** saving a real result and appointing
+a referee on the demo's Season 4 (the pool is empty and a save would write to
+the demo — the screens were opened, not submitted); the Pay button itself
+(the demo club has no Stripe account); the no-teams state was simulated.
+
+**For Joey to decide:** (a) coordinators adding teams in their own groups
+(0299); (b) direct messages merged into the one chat list; (c) the register
+form still shows "FIFA ID (optional)" and "FFA number" to every parent — it
+reads as something to explain; (d) a member of a league who does not run it
+gets "Nothing for you here" on Admin.
+
+---
+
 **Session log.** 26–29 Nov 2026 (Thu–Sun), Sydney — **the security pass
 before real families** (Joey, 26 Nov). All of it is written up in
 `docs/SECURITY_REVIEW.md`; read its "What needs you" first (seven items, the
