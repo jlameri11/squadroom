@@ -6,6 +6,35 @@ every item on it is something no amount of building can get past.
 
 ---
 
+**Session log.** 26–29 Nov 2026 (Thu–Sun), Sydney — **the security pass
+before real families** (Joey, 26 Nov). All of it is written up in
+`docs/SECURITY_REVIEW.md`; read its "What needs you" first (seven items, the
+first being that real families should not share a database with the test
+suite and the demo accounts). In short: **another club's data — nothing got
+through** (nine identities × 94 tables × the other clubs, other people's
+account rows, another family's private rows, 193 read functions called with
+another club's ids; now a suite, `scripts/test-security-attack.mjs`). **Four
+serious holes found at the edges and closed:** a public team-join route that
+could hand an account to a stranger who knew its mobile (A-1); two-step that
+a password alone could walk around (A-3); one-time codes guessable in bulk
+by sending guesses at once (A-4); and the rule that a child is never alone
+with an adult in a chat, which held in the screens but not against the
+browser console (C-1 to C-6 — five of the attacks worked before 0294, none
+after; no child has a sign-in yet, so none had been used). Also: the live
+project's **sign-in limits had been left at 1,000 per five minutes** for the
+test suite — now Supabase's defaults, raised only while `npm run test:all`
+runs and put back when it ends; Supabase's security advisors from six kinds
+of warning to three (each explained in the review); leaked-password
+protection on; `npm audit` 9 → 0; no key in the code, the bundle or any of
+519 commits; uploads hold. Migrations **0293–0297**, applied to dev (which
+the live site uses, so the database fixes are live); the route fixes go out
+with the next deploy. **What broke on the way:** 0296's trigger failed every
+save of an account's email for about five minutes on 29 Nov, late morning
+(it named a column of the other table; test-rls caught it; 0297). test-rls
+is 249 checks, all passing. **Not deployed: it is the weekend.**
+
+---
+
 **Session log.** 24–26 Nov 2026 (Tue–Thu), Sydney — Joey's decisions of 24
 Nov, done in order, then the final sweep. **Stopped 26 Nov: finished.**
 (1) The demo's **SPL Season 4** seeded from Season 3 (90 games from 29 Nov,
