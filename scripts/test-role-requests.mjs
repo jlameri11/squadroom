@@ -91,7 +91,7 @@ let reqCoach, reqTreasurer, reqVolunteer, link, joinChild
 try {
   head('1. Grace asks to coach U8 Red, from Settings')
   {
-    const { page, context } = await open('parent', '/settings')
+    const { page, context } = await open('parent', '/settings/help')
     try {
       await page.waitForSelector('[data-request-role-open]', { timeout: 30000 })
       await page.click('[data-request-role-open]')
@@ -239,7 +239,7 @@ try {
     const { data: log } = await c('president').from('activity_log').select('action').eq('academy_id', IW).eq('subject_kind', 'role_request').gt('at', mark)
     const n = (a) => (log ?? []).filter((r) => r.action === a).length
     n('role_request.made') === 3 && n('role_request.approved') === 2 && n('role_request.declined') === 1 ? ok('the log: three asked, two approved, one declined') : bad(`log: ${JSON.stringify(log?.map((r) => r.action))}`)
-    const { page, context } = await open('parent', '/settings', 'dark')
+    const { page, context } = await open('parent', '/settings/help', 'dark')
     await page.waitForSelector('[data-my-role-request]', { timeout: 30000 }).catch(() => {})
     const rows = await page.$$eval('[data-my-role-request]', (els) => els.map((e) => e.getAttribute('data-my-role-request')))
     rows.filter((s) => s === 'approved').length === 2 && rows.includes('declined') && (await fits(page)) ? ok('Settings (dark, 375px): two approved, one declined') : bad(`Settings rows: ${JSON.stringify(rows)}`)

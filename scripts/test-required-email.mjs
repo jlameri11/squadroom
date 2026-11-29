@@ -137,7 +137,7 @@ try {
 
   head('4. A phone-joined parent is never shown a placeholder address')
   {
-    const { context, page } = await open(sam, '/settings')
+    const { context, page } = await open(sam, '/settings/me')
     const text = await page.evaluate(() => document.body.innerText)
     !text.includes('@squadroom.invalid') ? ok('Settings shows Sam no "@squadroom.invalid" address') : bad('Settings shows the placeholder sign-in address')
     await context.close()

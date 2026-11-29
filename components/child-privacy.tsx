@@ -82,7 +82,7 @@ export function ChildPrivacy({ playerId, firstName }: { playerId: string; firstN
         </dd>
         <dt className="text-ink-3">Your data</dt>
         <dd>
-          <Link href="/settings" className="underline underline-offset-2" style={{ color: 'var(--brand-text)' }}>Download everything we hold, or erase it</Link>, from Settings.
+          <Link href="/settings/security" className="underline underline-offset-2" style={{ color: 'var(--brand-text)' }}>Download everything we hold, or erase it</Link>, from Settings.
         </dd>
       </dl>
       <p className="mt-2 text-xs text-ink-3">

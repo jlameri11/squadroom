@@ -118,9 +118,9 @@ try {
     ;(await fits(dark.page)) ? ok('375px dark') : bad('dark does not fit')
     await shot(dark.page, 'dark')
     await dark.context.close()
-    const s = await open(parent, '/settings', 'light')
+    const s = await open(parent, '/settings/payments', 'light')
     const row = await waitFor(s.page, 'a[href="/settings/registrations"]')
-    row ? ok('Settings has the row') : bad('no My registrations row on Settings')
+    row ? ok('Settings → Payments has the row') : bad('no My registrations row on Settings → Payments')
     await s.context.close()
   }
 

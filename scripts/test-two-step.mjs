@@ -155,7 +155,7 @@ try {
     devices?.length === 1 && devices[0].label && devices[0].device_hash !== DEVICE ? ok(`the device is remembered by its hash, as "${devices[0].label}"`) : bad(`devices: ${JSON.stringify(devices)}`)
     const { data: peek } = await first.client.from('two_step_passes').select('session_id')
     ;(peek ?? []).length === 0 ? ok('nobody reads the passes table from a browser') : bad('a member read the passes table')
-    const { page, context } = await open(first.session, '/settings', '[data-trusted-devices]')
+    const { page, context } = await open(first.session, '/settings/security', '[data-trusted-devices]')
     const listed = await page.$eval('[data-trusted-devices]', (e) => e.innerText).catch(() => '')
     ;/trusted until/.test(listed) && /Forget them all/.test(listed) ? ok('Settings lists the trusted device, with "Forget them all"') : bad(`trusted devices in Settings: ${listed.slice(0, 120) || 'none'}`)
     await context.close()
@@ -225,7 +225,7 @@ try {
   let secret = null
   let usedPeriod = Math.floor(Date.now() / 30000)
   {
-    const { page, context } = await open(first.session, '/settings', '[data-two-step]')
+    const { page, context } = await open(first.session, '/settings/security', '[data-two-step]')
     const state = await page.evaluate(() => document.querySelector('[data-two-step]')?.getAttribute('data-two-step'))
     const text = await page.$eval('[data-two-step]', (e) => e.innerText).catch(() => '')
     state === 'off' && /optional/i.test(text) ? ok('Settings: an authenticator app is offered as optional, off') : bad(`settings: ${state} — ${text.slice(0, 120)}`)
@@ -266,7 +266,7 @@ try {
       const { error: up } = await first.client.auth.mfa.verify({ factorId: f.id, challengeId: ch.id, code: totp(secret) })
       const { data: proven } = await first.client.auth.getSession()
       if (!up && proven?.session) first.session = proven.session
-      const { page, context } = await open(first.session, '/settings', '[data-two-step]')
+      const { page, context } = await open(first.session, '/settings/security', '[data-two-step]')
       await tap(page, '[data-two-step-off]').catch(() => null)
       await page.waitForSelector('[data-two-step-off-confirm]', { timeout: 10000 }).catch(() => null)
       await tap(page, '[data-two-step-off-confirm]').catch(() => null)

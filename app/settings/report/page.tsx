@@ -11,7 +11,7 @@ export default async function ReportConcernPage() {
   const userId = await getUserId()
   if (!userId) redirect('/signin?next=/settings/report')
   return (
-    <AppShellPage title="Report a concern" meta="Seen only by the club's safeguarding officers" back="/settings">
+    <AppShellPage title="Report a concern" meta="Seen only by the club's safeguarding officers" back="/settings/help">
       <ReportForm />
     </AppShellPage>
   )

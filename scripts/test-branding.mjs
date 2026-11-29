@@ -204,7 +204,7 @@ try {
   // Appearance: one person's, nobody else's.
   {
     const { context, page } = await open(sam)
-    await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle2', timeout: 60000 })
+    await page.goto(`${BASE}/settings/me`, { waitUntil: 'networkidle2', timeout: 60000 })
     await page.waitForSelector('#appearance [data-design="mono"]', { timeout: 20000 })
     await clubSet(page)
     await page.click('#appearance [data-design="mono"]')

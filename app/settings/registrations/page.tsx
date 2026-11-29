@@ -14,7 +14,7 @@ export default async function MyRegistrationsPage() {
   const userId = await getUserId()
   if (!userId) redirect('/signin')
   return (
-    <AppShellPage title="My registrations" meta="Where each one stands, your people, your receipts" back="/settings">
+    <AppShellPage title="My registrations" meta="Where each one stands, your people, your receipts" back="/settings/payments">
       <RegistrationsScreen />
     </AppShellPage>
   )

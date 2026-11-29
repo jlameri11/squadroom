@@ -112,8 +112,8 @@ export function SignOut({ variant = 'row' }: { variant?: 'row' | 'button' }) {
       */}
       <p className="mb-2 text-xs text-ink-3">
         Make sure you&apos;ve set a password in{' '}
-        <Link href="/settings" className="underline underline-offset-2">
-          Your details
+        <Link href="/settings/security" className="underline underline-offset-2">
+          Sign-in &amp; security
         </Link>
         , or you&apos;ll need another emailed link to get back in.
       </p>
