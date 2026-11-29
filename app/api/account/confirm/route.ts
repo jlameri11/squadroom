@@ -21,7 +21,8 @@ async function markPasswordSet(admin: ReturnType<typeof createAdminClient>, user
 /** Only ever a path on this site: an open redirect after sign-in is how a phishing page borrows a domain. */
 function safeNext(raw: unknown): string {
   const n = typeof raw === 'string' ? raw : '/'
-  return n.startsWith('/') && !n.startsWith('//') ? n : '/'
+  // A browser reads `/\\host` as `//host`: no backslash, no control character.
+  return n.startsWith('/') && !n.startsWith('//') && !/[\\\u0000-\u001f]/.test(n) ? n : '/'
 }
 
 /**

@@ -11,7 +11,8 @@ import { toE164 } from '@/lib/join'
  * sent. Nothing about the contact is shown to anyone but the organiser.
  */
 function clientIpHash(request: Request): string {
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown'
+  // Netlify's own header first: the one a caller cannot set (security pass, A-12).
+  const ip = request.headers.get('x-nf-client-connection-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown'
   return createHash('sha256').update(ip).digest('hex').slice(0, 32)
 }
 

@@ -70,7 +70,12 @@ export function chooseDestination(x: {
 }): Destination | null {
   const phone = e164(x.profilePhone) ?? e164(x.authPhone) ?? phoneFromPlaceholder(x.signInEmail)
   const emailCandidate = x.accountEmail && !isDemoAccount(x.accountEmail) ? x.accountEmail : x.signInEmail && !isDemoAccount(x.signInEmail) ? x.signInEmail : null
-  const demo = isDemoAccount(x.signInEmail) || isDemoAccount(x.accountEmail) || (!emailCandidate && !!x.signInEmail && isPlaceholderEmail(x.signInEmail))
+  // Only the address the account SIGNS IN with makes it a demo. The address
+  // they read (account_emails) is theirs to set, and counting it let anybody
+  // with a first factor name a demo address and be shown the code (security
+  // pass, A-3). SQUADROOM_DEMO_CODES=off — production — shows a code to nobody.
+  const demoAllowed = process.env.SQUADROOM_DEMO_CODES !== 'off'
+  const demo = demoAllowed && (isDemoAccount(x.signInEmail) || (!emailCandidate && !!x.signInEmail && isPlaceholderEmail(x.signInEmail)))
   if (!phone && !emailCandidate && !demo) return null
   return {
     phone,
@@ -106,7 +111,7 @@ export async function startSmsVerification(phone: string): Promise<boolean> {
       body: new URLSearchParams({ To: phone, Channel: 'sms' }),
     })
     if (!res.ok) {
-      console.error('twilio verify refused', res.status, (await res.text()).slice(0, 200))
+      console.error('twilio verify refused', res.status) // the body can echo the number: status only
       return false
     }
     return true

@@ -25,6 +25,7 @@ export function JoinTeamForm({ slug, code, team }: { slug: string; code: string;
   const [form, setForm] = useState({ fullName: '', phone: '', email: '', dob: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [signIn, setSignIn] = useState(false)
   const [joined, setJoined] = useState<Joined | null>(null)
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value })
 
@@ -35,6 +36,7 @@ export function JoinTeamForm({ slug, code, team }: { slug: string; code: string;
     const res = await fetch('/api/competitions/join-team', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, ...form }) })
     const body = await res.json().catch(() => ({}))
     setBusy(false)
+    setSignIn(Boolean(body.signIn))
     if (!res.ok) return setError(body.error ?? 'Could not join.')
     setJoined(body as Joined)
   }
@@ -102,6 +104,11 @@ export function JoinTeamForm({ slug, code, team }: { slug: string; code: string;
             <input value={form.dob} onChange={set('dob')} required type="date" className={field} style={{ borderColor: 'var(--line)' }} data-join-team-dob />
           </label>
           {error && <p className="mt-4 rounded-lg p-2.5 text-sm" style={{ background: 'var(--no-bg)', color: 'var(--no)' }}>{error}</p>}
+          {signIn && (
+            <a href={`/signin?next=${encodeURIComponent(`/c/${slug}/team/${code}`)}`} className="mt-3 block w-full rounded-xl border px-4 py-3 text-center text-sm font-bold" data-join-team-signin>
+              Sign in
+            </a>
+          )}
           <button type="submit" disabled={busy} className="mt-5 w-full rounded-xl px-4 py-3 text-sm font-semibold text-brand-ink disabled:opacity-50" style={{ background: 'var(--brand)' }} data-join-team-send>
             {busy ? 'Joining…' : `Join ${team.team_name}`}
           </button>

@@ -35,7 +35,7 @@ function remember(address: string) {
 function SignInInner() {
   const params = useSearchParams()
   const raw = params.get('next') ?? '/'
-  const next = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/'
+  const next = raw.startsWith('/') && !raw.startsWith('//') && !/[\\\u0000-\u001f]/.test(raw) ? raw : '/'
   const expired = params.get('error') === 'expired'
   const [email, setEmail] = useState(lastEmail)
   const [password, setPassword] = useState('')

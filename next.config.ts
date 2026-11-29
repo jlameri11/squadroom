@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
+  // Security pass (26 Nov 2026): do not announce the framework.
+  poweredByHeader: false,
   /**
    * `npm run serve:test` sets DIST_DIR=.next-test so a test build can be made
    * and served WHILE a dev server is running.
@@ -52,6 +54,11 @@ const nextConfig: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'geolocation=(), microphone=(), camera=(self)' },
+          // Security pass (26 Nov 2026): the parts of a content policy that cannot
+          // break a page — no plugins, no <base> hijack, forms post only to us,
+          // nobody frames us. A script-src with nonces is its own piece of work
+          // (docs/SECURITY_REVIEW.md, L-4).
+          { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com https://connect.stripe.com; frame-ancestors 'none'" },
         ],
       },
       // L-12: the one page meant to be framed — a league's widget on its own

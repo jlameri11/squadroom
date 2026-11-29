@@ -1,3 +1,4 @@
+import { twoStepWall } from '@/lib/two-step/gate'
 import { NextResponse } from 'next/server'
 import { createClient, getUserId } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -48,6 +49,8 @@ export async function POST(request: Request) {
   if (!(me && ['owner', 'admin'].includes(me.role)) && money !== true) {
     return NextResponse.json({ error: 'Only the club can issue a refund' }, { status: 403 })
   }
+  const wall = await twoStepWall(supabase)
+  if (wall) return wall
   if (refund.status !== 'requested') {
     return NextResponse.json({ error: `Already ${refund.status}` }, { status: 409 })
   }

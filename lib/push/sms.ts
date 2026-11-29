@@ -64,7 +64,7 @@ export async function sendSmsEscalations(): Promise<{
           }
         )
         if (response.ok) sent.push(row.id)
-        else console.error('twilio refused', response.status, (await response.text()).slice(0, 200))
+        else console.error('twilio refused', response.status) // the body can echo the number: status only
       } catch (err) {
         console.error('sms failed', err instanceof Error ? err.message : err)
       }

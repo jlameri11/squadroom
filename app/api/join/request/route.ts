@@ -95,6 +95,10 @@ export async function POST(request: Request) {
     (link.max_uses !== null && link.use_count >= link.max_uses)
 
   if (linkDead) {
+    // A code that is not one counts against where it came from (security
+    // pass, A-11): the cap further down only ever counted tries on a real link.
+    const { data: within } = await admin.rpc('attempt_allowed', { p_kind: 'join_code_miss', p_key: clientIpHash(request), p_max: 30, p_minutes: 60 })
+    if (within === false) return NextResponse.json({ error: 'Too many tries from here. Try again in an hour.' }, { status: 429 })
     return NextResponse.json(
       { error: 'This invite link is no longer active. Ask your coach for a new one.' },
       { status: 404 }

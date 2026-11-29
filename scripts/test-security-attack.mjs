@@ -199,4 +199,144 @@ head('4. Writes that must be refused')
   await admin.from('messages').delete().eq('channel_id', iwCh.id).eq('body', 'HACKED')
   void nrKid
 }
+head('5. A child is never alone with an adult in a chat (0294)')
+{
+  // No child has a sign-in in the demo, so one is made for the length of this
+  // section: a 14-year-old in one of the coach's squads, with one parent.
+  const COACH = sessions['NRIFA coach'], PARENT = sessions['NRIFA parent']
+  const { data: squad } = await admin.from('team_members').select('team_id').eq('academy_id', NRIFA).eq('profile_id', COACH.id).eq('role', 'coach').limit(1).single()
+  const email = `sec-child-${Date.now()}@squadroom-demo.test`
+  const { data: made, error: madeErr } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: 'Security Probe Child' } })
+  if (madeErr) { bad(`could not make the probe child: ${madeErr.message}`) } else {
+    const CHILD = made.user.id
+    let kid = null
+    const made2 = []
+    try {
+      await admin.from('profiles').upsert({ id: CHILD, full_name: 'Security Probe Child' })
+      const dob = new Date(Date.now() - 14 * 365.25 * 864e5).toISOString().slice(0, 10)
+      const ins = await admin.from('players').insert({ academy_id: NRIFA, team_id: squad.team_id, full_name: 'Security Probe Child', dob }).select('id').single()
+      if (ins.error) throw new Error('player: ' + ins.error.message)
+      kid = ins.data.id
+      const g = await admin.from('player_guardians').insert({ academy_id: NRIFA, player_id: kid, profile_id: PARENT.id })
+      if (g.error) throw new Error('guardian: ' + g.error.message)
+      // The sign-in a parent would have approved, written the way the server writes it.
+      const login = await admin.from('player_logins').insert({ academy_id: NRIFA, player_id: kid, status: 'approved', invited_by: PARENT.id, profile_id: CHILD, claimed_at: new Date().toISOString(), decided_by: PARENT.id, decided_at: new Date().toISOString(), email }).select('player_id')
+      const link = await admin.from('players').update({ profile_id: CHILD }).eq('id', kid).select('id')
+      if (link.error) throw new Error(`linking the child's sign-in: ${link.error.message}${login.error ? ' (login: ' + login.error.message + ')' : ''}`)
+      await admin.from('academy_members').upsert({ academy_id: NRIFA, profile_id: CHILD, role: 'player', roles: ['player'], status: 'active' })
+      const members = async (ch) => ((await admin.from('channel_members').select('profile_id').eq('channel_id', ch)).data ?? []).map((m) => m.profile_id)
+      const alone = (m) => m.includes(CHILD) && !m.includes(PARENT.id)
+
+      // C-1: a "team" chat of the coach and the child.
+      const c1 = await COACH.client.rpc('create_channel', { p_academy: NRIFA, p_name: 'Extra training', p_team: squad.team_id, p_members: [CHILD] })
+      const c1id = typeof c1.data === 'string' ? c1.data : c1.data?.id ?? c1.data?.channel_id
+      if (c1id) made2.push(c1id)
+      const m1 = c1id ? await members(c1id) : []
+      !alone(m1) ? ok(`a coach makes a squad-typed chat with one child: ${c1.error ? 'refused' : 'the parent is brought in with them'}`) : bad('a coach made a chat of himself and one child, no parent (C-1)')
+
+      // The private message itself.
+      const dm = await COACH.client.rpc('open_direct_channel', { p_academy: NRIFA, p_other: CHILD })
+      const dmId = typeof dm.data === 'string' ? dm.data : dm.data?.id ?? dm.data?.channel_id
+      if (dmId) made2.push(dmId)
+      const mdm = dmId ? await members(dmId) : []
+      !alone(mdm) ? ok(`a coach messages a child privately: ${dm.error ? 'refused' : 'the parent is in it'}`) : bad('a coach opened a private chat with a child and no parent')
+
+      // C-2: rewrite an adult's member row into the child.
+      const c2 = await COACH.client.rpc('create_channel', { p_academy: NRIFA, p_name: 'Two adults', p_team: null, p_members: [PARENT.id] })
+      const c2id = typeof c2.data === 'string' ? c2.data : c2.data?.id ?? c2.data?.channel_id
+      if (c2id) {
+        made2.push(c2id)
+        const u = await COACH.client.from('channel_members').update({ profile_id: CHILD }).eq('channel_id', c2id).eq('profile_id', PARENT.id).select('profile_id')
+        const m2 = await members(c2id)
+        u.error && !alone(m2) ? ok('a host cannot rewrite a member row into a child') : bad(`a host rewrote a member into a child (C-2): ${JSON.stringify(m2.length)}`)
+        // C-3: a member makes themselves host; a host retypes the chat.
+        const h = await PARENT.client.from('channel_members').update({ role: 'host' }).eq('channel_id', c2id).eq('profile_id', PARENT.id).select('role')
+        const { data: roleNow } = await admin.from('channel_members').select('role').eq('channel_id', c2id).eq('profile_id', PARENT.id).maybeSingle()
+        h.error && roleNow?.role !== 'host' ? ok('a member cannot make themselves host of a chat') : bad('a member made themselves host (C-3)')
+        const t = await COACH.client.from('channels').update({ type: 'team', team_id: squad.team_id }).eq('id', c2id).select('id')
+        const { data: typeNow } = await admin.from('channels').select('type').eq('id', c2id).single()
+        t.error && typeNow.type === 'custom' ? ok('a host cannot change what kind of chat it is') : bad(`a host retyped a chat to ${typeNow.type} (C-3)`)
+        const mute = await PARENT.client.from('channel_members').update({ muted: true }).eq('channel_id', c2id).eq('profile_id', PARENT.id).select('muted')
+        !mute.error && mute.data?.[0]?.muted ? ok('a member still mutes their own chat') : bad(`muting your own chat broke: ${mute.error?.message}`)
+      } else bad(`could not make the two-adult chat: ${c2.error?.message}`)
+
+      // C-4: the coach as the child's "parent".
+      const g1 = await COACH.client.from('player_guardians').insert({ academy_id: NRIFA, player_id: kid, profile_id: COACH.id }).select('player_id')
+      const g2 = await COACH.client.from('player_guardians').delete().eq('player_id', kid).eq('profile_id', PARENT.id).select('player_id')
+      const { data: gNow } = await admin.from('player_guardians').select('profile_id').eq('player_id', kid)
+      const gs = (gNow ?? []).map((x) => x.profile_id)
+      !gs.includes(COACH.id) && gs.includes(PARENT.id) ? ok('a coach cannot write himself in as a child\'s guardian, nor take the parent out') : bad(`a coach rewrote a child's guardians (C-4): ${g1.error?.message ?? 'inserted'} / ${(g2.data ?? []).length} deleted`)
+
+      // C-5: the child made an adult by a date.
+      const d = await COACH.client.from('players').update({ dob: '1990-01-01' }).eq('id', kid).select('dob')
+      const { data: dobNow } = await admin.from('players').select('dob').eq('id', kid).single()
+      dobNow.dob === dob ? ok('a coach cannot make a child with a sign-in an adult by editing the date of birth') : bad(`a coach changed the child's date of birth to ${dobNow.dob} (C-5) ${d.error?.message ?? ''}`)
+    } catch (e) {
+      bad(`the child-chat section could not run: ${e.message}`)
+    } finally {
+      for (const ch of made2) { await admin.from('messages').delete().eq('channel_id', ch); await admin.from('channel_members').delete().eq('channel_id', ch); await admin.from('channels').delete().eq('id', ch) }
+      if (kid) { await admin.from('player_logins').delete().eq('player_id', kid); await admin.from('player_guardians').delete().eq('player_id', kid); await admin.from('players').delete().eq('id', kid) }
+      await admin.from('team_members').delete().eq('profile_id', CHILD)
+      await admin.from('academy_members').delete().eq('profile_id', CHILD)
+      await admin.auth.admin.deleteUser(CHILD)
+    }
+  }
+}
+
+head('6. Uploads')
+{
+  const stranger = sessions['a stranger (signed out)'].client, NP = sessions['NRIFA parent'], NC = sessions['NRIFA coach'], IWP = sessions['Inner West parent']
+  const png = new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))], { type: 'image/png' })
+  const { data: iwKid } = await admin.from('players').select('id').eq('academy_id', IW).limit(1).single()
+  const { data: iwCh } = await admin.from('channels').select('id').eq('academy_id', IW).eq('type', 'team').limit(1).single()
+  const tries = []
+  const up = async (label, client, bucket, path, body = png, type = 'image/png') => { const { error } = await client.storage.from(bucket).upload(path, body, { contentType: type, upsert: true }); tries.push([label, !error]); if (!error) await admin.storage.from(bucket).remove([path]) }
+  await up('a stranger uploads a club crest', stranger, 'club-logos', `${IW}/x.png`)
+  await up('another club\'s parent uploads a club crest', NP.client, 'club-logos', `${IW}/x.png`)
+  await up('another club\'s coach uploads a sponsor logo', NC.client, 'sponsor-logos', `${IW}/x.png`)
+  await up('another club\'s coach replaces a child\'s photo', NC.client, 'player-photos', `${IW}/${iwKid.id}/x.png`)
+  await up('anybody writes into another club\'s staff-photo folder', NP.client, 'player-photos', `${IW}/staff/${NP.id}/x.png`)
+  await up('another club\'s parent posts a file into a squad chat', NP.client, 'attachments', `${IW}/${iwCh.id}/${NP.id}/x.png`)
+  await up('a parent uploads a medical letter for another club\'s child', NP.client, 'medical-clearances', `${IW}/${iwKid.id}/x.png`)
+  await up('a page of HTML as a club crest (own club)', sessions['Inner West President'].client, 'club-logos', `${IW}/x.html`, new Blob(['<script>alert(1)</script>'], { type: 'text/html' }), 'text/html')
+  await up('an SVG as a sponsor logo (own club)', sessions['Inner West President'].client, 'sponsor-logos', `${IW}/x.svg`, new Blob(['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'], { type: 'image/svg+xml' }), 'image/svg+xml')
+  const through = tries.filter((x) => x[1])
+  through.length === 0 ? ok(`${tries.length} uploads that must be refused were refused`) : bad(`UPLOADED: ${through.map((x) => x[0]).join('; ')}`)
+  // Reading: every private bucket, another club's folder, listed and signed.
+  let seen = 0
+  for (const who of ['a stranger (signed out)', 'NRIFA parent', 'NRIFA coach', 'Inner West parent']) {
+    for (const bucket of ['attachments', 'match-photos', 'match-videos', 'medical-clearances', 'player-photos', 'scans']) {
+      const target = who.startsWith('Inner West') ? NRIFA : IW
+      const { data } = await sessions[who].client.storage.from(bucket).list(target, { limit: 5 })
+      seen += (data ?? []).length
+    }
+  }
+  seen === 0 ? ok('nobody can list another club\'s folder in any private bucket (4 people × 6 buckets)') : bad(`${seen} objects of another club listed in private buckets`)
+  // Real private files, found with the service role, opened by somebody outside their club.
+  const walk = async (bucket, prefix, depth) => {
+    const { data } = await admin.storage.from(bucket).list(prefix, { limit: 4 })
+    const out = []
+    for (const o of data ?? []) {
+      if (o.id) out.push(`${prefix}/${o.name}`)
+      else if (depth > 0) out.push(...(await walk(bucket, `${prefix}/${o.name}`, depth - 1)))
+      if (out.length >= 4) break
+    }
+    return out
+  }
+  let opened = 0, tried = 0
+  for (const bucket of ['attachments', 'player-photos', 'medical-clearances', 'match-photos', 'scans']) {
+    for (const club of [NRIFA, IW]) {
+      for (const name of await walk(bucket, club, 3)) {
+        for (const who of ['a stranger (signed out)', club === NRIFA ? 'Inner West parent' : 'NRIFA parent', club === NRIFA ? 'Inner West coach' : 'NRIFA coach']) {
+          tried++
+          const { data } = await sessions[who].client.storage.from(bucket).createSignedUrl(name, 60)
+          const dl = await sessions[who].client.storage.from(bucket).download(name)
+          if (data?.signedUrl || dl.data) opened++
+        }
+      }
+    }
+  }
+  opened === 0 ? ok(`${tried} tries to open a real private file from outside its club: none opened`) : bad(`${opened} private files opened from outside their club`)
+  void IWP
+}
 console.log(process.exitCode ? '\n\x1b[31mSOMETHING GOT THROUGH\x1b[0m\n' : '\n\x1b[32mnothing got through\x1b[0m\n')

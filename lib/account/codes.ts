@@ -24,7 +24,8 @@ type Admin = SupabaseClient<Database>
 
 /** A demo sign-in: its code is shown on the screen, never sent anywhere. */
 export function isDemoEmail(email: string): boolean {
-  return email.toLowerCase().endsWith('@squadroom-demo.test')
+  // SQUADROOM_DEMO_CODES=off — production — shows a code to nobody.
+  return process.env.SQUADROOM_DEMO_CODES !== 'off' && email.toLowerCase().endsWith('@squadroom-demo.test')
 }
 
 /** Hashed, never stored raw: a spam control, not a record of who looked. */
@@ -102,9 +103,22 @@ export async function verifyCode(admin: Admin, x: { email: string; purpose: Purp
   if (row.attempts >= MAX_ATTEMPTS) {
     return { ok: false, status: 429, reason: 'locked', error: 'Too many tries. Send a new code.' }
   }
+  // The try is counted BEFORE the code is compared, and only by the request
+  // that moves the counter from the number it read (security pass, A-4): a
+  // hundred guesses sent at once used to all read "0 tries so far" and all
+  // get compared. Now one of them does; the rest are told to try again.
+  const { data: claimed } = await admin
+    .from('email_codes')
+    .update({ attempts: row.attempts + 1 })
+    .eq('id', row.id)
+    .eq('attempts', row.attempts)
+    .is('consumed_at', null)
+    .select('id')
+  if (!claimed?.length) {
+    return { ok: false, status: 429, reason: 'locked', error: 'One try at a time. Enter the code again.' }
+  }
   const typed = x.code.replace(/\s+/g, '')
   if (!/^\d{6}$/.test(typed) || !codeMatches(typed, row.code_hash, row.salt)) {
-    await admin.from('email_codes').update({ attempts: row.attempts + 1 }).eq('id', row.id)
     const left = MAX_ATTEMPTS - row.attempts - 1
     return {
       ok: false,

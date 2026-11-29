@@ -42,11 +42,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'too-many-attempts' }, { status: 429 })
   }
 
+  // The try is counted before the code is compared, by the one request that
+  // moves the counter from the number it read (security pass, A-4) — guesses
+  // sent together no longer all count as the first.
+  const attempts = row.attempts + 1
+  const { data: claimed } = await admin.from('two_step_codes').update({ attempts }).eq('profile_id', sub).eq('attempts', row.attempts).select('profile_id')
+  if (!claimed?.length) return NextResponse.json({ ok: false, error: 'wrong', attempts_left: Math.max(0, ATTEMPTS - attempts) }, { status: 429 })
+
   const right = row.channel === 'sms' ? await checkSmsVerification(row.destination, code) : codeMatches(code, row.code_hash, row.salt)
   if (!right) {
-    const attempts = row.attempts + 1
     if (attempts >= ATTEMPTS) await admin.from('two_step_codes').delete().eq('profile_id', sub)
-    else await admin.from('two_step_codes').update({ attempts }).eq('profile_id', sub)
     return NextResponse.json({ ok: false, error: 'wrong', attempts_left: Math.max(0, ATTEMPTS - attempts) }, { status: 400 })
   }
 

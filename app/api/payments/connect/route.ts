@@ -1,3 +1,4 @@
+import { twoStepWall } from '@/lib/two-step/gate'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -48,6 +49,8 @@ async function requireAdmin(academyId: string) {
   if (!role || (role.role !== 'owner' && role.role !== 'admin')) {
     return { error: NextResponse.json({ error: 'Only an owner or admin can set up payments.' }, { status: 403 }) }
   }
+  const wall = await twoStepWall(supabase)
+  if (wall) return { error: wall }
   return { userId: auth.user.id, email: auth.user.email ?? null }
 }
 

@@ -95,6 +95,8 @@ export async function POST(request: Request) {
         .from('payments')
         .update({ status: 'paid', paid_at: new Date().toISOString(), stripe_payment_intent: intent })
         .eq('stripe_session_id', session.id)
+        // A late or replayed "completed" never walks a refund back to paid.
+        .neq('status', 'refunded')
         .select('id')
       // 0270: the emailed receipt, when Squadroom has a Resend key. The push
       // is the database's (the trigger on payments), never this route's.
@@ -126,6 +128,14 @@ export async function POST(request: Request) {
       const refund = event.data.object
       const paymentId = refund.metadata?.payment_id
       if (refund.status !== 'succeeded' || !paymentId) break
+      // The payment named must belong to the club whose Stripe account this
+      // event came from: one connected account cannot name another's row.
+      const { data: named } = await admin.from('payments').select('academy_id').eq('id', paymentId).maybeSingle()
+      if (!named) break
+      if (event.account) {
+        const { data: billing } = await admin.from('academy_billing').select('stripe_account_id').eq('academy_id', named.academy_id).maybeSingle()
+        if (billing?.stripe_account_id !== event.account) break
+      }
       await admin.from('payments').update({ status: 'refunded', refunded_at: new Date().toISOString() }).eq('id', paymentId)
       break
     }

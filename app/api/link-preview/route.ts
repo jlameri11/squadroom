@@ -1,7 +1,30 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { lookup } from 'node:dns/promises'
 import { previewable } from '@/lib/links'
+
+/** Does this name resolve only to addresses on the public internet? */
+async function resolvesPublic(host: string): Promise<boolean> {
+  try {
+    const found = await lookup(host, { all: true })
+    if (!found.length) return false
+    return found.every(({ address, family }) => {
+      if (family === 6) {
+        const a = address.toLowerCase()
+        if (a.startsWith('::ffff:')) return isPublicV4(a.slice(7))
+        return !(a === '::1' || a === '::' || a.startsWith('fc') || a.startsWith('fd') || a.startsWith('fe8') || a.startsWith('fe9') || a.startsWith('fea') || a.startsWith('feb'))
+      }
+      return isPublicV4(address)
+    })
+  } catch {
+    return false
+  }
+}
+function isPublicV4(address: string): boolean {
+  const [a, b] = address.split('.').map(Number)
+  return !(a === 10 || a === 127 || a === 0 || (a === 100 && b >= 64 && b <= 127) || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) || a >= 224)
+}
 
 /**
  * A link's title and picture, for the bubble.
@@ -60,11 +83,26 @@ export async function GET(request: Request) {
   try {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 5000)
-    const res = await fetch(url, {
-      signal: controller.signal,
-      redirect: 'follow',
-      headers: { 'user-agent': 'Squadroom link preview (+https://squadroom.app)', accept: 'text/html' },
-    })
+    // Each hop is checked the way the first address was (security pass, A-9):
+    // the name must be a public one AND resolve to a public address, and a
+    // redirect is followed by hand so "public page that bounces to an
+    // internal address" is refused at the bounce.
+    let target = url
+    let res: Response | null = null
+    for (let hop = 0; hop < 4; hop++) {
+      const check = previewable(target)
+      if (!check.ok || !(await resolvesPublic(check.url.hostname))) { res = null; break }
+      res = await fetch(target, {
+        signal: controller.signal,
+        redirect: 'manual',
+        headers: { 'user-agent': 'Squadroom link preview (+https://squadroom.app)', accept: 'text/html' },
+      })
+      const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
+      if (!to) break
+      target = new URL(to, target).toString()
+      res = null
+    }
+    if (!res) throw new Error('not previewable')
     clearTimeout(timer)
     const type = res.headers.get('content-type') ?? ''
     if (res.ok && type.includes('text/html')) {

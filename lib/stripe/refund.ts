@@ -30,7 +30,8 @@ export async function issueRefund(
   try {
     const issued = await stripe.refunds.create(
       { payment_intent: payment.stripe_payment_intent, amount: refund.amount_cents, metadata: { payment_id: refund.payment_id ?? '', refund_id: refund.id } },
-      { stripeAccount: billing.stripe_account_id }
+      // The same refund asked for twice (two taps, two tabs) is issued once.
+      { stripeAccount: billing.stripe_account_id, idempotencyKey: `refund-${refund.id}` }
     )
     await admin.from('refunds').update({ status: 'issued', issued_at: new Date().toISOString(), issued_by: issuedBy, stripe_refund_id: issued.id }).eq('id', refund.id)
     return { ok: true, stripe_refund_id: issued.id }

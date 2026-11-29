@@ -8027,6 +8027,27 @@ export type Database = {
           },
         ]
       }
+      security_attempts: {
+        Row: {
+          at: string
+          id: number
+          key_hash: string
+          kind: string
+        }
+        Insert: {
+          at?: string
+          id?: never
+          key_hash: string
+          kind: string
+        }
+        Update: {
+          at?: string
+          id?: never
+          key_hash?: string
+          kind?: string
+        }
+        Relationships: []
+      }
       sponsor_impressions: {
         Row: {
           day: string
@@ -9433,6 +9454,15 @@ export type Database = {
         Returns: string
       }
       ask_for_helpers: { Args: { p_event: string }; Returns: number }
+      attempt_allowed: {
+        Args: {
+          p_key: string
+          p_kind: string
+          p_max: number
+          p_minutes: number
+        }
+        Returns: boolean
+      }
       attendance_summary: {
         Args: { p_academy: string; p_from?: string; p_team?: string }
         Returns: {

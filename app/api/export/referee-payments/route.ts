@@ -20,7 +20,11 @@ const dollars = (cents: number) => (cents / 100).toFixed(2)
 
 function csv(rows: (string | number | null | undefined)[][]) {
   const cell = (v: string | number | null | undefined) => {
-    const s = v == null ? '' : String(v)
+    const raw = v == null ? '' : String(v)
+    // A cell that starts like a formula is one, to a spreadsheet (security pass,
+    // A-10): a child's name of =HYPERLINK(…) would run on the Registrar's
+    // computer. A leading apostrophe makes it text; a plain number is left alone.
+    const s = typeof v !== 'number' && /^[=+\-@\t\r]/.test(raw) && !/^[-+]?\d[\d.,]*$/.test(raw) ? `'${raw}` : raw
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   return rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'

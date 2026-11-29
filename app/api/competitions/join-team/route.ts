@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { adoptEmail } from '@/lib/account-email'
 import { syntheticEmail, toE164 } from '@/lib/join'
+import { clientIpHash } from '@/lib/account/codes'
+import { createClient } from '@/lib/supabase/server'
 
 /**
  * Team Creator (Part C item 3; 0261): a teammate joins a captain's team by
@@ -29,10 +31,36 @@ export async function POST(request: Request) {
   if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return NextResponse.json({ error: 'That email does not look right.' }, { status: 400 })
 
   const admin = createAdminClient()
-  // Someone may already exist — a parent at a club, a player elsewhere.
-  const { data: existing } = await admin.from('profiles').select('id, full_name').eq('phone', e164).maybeSingle()
-  let profileId = existing?.id ?? null
+  // The security pass (29 Nov 2026), findings A-1 and A-2. This route is open
+  // to somebody with no account, and it used to do its writing BEFORE it knew
+  // the code was real: find an account by the mobile typed, hang the email
+  // typed on it (which then received that account's sign-in codes), or make
+  // a confirmed account for any mobile at all. Now, in order:
+  //   1. a cap on tries from one place, and the code checked before anything;
+  //   2. signed in — you join as yourself, whatever mobile is typed;
+  //   3. not signed in and the mobile already has an account — sign in first.
+  //      Nothing is written to an account by somebody who has not proved it
+  //      is theirs;
+  //   4. not signed in and new — an account is made, and it is the captain's
+  //      only if it carries the email the captain entered the team with (the
+  //      mobile is typed, never proved).
+  const { data: within } = await admin.rpc('attempt_allowed', { p_kind: 'join_team', p_key: clientIpHash(request), p_max: 20, p_minutes: 60 })
+  if (within === false) return NextResponse.json({ error: 'Too many tries from here. Try again in an hour.' }, { status: 429 })
+  const { data: entry } = await admin.from('competition_entries').select('id').eq('join_code', code.trim().toUpperCase()).maybeSingle()
+  if (!entry) return NextResponse.json({ error: 'No team has that code.' }, { status: 400 })
+
+  const session = await createClient()
+  const { data: me } = await session.auth.getUser()
+  let profileId: string | null = me.user?.id ?? null
   if (!profileId) {
+    const { data: existing } = await admin.from('profiles').select('id').eq('phone', e164).maybeSingle()
+    if (existing) {
+      return NextResponse.json({ error: 'That mobile already has a Squadroom account. Sign in first, then open this link again.', signIn: true }, { status: 409 })
+    }
+    const { data: req } = await admin.from('competition_entry_requests').select('contact_phone, contact_email').eq('entry_id', entry.id).limit(1).maybeSingle()
+    if (req?.contact_phone && req.contact_phone === e164 && req.contact_email && req.contact_email.toLowerCase() !== mail) {
+      return NextResponse.json({ error: 'That is the captain’s mobile. Captain: use the email you entered the team with.' }, { status: 409 })
+    }
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
       email: mail || syntheticEmail(e164),
       phone: e164,
@@ -41,17 +69,18 @@ export async function POST(request: Request) {
       user_metadata: { full_name: fullName.trim() },
     })
     if (createErr || !created.user) {
-      return NextResponse.json({ error: 'Could not create the account.' }, { status: 500 })
+      return NextResponse.json({ error: 'Could not create the account. If you already have one, sign in first, then open this link again.', signIn: true }, { status: 409 })
     }
     profileId = created.user.id
     await admin.from('profiles').upsert({ id: profileId, full_name: fullName.trim(), phone: e164 })
+    // Their own new account, so their own email on it.
+    if (mail) await adoptEmail(admin, profileId, mail)
   }
-  if (mail) await adoptEmail(admin, profileId, mail)
 
   const { data, error } = await admin.rpc('join_captain_team', { p_code: code.trim().toUpperCase(), p_profile: profileId, p_full_name: fullName.trim(), p_dob: dob })
   if (error) {
     const status = error.code === '42501' ? 403 : 400
     return NextResponse.json({ error: error.message }, { status })
   }
-  return NextResponse.json({ ok: true, ...(data as Record<string, unknown>), email: mail || null, newAccount: !existing })
+  return NextResponse.json({ ok: true, ...(data as Record<string, unknown>), email: mail || null })
 }

@@ -35,7 +35,11 @@ const PEOPLE = [
   ['iw-welfare', 'iw.welfare@squadroom-demo.test', 'Welfare officer'],
   ['iw-volunteers', 'iw.volunteers@squadroom-demo.test', 'Volunteer coordinator'],
 ]
-const PAGES = ['/', '/chat', '/calendar', '/team', '/admin', '/settings']
+// The Team tab is /directory. This list said /team for its first week (24–29
+// Nov), which is the public page of a club called "team": a calm "Not found"
+// that passed every check below. Hence NOT_FOUND, and the tab bar check.
+const PAGES = ['/', '/chat', '/calendar', '/directory', '/admin', '/settings']
+const NOT_FOUND = /^\s*not found\b|page not found|no club at this address/i
 const ERROR_TEXT = /couldn.t load|something went wrong|application error|unhandled runtime|internal server error|this page could not be found/i
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
@@ -70,6 +74,7 @@ try {
           if (status >= 400) result = `HTTP ${status}`
           else if (errors.length) result = `page error: ${errors[0]}`
           else if (ERROR_TEXT.test(text)) result = `error text: ${(ERROR_TEXT.exec(text) ?? [''])[0]}`
+          else if (NOT_FOUND.test(text)) result = 'a not-found page'
           else if (landed.startsWith('/signin')) result = 'sent to sign in'
           else if (wide) result = 'wider than 375px'
           else if (text.trim().length < 20) result = 'blank'

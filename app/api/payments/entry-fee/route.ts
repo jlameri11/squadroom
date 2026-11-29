@@ -1,3 +1,4 @@
+import { twoStepWall } from '@/lib/two-step/gate'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -34,6 +35,8 @@ export async function POST(request: Request) {
   if (!(role && ['owner', 'admin'].includes(role.role)) && money !== true) {
     return NextResponse.json({ error: "Only the club's owner, admin or Treasurer pays its entry fee." }, { status: 403 })
   }
+  const wall = await twoStepWall(supabase)
+  if (wall) return wall
 
   const admin = createAdminClient()
   const [{ data: billing }, { data: comp }, { data: entry }] = await Promise.all([

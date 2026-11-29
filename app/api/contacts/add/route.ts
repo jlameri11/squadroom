@@ -1,3 +1,4 @@
+import { twoStepWall } from '@/lib/two-step/gate'
 import { NextResponse } from 'next/server'
 import { createClient, getUserId } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -62,6 +63,8 @@ export async function POST(request: Request) {
   if (!isCoach) {
     return NextResponse.json({ error: 'Only coaches can add people.' }, { status: 403 })
   }
+  const wall = await twoStepWall(supabase)
+  if (wall) return wall
 
   // A coach may add a parent. Only an owner or admin may add staff, because
   // adding a coach grants the rights to add more coaches.
@@ -151,6 +154,8 @@ export async function POST(request: Request) {
     reused,
     // So the screen can say "already in the club, added to the U10s" rather
     // than implying it created somebody.
-    name: existing?.full_name ?? fullName.trim(),
+    // The name TYPED, never the one on the account found by that mobile: a
+    // number is not a way to look up whose it is (security pass, A-8).
+    name: fullName.trim(),
   })
 }
