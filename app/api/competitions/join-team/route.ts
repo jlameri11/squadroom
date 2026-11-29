@@ -49,6 +49,14 @@ export async function POST(request: Request) {
   const { data: entry } = await admin.from('competition_entries').select('id').eq('join_code', code.trim().toUpperCase()).maybeSingle()
   if (!entry) return NextResponse.json({ error: 'No team has that code.' }, { status: 400 })
 
+  // Adults only — said here, before an account is made for a child (the
+  // database says it too, but by then the account existed and stayed).
+  const eighteen = new Date(); eighteen.setFullYear(eighteen.getFullYear() - 18)
+  if (new Date(`${dob}T00:00:00`) > eighteen) {
+    return NextResponse.json({ error: 'Captains’ teams are for adults — under-18s play through a club.' }, { status: 400 })
+  }
+
+  let madeHere = false
   const session = await createClient()
   const { data: me } = await session.auth.getUser()
   let profileId: string | null = me.user?.id ?? null
@@ -72,6 +80,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Could not create the account. If you already have one, sign in first, then open this link again.', signIn: true }, { status: 409 })
     }
     profileId = created.user.id
+    madeHere = true
     await admin.from('profiles').upsert({ id: profileId, full_name: fullName.trim(), phone: e164 })
     // Their own new account, so their own email on it.
     if (mail) await adoptEmail(admin, profileId, mail)
@@ -79,6 +88,8 @@ export async function POST(request: Request) {
 
   const { data, error } = await admin.rpc('join_captain_team', { p_code: code.trim().toUpperCase(), p_profile: profileId, p_full_name: fullName.trim(), p_dob: dob })
   if (error) {
+    // An account made a moment ago for a join that was refused is not left behind.
+    if (madeHere) await admin.auth.admin.deleteUser(profileId)
     const status = error.code === '42501' ? 403 : 400
     return NextResponse.json({ error: error.message }, { status })
   }
