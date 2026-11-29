@@ -70,8 +70,17 @@ try {
   await page.goto(`${BASE}/nrifa/register`, { waitUntil: 'networkidle2', timeout: 45000 })
   await sleep(1500)
   ;has(await text(), '1. Who') ? ok('the progress bar shows step 1') : bad('no progress bar')
-  const continueBefore = await page.$$eval('button', (bs) => bs.find((b) => /Choose a program/.test(b.textContent))?.disabled)
-  continueBefore ? ok('Continue is disabled until a program is chosen') : bad('Continue enabled with nothing chosen')
+  // One program open: it is chosen already (the usability pass, 29 Nov 2026). Several: nothing is, and Continue waits.
+  const before = await page.evaluate(() => {
+    const options = [...document.querySelectorAll('button[data-program-option]')]
+    const cont = [...document.querySelectorAll('button')].find((b) => /Choose a program|Fill in your child|Continue/.test(b.textContent))
+    return { options: options.length, pressed: options.filter((o) => o.getAttribute('aria-pressed') === 'true').length, label: cont?.textContent?.trim() ?? null, disabled: cont?.disabled ?? null }
+  })
+  if (before.options === 1) {
+    before.pressed === 1 && before.disabled && !/Choose a program/.test(before.label ?? '') ? ok(`the only open program is chosen already; Continue waits for the child ("${before.label}")`) : bad(`one program, not pre-chosen: ${JSON.stringify(before)}`)
+  } else {
+    before.pressed === 0 && before.disabled && /Choose a program/.test(before.label ?? '') ? ok('Continue is disabled until a program is chosen') : bad(`Continue with nothing chosen: ${JSON.stringify(before)}`)
+  }
   // The first program that is not full.
   // The programs, not the "Register as" options above them, which are pressed buttons too (0267).
   const picked = await page.$$eval('button[aria-pressed]:not([data-role-option])', (bs) => {

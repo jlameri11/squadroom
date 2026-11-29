@@ -5,6 +5,7 @@ import { EMAIL_SHAPE } from '@/lib/email'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ProgramSummary, money, type PublicProgram } from '../program-card'
+import { money as fullMoney } from '@/lib/money'
 import { QuestionField, unanswered } from '@/components/question-field'
 import { clubThemeCss } from '@/lib/brand/colour'
 import { cardFeeCents } from '@/lib/stripe/card-fee'
@@ -444,7 +445,7 @@ export function RegisterForm({ slug }: { slug: string }) {
     const allCharge = payNowCharge + others.reduce((n, e) => n + (data.programs.find((p) => p.id === e.programId)?.amount_cents ?? 0), 0)
     const allFee = data.academy.card_fee_passthrough ? cardFeeCents(allCharge) : 0
     // Cents on a button that charges a card, as the card above it has them.
-    const dollars = (c: number) => `$${(c / 100).toFixed(2)}`
+    const dollars = fullMoney
     return (
       <Frame css={clubCss} logo={logo} academy={data.academy.name}>
         <h1 className="display text-xl">
@@ -501,7 +502,7 @@ export function RegisterForm({ slug }: { slug: string }) {
         {payNow && !paid && !sent.covered && (
           <div className="mt-4 rounded-xl border p-3.5" style={{ borderColor: 'var(--brand)' }} data-pay-now>
             <p className="text-sm">
-              <b>{sentProgram.name}</b>{sentProgram.fee_kind === 'extra' ? ' — a club extra, not the PlayFootball registration fee —' : ''} is paid on registration: <b>{`$${((sentProgram.amount_cents ?? 0) / 100).toFixed(2)}`}</b>, refunded in full if the club cannot take the place.
+              <b>{sentProgram.name}</b>{sentProgram.fee_kind === 'extra' ? ' — a club extra, not the PlayFootball registration fee —' : ''} is paid on registration: <b>{fullMoney(sentProgram.amount_cents ?? 0)}</b>, refunded in full if the club cannot take the place.
             </p>
             {/* 0264: the NSW voucher, taken off before the charge. Only a club that takes them. */}
             {data.academy.active_kids && (
@@ -538,7 +539,7 @@ export function RegisterForm({ slug }: { slug: string }) {
                     {akNumber.trim() && (
                       <p className="mt-2 text-xs" style={{ color: 'var(--yes)' }} data-ak-sum>
                         {(sentProgram.amount_cents ?? 0) > 5000
-                          ? `$50.00 comes off: you pay $${(((sentProgram.amount_cents ?? 0) - 5000) / 100).toFixed(2)}.`
+                          ? `$50.00 comes off: you pay ${fullMoney((sentProgram.amount_cents ?? 0) - 5000)}.`
                           : 'The voucher covers the fee — nothing to pay.'}
                       </p>
                     )}
@@ -638,7 +639,12 @@ export function RegisterForm({ slug }: { slug: string }) {
     )
   }
 
-  const program = data.programs.find((p) => p.id === chosen) ?? null
+  // One program open: it is chosen already. A list of one is not a choice,
+  // and the form below it stayed hidden until a parent worked out that the
+  // card was a button (Joey's usability pass, 29 Nov 2026). Registering for
+  // a role is for no program, so nothing is picked for it.
+  const chosenId = chosen ?? (registerAs === 'player' && data.programs.length === 1 ? data.programs[0].id : null)
+  const program = data.programs.find((p) => p.id === chosenId) ?? null
   const required = data.consents.filter((c) => c.required)
   const missing = required.filter((c) => !agreed[c.id])
   const full = program?.spots_left === 0
@@ -868,11 +874,12 @@ export function RegisterForm({ slug }: { slug: string }) {
                     <button
                       key={p.id}
                       onClick={() => setChosen(p.id === chosen ? null : p.id)}
-                      aria-pressed={p.id === chosen}
+                      aria-pressed={p.id === chosenId}
+                      data-program-option={p.id}
                       className="rounded-xl border p-3 text-left"
                       style={{
-                        borderColor: p.id === chosen ? tint : 'var(--line)',
-                        background: p.id === chosen ? 'var(--brand-faint)' : 'var(--surface)',
+                        borderColor: p.id === chosenId ? tint : 'var(--line)',
+                        background: p.id === chosenId ? 'var(--brand-faint)' : 'var(--surface)',
                       }}
                     >
                       {/* The same card the club's front door shows, so a program
