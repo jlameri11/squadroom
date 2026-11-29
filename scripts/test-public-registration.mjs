@@ -215,7 +215,9 @@ head('1. What a stranger may read')
     const { data: kids } = await admin.from('players').select('full_name').eq('academy_id', NRIFA)
     const leaked = (kids ?? [])
       .map((k) => k.full_name.split(' ')[0])
-      .filter((n) => n.length > 2 && blob.includes(n.toLowerCase()))
+      // A whole word, not three letters inside another one: "Ada" was "found"
+      // in a full run (29 Nov) though no child's name was on the page.
+      .filter((n) => n.length > 2 && new RegExp(`(^|[^a-z])${n.toLowerCase().replace(/[^a-z]/g, '.')}([^a-z]|$)`).test(blob))
     leaked.length === 0 ? ok('no child is named') : bad(`named: ${leaked.join(', ')}`)
     // Named, not inline: a line starting with `/` is parsed as division
     // against the expression above it. CLAUDE.md records this twice already.
