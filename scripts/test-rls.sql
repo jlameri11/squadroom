@@ -5593,6 +5593,73 @@ begin
      and (not c.relrowsecurity or not exists (select 1 from pg_policy where polrelid = c.oid));
   insert into rls_results values (249,'every table has RLS on and says who may touch it, even if nobody (0293)', case when n = 0 then 'PASS' else 'FAIL: '||n||' tables' end);
 
+  -- 260–261 (0304): "Going to all training". A parent answers every
+  -- scheduled session for their OWN child in one call and for nobody
+  -- else's; a called-off session takes no answer; an answer already given
+  -- is left as it was. And my_training names only the caller's children.
+  declare
+    r260 text := 'FAIL (did not finish)'; r261 text := 'FAIL (did not finish)';
+    LEO   constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    ARJUN constant uuid := '00000000-0000-0000-0000-0000000e0002';
+    U8    constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    E_ON  constant uuid := '00000000-0000-0000-0000-00000000f260';
+    E_OFF constant uuid := '00000000-0000-0000-0000-00000000f261';
+    E_NO  constant uuid := '00000000-0000-0000-0000-00000000f262';
+    v_refused boolean := false; v_res jsonb; v_on boolean; v_off boolean; v_kept boolean; v_arjun int;
+    v_mine jsonb; v_theirs jsonb; v_out jsonb;
+  begin
+    begin
+      execute 'reset role';
+      insert into public.events (id, academy_id, team_id, type, title, starts_at, created_by) values
+        (E_ON,  ACAD_A, U8, 'training', 'rls probe training on',  now() + interval '200 days', COACH),
+        (E_OFF, ACAD_A, U8, 'training', 'rls probe training off', now() + interval '201 days', COACH),
+        (E_NO,  ACAD_A, U8, 'training', 'rls probe training no',  now() + interval '202 days', COACH);
+      update public.events set cancelled_at = now() where id = E_OFF;
+      insert into public.event_rsvps (academy_id, event_id, profile_id, player_id, status, note)
+        values (ACAD_A, E_NO, PARENT, LEO, 'no', 'school camp');
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin
+        perform public.answer_all_training(ARJUN);
+      exception when insufficient_privilege then v_refused := true;
+      end;
+      v_res := public.answer_all_training(LEO);
+      v_mine := public.my_training(ACAD_A, 400);
+      execute 'reset role';
+      v_on   := exists (select 1 from public.event_rsvps where event_id = E_ON and player_id = LEO and profile_id = PARENT and status = 'yes');
+      v_off  := not exists (select 1 from public.event_rsvps where event_id = E_OFF);
+      v_kept := (select count(*) = 1 and bool_and(status = 'no') from public.event_rsvps where event_id = E_NO and player_id = LEO);
+      select count(*) into v_arjun from public.event_rsvps where event_id in (E_ON, E_OFF, E_NO) and player_id = ARJUN;
+      r260 := case when v_refused and v_on and v_off and v_kept and v_arjun = 0 and (v_res ->> 'count')::int >= 1 then 'PASS'
+                   else 'FAIL (another family''s child refused '||v_refused||', own child answered '||coalesce(v_on::text,'null')
+                        ||', called-off left alone '||coalesce(v_off::text,'null')||', an "out" kept '||coalesce(v_kept::text,'null')
+                        ||', rows for the other child '||v_arjun||')' end;
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_out := public.my_training(ACAD_A, 400);
+      execute 'reset role';
+      r261 := case when jsonb_array_length(v_mine -> 'children') = 2
+                    and not exists (select 1 from jsonb_array_elements(v_mine -> 'children') c
+                                     where not exists (select 1 from public.player_guardians pg where pg.player_id = (c ->> 'id')::uuid and pg.profile_id = PARENT))
+                    and (v_mine -> 'events' -> E_ON::text) = '["Leo", "Zoe"]'::jsonb
+                    and (v_out is null or jsonb_array_length(v_out -> 'children') = 0
+                         or not exists (select 1 from jsonb_array_elements(v_out -> 'children') c
+                                         join public.players pl on pl.id = (c ->> 'id')::uuid where pl.academy_id = ACAD_A))
+                   then 'PASS'
+                   else 'FAIL (mine: '||coalesce((v_mine -> 'children')::text,'null')||'; the probe''s names: '||coalesce((v_mine -> 'events' -> E_ON::text)::text,'null')
+                        ||'; an outsider: '||coalesce(left(v_out::text, 120),'null')||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r260 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (260,'a parent answers all training for their own child only; a called-off session and an answer already given are left alone (0304)', r260);
+    insert into rls_results values (261,'my_training names the caller''s own children and nobody else''s (0304)', r261);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

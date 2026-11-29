@@ -9422,6 +9422,7 @@ export type Database = {
       }
       admin_hub: { Args: { p_academy: string }; Returns: Json }
       announcement_reach: { Args: { p_message: string }; Returns: Json }
+      answer_all_training: { Args: { p_player: string }; Returns: Json }
       answer_fixture_change: {
         Args: { p_agree: boolean; p_note?: string; p_request: string }
         Returns: undefined
@@ -10286,6 +10287,10 @@ export type Database = {
         Args: { p_approve: boolean; p_note?: string; p_request: string }
         Returns: undefined
       }
+      league_games: {
+        Args: { p_academy: string; p_days?: number }
+        Returns: Json
+      }
       league_officials: { Args: { p_competition: string }; Returns: Json }
       levy_statement: { Args: { p_competition: string }; Returns: Json }
       lift_ban: { Args: { p_ban: string; p_note?: string }; Returns: boolean }
@@ -10518,6 +10523,10 @@ export type Database = {
       }
       my_scheduled_messages: { Args: { p_channel: string }; Returns: Json }
       my_seasons: { Args: { p_academy?: string }; Returns: Json }
+      my_training: {
+        Args: { p_academy?: string; p_days?: number }
+        Returns: Json
+      }
       my_upcoming_events: {
         Args: { p_academy: string; p_days?: number }
         Returns: {

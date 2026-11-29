@@ -1,7 +1,12 @@
 'use client'
 
+import { createContext, useContext, useState } from 'react'
 import Link from 'next/link'
 import { DEFAULT_TZ } from '@/lib/time'
+import { createClient } from '@/lib/supabase/client'
+import { invalidateScreen, useScreen } from '@/lib/hooks/use-screen'
+import { plainRefusal } from '@/lib/offline/outbox'
+import { ToAnswer } from '@/components/to-answer'
 
 export type UpcomingEvent = {
   id: string
@@ -22,6 +27,31 @@ export type UpcomingEvent = {
   private_to: string | null
   source: string
   confirmed_at: string | null
+}
+
+/** A child of the person looking, and what training they still owe an answer for (0304, `my_training`). */
+type TrainingChild = {
+  id: string
+  name: string
+  team_id: string | null
+  team_name: string | null
+  sessions: number
+  left: number
+  term_ends: string | null
+  last_on: string | null
+}
+type Family = { children: TrainingChild[]; events: Record<string, string[]> }
+
+/**
+ * Whose row is this? For a family with two or more children a row names the
+ * CHILD it is for, not the squad: two children in one squad used to read
+ * "U8 SPL" twice, and a parent could not tell the rows apart. Everyone else
+ * (one child, a coach) keeps the squad's name. Null = no children to name.
+ */
+const WhoseContext = createContext<Record<string, string[]> | null>(null)
+function useWho(e: UpcomingEvent): string | null {
+  const names = useContext(WhoseContext)?.[e.id]
+  return names && names.length > 0 ? names.join(' & ') : null
 }
 
 const TYPE_TINT: Record<string, string> = {
@@ -48,6 +78,36 @@ export function CalendarList({
    *  it. */
   stickyTop?: number
 }) {
+  // The family's side of the list: fetched here, not passed in, so the
+  // screen above stays as it is. Nothing comes back for somebody with no
+  // children at this club, and nothing is drawn for them.
+  const [asked, setAsked] = useState(0)
+  const { data: family } = useScreen<Family>('my_training', { p_academy: academyId, p_days: 60 }, { revalidateKey: asked })
+  // Sessions answered by "Going to all" since the list was fetched: the list
+  // above us is not ours to refetch, so its rows are corrected here.
+  const [answered, setAnswered] = useState<Record<string, number>>({})
+  const names = family && family.children.length >= 2 ? family.events : null
+  if (Object.keys(answered).length > 0) {
+    events = events.map((e) => (answered[e.id] ? { ...e, my_replies: Math.min(e.my_children, e.my_replies + answered[e.id]) } : e))
+  }
+  const allTraining = family ? (
+    <AllTraining
+      children_={family.children}
+      onAnswered={(ids, by) => {
+        setAnswered((a) => {
+          const next = { ...a }
+          for (const id of ids) {
+            const n = (next[id] ?? 0) + by
+            if (n > 0) next[id] = n
+            else delete next[id]
+          }
+          return next
+        })
+        setAsked((n) => n + 1)
+      }}
+    />
+  ) : null
+
   if (events.length === 0) {
     return (
       <p className="card m-4 p-6 text-center text-sm text-ink-3">
@@ -64,7 +124,9 @@ export function CalendarList({
   }
 
   return (
+    <WhoseContext.Provider value={names}>
     <div>
+      {allTraining}
       {[...days.entries()].map(([day, list]) => (
         <section key={day}>
           <h2
@@ -88,6 +150,103 @@ export function CalendarList({
         </section>
       ))}
     </div>
+    </WhoseContext.Provider>
+  )
+}
+
+const shortDate = (iso: string) =>
+  // A calendar date, not a moment: read and printed in UTC so no phone's clock moves it.
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short' })
+
+/**
+ * "Going to all training": one tap per child (0304, `answer_all_training`).
+ *
+ * Says yes to every training session the child has scheduled and nobody has
+ * answered for — to the end of term where the club set one (the series'
+ * last day), otherwise everything on the calendar, and the label says which.
+ * A session that is called off takes no answer, an answer already given is
+ * left alone, and each session is still changed on its own page. Undo, for
+ * the thumb that slipped, removes exactly the answers this tap made.
+ */
+function AllTraining({ children_, onAnswered }: { children_: TrainingChild[]; onAnswered: (eventIds: string[], by: 1 | -1) => void }) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [done, setDone] = useState<Record<string, string[]>>({})
+  const [error, setError] = useState<string | null>(null)
+  const rows = children_.filter((c) => c.left > 0 || done[c.id])
+  if (rows.length === 0) return null
+
+  async function going(c: TrainingChild) {
+    setBusy(c.id)
+    setError(null)
+    const { data, error } = await createClient().rpc('answer_all_training', { p_player: c.id })
+    setBusy(null)
+    if (error) return setError(plainRefusal(error.message, error.code))
+    const ids = ((data as unknown as { event_ids?: string[] } | null)?.event_ids ?? []) as string[]
+    setDone((d) => ({ ...d, [c.id]: ids }))
+    invalidateScreen()
+    onAnswered(ids, 1)
+  }
+
+  async function undo(c: TrainingChild) {
+    const ids = done[c.id] ?? []
+    setBusy(c.id)
+    setError(null)
+    const supabase = createClient()
+    const { data: session } = await supabase.auth.getSession()
+    const me = session.session?.user.id
+    const { error } = me && ids.length > 0
+      ? await supabase.from('event_rsvps').delete().eq('profile_id', me).eq('player_id', c.id).in('event_id', ids)
+      : { error: null }
+    setBusy(null)
+    if (error) return setError(plainRefusal(error.message, error.code))
+    setDone((d) => {
+      const next = { ...d }
+      delete next[c.id]
+      return next
+    })
+    invalidateScreen()
+    onAnswered(ids, -1)
+  }
+
+  return (
+    <section className="card m-4 mb-2 p-3.5" data-all-training>
+      <h2 className="eyebrow">Going to all training?</h2>
+      <ul className="mt-1.5 flex flex-col gap-2.5">
+        {rows.map((c) => {
+          const ids = done[c.id]
+          return (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5" data-all-training-child={c.id}>
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="font-medium">{c.name}</span>
+                <span className="block text-ink-3">
+                  {ids
+                    ? `Going to ${ids.length === 1 ? 'the one session' : `all ${ids.length} sessions`}. Change any one by opening it.`
+                    : `${c.left} ${c.left === 1 ? 'session' : 'sessions'} to answer${
+                        c.term_ends ? `, to the end of term (${shortDate(c.term_ends)})` : c.last_on ? ` — all scheduled training, to ${shortDate(c.last_on)}` : ''
+                      }`}
+                </span>
+              </span>
+              {ids ? (
+                <button onClick={() => undo(c)} disabled={busy !== null} className="tap min-w-fit flex-none text-sm underline underline-offset-4 text-ink-2 disabled:opacity-50" data-all-training-undo>
+                  Undo
+                </button>
+              ) : (
+                <button
+                  onClick={() => going(c)}
+                  disabled={busy !== null}
+                  className="min-w-fit flex-none rounded-xl px-3.5 py-2 text-sm font-semibold disabled:opacity-50"
+                  style={{ background: 'var(--yes)', color: 'var(--yes-ink)' }}
+                  data-all-training-yes
+                >
+                  {busy === c.id ? 'Saving…' : 'Going to all'}
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {error && <p className="mt-2 text-sm" style={{ color: 'var(--no)' }} role="alert">{error}</p>}
+    </section>
   )
 }
 
@@ -109,6 +268,7 @@ function dayLabel(day: string) {
  * JSX.
  */
 function Row({ e }: { e: UpcomingEvent }) {
+            const who = useWho(e)
             const cancelled = Boolean(e.cancelled_at)
             // A parent who has not answered for every child is the one thing
             // this screen should nag about.
@@ -142,7 +302,7 @@ function Row({ e }: { e: UpcomingEvent }) {
                     )}
                   </span>
                   <span className="block truncate text-sm text-ink-3">
-                    {[e.team_name, e.venue, e.round, e.private_to ? 'Only you' : null]
+                    {[who ?? e.team_name, e.venue, e.round, e.private_to ? 'Only you' : null]
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
@@ -155,7 +315,7 @@ function Row({ e }: { e: UpcomingEvent }) {
                   {/* No number here: this is one game, and "2 to answer" on
                       a single row read as two games. The count of games lives
                       on Home's Needs you and on the training row's total. */}
-                  {owed && <span className="pill">To answer</span>}
+                  {owed && <ToAnswer />}
                   {!owed && e.going !== null && (
                     <span className="text-xs text-ink-3">
                       <b style={{ color: 'var(--yes)' }}>{e.going} in</b>
@@ -188,6 +348,13 @@ function TrainingRow({ group }: { group: UpcomingEvent[] }) {
   const venues = [...new Set(group.map((g) => g.venue).filter(Boolean))]
   // Sessions not yet answered for — the same count as Home's.
   const owed = group.filter((g) => g.my_children > g.my_replies).length
+  // A family's rows are named by child; anybody else's by squad. Where two
+  // rows would still read the same (two sessions for one squad at one
+  // time), the session's own title tells them apart.
+  const whose = useContext(WhoseContext)
+  const base = group.map((g) => (whose?.[g.id]?.length ? whose[g.id].join(' & ') : (g.team_name ?? g.title)))
+  const labels = base.map((b, i) => (base.filter((x) => x === b).length > 1 ? group[i].title : b))
+  const squads = new Set(group.map((g) => g.team_name ?? g.id)).size
 
   return (
     <div className="row items-start" style={{ borderColor: 'var(--line-2)' }}>
@@ -202,13 +369,13 @@ function TrainingRow({ group }: { group: UpcomingEvent[] }) {
       </span>
 
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">Training · {group.length} squads</span>
+        <span className="block truncate font-medium">Training · {squads === group.length ? `${group.length} squads` : `${group.length} sessions`}</span>
         {venues.length === 1 && (
           <span className="block truncate text-sm text-ink-3">{venues[0]}</span>
         )}
 
         <span className="mt-1 flex flex-col gap-0.5">
-          {group.map((g) => (
+          {group.map((g, i) => (
             <Link
               key={g.id}
               href={`/calendar/${g.id}`}
@@ -221,10 +388,12 @@ function TrainingRow({ group }: { group: UpcomingEvent[] }) {
                 })}
               </span>
               <span className="min-w-0 flex-1 truncate text-ink-2">
-                {g.team_name ?? g.title}
+                {labels[i]}
               </span>
-              {g.my_children > g.my_replies && (
-                <span className="pill flex-none">To answer</span>
+              {/* Which of them is owed, without a second pill beside the
+                  row's own count. */}
+              {owed > 0 && owed < group.length && g.my_children > g.my_replies && (
+                <span className="flex-none text-xs" style={{ color: 'var(--accent-text, var(--accent))' }}>to answer</span>
               )}
             </Link>
           ))}
@@ -233,7 +402,7 @@ function TrainingRow({ group }: { group: UpcomingEvent[] }) {
 
       {owed > 0 && (
         <span className="flex-none text-right">
-          <span className="pill">{owed} to answer</span>
+          <ToAnswer>{owed === group.length ? 'To answer' : `${owed} to answer`}</ToAnswer>
         </span>
       )}
     </div>

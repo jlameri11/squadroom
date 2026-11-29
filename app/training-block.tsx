@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { type HomeEvent } from './home'
 import { DEFAULT_TZ } from '@/lib/time'
+import { ToAnswer } from '@/components/to-answer'
 
 /**
  * An evening of training, as one row.
@@ -99,7 +100,7 @@ export function TrainingBlock({
           count, not a squad one. */}
       {!isCoach && owed > 0 && (
         <p className="ev-sub">
-          <span className="pill">{owed} to answer</span>
+          <ToAnswer>{owed} to answer</ToAnswer>
         </p>
       )}
     </article>
