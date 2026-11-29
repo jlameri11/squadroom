@@ -84,7 +84,9 @@ const audit = () => {
     if (by) return by.split(/\s+/).map((id) => document.getElementById(id)?.textContent?.trim() ?? '').join(' ').trim()
     const al = el.getAttribute('aria-label')
     if (al?.trim()) return al.trim()
-    const text = [...el.querySelectorAll('img[alt], svg[aria-label], [aria-label]')].map((i) => i.getAttribute('alt') ?? i.getAttribute('aria-label') ?? '').join(' ') + ' ' + (el.innerText ?? el.textContent ?? '')
+    const text = [...el.querySelectorAll('img[alt], svg[aria-label], [aria-label]')].map((i) => i.getAttribute('alt') ?? i.getAttribute('aria-label') ?? '').join(' ') + ' ' + // innerText is '' (not null) for a link inside a closed <details>; a screen
+      // reader reads it once the heading is opened, so its text counts.
+      (el.innerText || el.textContent || '')
     if (text.trim()) return text.trim()
     return (el.getAttribute('title') ?? el.getAttribute('value') ?? '').trim()
   }

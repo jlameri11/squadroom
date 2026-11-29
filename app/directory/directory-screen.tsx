@@ -113,7 +113,7 @@ export function DirectoryScreen() {
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
       <AppBar
-        title="Directory"
+        title="Team"
         meta={`${state.people.length} people · ${state.academy.name}`}
         action={
           state.isStaff && (

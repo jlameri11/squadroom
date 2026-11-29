@@ -224,16 +224,17 @@ export function HomeJobs({ onJobs }: { onJobs?: (jobs: JobsHandoff) => void }) {
             {data.jobs.map((j) => (
               <Link
                 key={j.id}
-                href={j.href}
+                // One place for everyone waiting (29 Nov 2026): Admin → Registrations and requests.
+                href={j.href === '/admin/registrations' ? '/admin/requests' : j.href}
                 data-job={j.id}
-                className="card flex min-h-[5.5rem] flex-col justify-between p-2.5"
+                className="card relative flex min-h-[5.5rem] flex-col justify-between p-2.5"
               >
-                <span className="flex items-start justify-between gap-1">
-                  <span className="text-sm font-semibold leading-tight" style={{ color: 'var(--brand-text)' }}>
-                    {j.label}
-                  </span>
-                  {j.count > 0 && <span className="pill flex-none">{j.count}</span>}
+                {/* The count sits on the corner: beside a long word ("Registrations")
+                    it was pushed off the edge of a 105px tile at 375px. */}
+                <span className="block text-sm font-semibold leading-tight" style={{ color: 'var(--brand-text)', paddingRight: j.count > 0 && j.label.length < 12 ? '1.5rem' : 0 }}>
+                  {j.label}
                 </span>
+                {j.count > 0 && <span className="pill absolute -right-1 -top-2 flex-none">{j.count}</span>}
                 <span className="mt-1 line-clamp-2 text-[0.6875rem] leading-snug text-ink-3">{j.detail}</span>
               </Link>
             ))}

@@ -64,7 +64,7 @@ export function NeedsYou({ jobs }: { jobs?: JobsHandoff | null }) {
       <div className="flex flex-col gap-2">
         {lead && (
           <Link
-            href={lead.href}
+            href={oneWaitingPlace(lead)}
             data-job={lead.job}
             className="flex items-center gap-3 rounded-[14px] p-3.5 text-sm"
             style={{ background: 'var(--accent)', color: 'var(--accent-ink)', boxShadow: 'var(--shadow)' }}
@@ -84,7 +84,7 @@ export function NeedsYou({ jobs }: { jobs?: JobsHandoff | null }) {
           <ul className="card overflow-hidden">
             {rest.map((i) => (
               <li key={i.kind}>
-                <Link href={i.href} className="row justify-between" data-job={i.job}>
+                <Link href={oneWaitingPlace(i)} className="row justify-between" data-job={i.job}>
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{i.title}</span>
                     {i.detail && (
@@ -109,6 +109,11 @@ export function NeedsYou({ jobs }: { jobs?: JobsHandoff | null }) {
  * is the row Needs you already has; team chat appears only while something
  * is unread, but the row is always there: it is one of the three jobs.
  */
+/** One place for everyone waiting (29 Nov 2026): Admin → Registrations and requests. */
+function oneWaitingPlace(i: { kind: string; href: string }): string {
+  return i.kind === 'registrations' ? '/admin/requests' : i.href
+}
+
 function withJobs(items: Item[], jobs: JobsHandoff['jobs']): Item[] {
   const out: Item[] = []
   const rsvp = jobs.find((j) => j.id === 'rsvp')

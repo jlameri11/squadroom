@@ -96,7 +96,7 @@ export function AttendancePanel({ academyId, teamId }: { academyId: string; team
         </p>
       ) : marked.length === 0 ? (
         <p className="rounded-xl border border-[var(--line)] p-5 text-center text-sm text-ink-2">
-          No registers taken yet. Open a session that has started and take one.
+          No attendance marked yet. Open a session that has started and mark it.
         </p>
       ) : (
         <div className="overflow-hidden rounded-xl border border-[var(--line)]">

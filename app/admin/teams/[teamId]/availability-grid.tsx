@@ -100,7 +100,7 @@ export function AvailabilityGrid({ teamId }: { teamId: string }) {
           </tfoot>
         </table>
       </div>
-      <p className="mt-1 text-[0.6875rem] text-ink-3">✓ going · ? maybe · ✕ can&apos;t play · no answer. Tap a cell for the reason. Past columns show the register.</p>
+      <p className="mt-1 text-[0.6875rem] text-ink-3">✓ going · ? maybe · ✕ can&apos;t play · no answer. Tap a cell for the reason. Past columns show who came.</p>
 
       {open && (
         <Sheet onClose={() => setOpen(null)}>

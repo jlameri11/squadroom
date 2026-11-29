@@ -63,7 +63,7 @@ const ROLES = [
   {
     persona: 'owner', profile: RAVENS_OWNER, org: RAVENS, heading: 'Run the club',
     jobs: {
-      registrations: { landing: /^\/admin\/registrations/, control: { text: /registration/i }, second: 'the registration queue' },
+      registrations: { landing: /^\/admin\/requests/, control: { text: /waiting|registration/i }, second: 'the one list of everyone waiting' },
       owing: { landing: /^\/admin\/payments/, control: { text: /outstanding|owe|payments/i }, second: 'the outstanding list' },
       everyone: { landing: /^\/chat\//, control: { selector: 'textarea' }, second: 'the composer' },
     },
