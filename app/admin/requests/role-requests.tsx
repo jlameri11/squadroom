@@ -30,7 +30,7 @@ type Pending = {
  * owner or the President. A coach, a manager or a referee without a current
  * Working With Children Check waits — the row says so and points at Checks.
  */
-export function RoleRequests({ onHome = false }: { onHome?: boolean }) {
+export function RoleRequests({ onHome = false, hideEmpty = false }: { onHome?: boolean; /** Draw nothing while nobody is asking (the one waiting screen). */ hideEmpty?: boolean }) {
   const org = useCurrentOrg()
   const [rows, setRows] = useState<Pending[] | null | undefined>(undefined)
   const [notes, setNotes] = useState<Record<string, string>>({})
@@ -51,7 +51,7 @@ export function RoleRequests({ onHome = false }: { onHome?: boolean }) {
 
   if (!org || rows === undefined || rows === null) return null
   // On Club HQ the list is there only while someone is waiting on it.
-  if (onHome && rows.length === 0 && Object.keys(done).length === 0) return null
+  if ((onHome || hideEmpty) && rows.length === 0 && Object.keys(done).length === 0) return null
 
   async function decide(r: Pending, approve: boolean) {
     setBusy(r.id)
