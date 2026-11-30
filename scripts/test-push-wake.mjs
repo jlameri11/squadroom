@@ -179,7 +179,10 @@ const id6 = await enqueue('wake-probe-nodevice', new Date(Date.now() - 60000).to
 const { data: returned } = await admin.rpc('claim_notifications', { p_limit: await deep() })
 const noDevice = (await admin.from('notification_queue')
   .select('attempts').eq('id', id6).single()).data?.attempts
-noDevice === 1
+// At least once, not exactly once: enqueuing a due row also wakes the real
+// sender when its 15-second window is open, and it then claims the row too
+// (attempts=2 in the full run of 30 Nov). Counted is the point; by whom is not.
+noDevice >= 1
   ? ok('claimed and counted, so the attempts < 5 cap can end it')
   : bad(`attempts=${noDevice} for a profile with no registered device`)
 ;(returned ?? []).some((r) => r.id === id6)
