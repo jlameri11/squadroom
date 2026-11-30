@@ -230,6 +230,16 @@ try {
     await clubSet(page)
     const back = hex(await barOf(page))
     back === nrifa.primary_colour.toLowerCase() ? ok('Club colours and Match my phone: back to the club\'s bar') : bad(`back to club colours, the bar is ${back}`)
+    // The phone shows the choice at once and writes the profile after; closing
+    // the tab first left Sam in Black & white, Dark in the demo, and the game
+    // page's suite then found his hero black (full run, 30 Nov). Wait for it.
+    let landed = false
+    for (let i = 0; i < 40 && !landed; i++) {
+      const { data: row } = await admin.from('profiles').select('appearance, colour_mode').eq('id', SAM).single()
+      landed = row?.appearance === 'club' && row?.colour_mode === 'system'
+      if (!landed) await new Promise((r) => setTimeout(r, 250))
+    }
+    landed ? ok('and the profile says so too, before the tab closes') : bad('Sam\'s profile never went back to Club colours, Match my phone')
     await context.close()
   }
 
@@ -300,6 +310,8 @@ try {
     await context.close()
   }
 } finally {
+  // Sam is left as the demo has him, whatever happened above.
+  await admin.from('profiles').update({ appearance: 'club', colour_mode: 'system' }).eq('id', SAM)
   // Put NRIFA back exactly as it was.
   const restore = { primary_colour: before.primary_colour, logo_url: before.logo_url }
   if (has0209) restore.secondary_colour = before.secondary_colour
