@@ -61,6 +61,23 @@ half-staged rename. Nothing was deployed from it. And my change to make the
 tab bar share Home's request stalled a single-club coach's My team until the
 shell suite caught it (fixed the same hour).
 
+**The full suite: green on the seventh run** — 183 suites, 4,405 assertions,
+all passing (1:53 am, 1 Dec). The six before it each had one or two suites
+not passing, **every one a fault in a test and none in the app**, each fixed:
+`push-wake` three ways (it counted a rolling ten-minute list by length; it
+did not wait out the sender's 15-second quiet window; its counting rows woke
+the real sender, which claimed them too), `simple-shell` reading Home before
+its bar had painted, `test-branding` closing its browser before its "put Sam
+back" write landed — which left the demo parent in Black & white, Dark and
+made `game-page` fail after it — and three that broke only because the runs
+crossed midnight (test-rls 204, `game-day`, `grounds`: "two hours ago" is
+yesterday after midnight, and `toISOString()` on a local date is a day
+behind). Sam's appearance was put back by hand. After the third run the
+sign-in limits read 1,000 although the run said it had restored them; set
+back to strict by hand, and strict (30 / 30 / 150) after every run since.
+
+**Stopped 1 Dec, about 2 am: finished. Not deployed — waiting on Joey to look.**
+
 Not done, said plainly: nobody timed a real person through the wizard; drag
 between groups is proven with a mouse pointer and the tap alternative, not a
 finger; the phone's own share sheet is not exercised (the fallback is);
