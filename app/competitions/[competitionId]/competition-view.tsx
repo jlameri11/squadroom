@@ -15,6 +15,9 @@ import { DrawCheck } from './draw-check'
 import { CompetitionSetup, type CompetitionSetupData } from './competition-setup'
 import { Nominations, MyNominations } from './nominations'
 import { RoundTools } from './round-tools'
+import { TeamClaims } from './team-claims'
+import { ScoreList } from './score-list'
+import { useSimple } from '@/lib/simple'
 
 import Link from 'next/link'
 import { useState, useEffect, useCallback } from 'react'
@@ -59,9 +62,13 @@ export type LadderRow = {
 type Entry = { id: string; name: string; division: string; group: string | null; signedUp: boolean }
 
 export function CompetitionView({
-  competitionId, initialTab, mode, isOrganiser, areas = [], name, publication, divisions, setup = null, fixtures, ladders, entries, entriesOpen = false, status,
+  competitionId, initialTab, mode, isOrganiser, areas = [], name, publication, divisions, setup = null, fixtures, ladders, entries, entriesOpen = false, status, kind, timezone,
 }: {
   competitionId: string
+  /** The competition's type; a tournament or gala day gets the lean app's one-tap score list (0317). */
+  kind?: string | null
+  /** The organiser's timezone, for the score list's times. */
+  timezone?: string | null
   /** 0279: 'active' or 'ended' — a finished season is read-only, and says so. */
   status?: string | null
   /** The tab to open first, from `?tab=`; anything unknown opens the first. */
@@ -86,6 +93,9 @@ export function CompetitionView({
   // organiser already uses. Showing empty versions here would invite someone
   // to fill them in and create a second, wrong answer.
   const commsOnly = mode === 'comms_only'
+  // 0317: in the lean app a tournament's run sheet is the day's games, one tap per goal.
+  const simple = useSimple()
+  const lean = simple && !commsOnly && (kind === 'tournament' || kind === 'gala_day')
   // 0287: until the competition is published its organiser lands on Setup —
   // the steps in order with what is missing; the normal tabs after.
   const showSetup = isOrganiser && !commsOnly && Boolean(setup) && !setup?.published
@@ -121,6 +131,9 @@ export function CompetitionView({
         </p>
       )}
 
+      {/* 0317: "This is my team" from a shared link, waiting for the organiser's one tap. */}
+      {isOrganiser && !commsOnly && <TeamClaims competitionId={competitionId} />}
+
       <div className="flex gap-1 border-b border-[var(--line)] p-2">
         {tabs.map((t) => (
           <button
@@ -134,7 +147,7 @@ export function CompetitionView({
         ))}
       </div>
 
-      {divisions.length > 1 && tab !== 'clubs' && tab !== 'discipline' && tab !== 'send' && tab !== 'setup' && (
+      {divisions.length > 1 && tab !== 'clubs' && tab !== 'discipline' && tab !== 'send' && tab !== 'setup' && !(lean && tab === 'run') && (
         <div className="flex gap-2 overflow-x-auto border-b border-[var(--line-2)] px-4 py-2">
           {divisions.map((d) => (
             <button
@@ -161,7 +174,23 @@ export function CompetitionView({
           rules={divisions.length > 0 ? <DivisionSettings competitionId={competitionId} divisions={divisions} /> : null}
         />
       )}
-      {tab === 'run' && (
+      {tab === 'run' && lean && (
+        <ScoreList
+          competitionId={competitionId}
+          fixtures={fixtures}
+          timezone={timezone}
+          more={
+            <RunSheet
+              competitionId={competitionId}
+              isOrganiser={isOrganiser}
+              grounds={areas.includes('grounds')}
+              division={division}
+              fixtures={fixtures.filter((f) => divisions.length <= 1 || f.division === division)}
+            />
+          }
+        />
+      )}
+      {tab === 'run' && !lean && (
         <>
           {/* L-26: the league's live list, for whoever runs any part of it. */}
           {areas.length > 0 && !commsOnly && <MatchDayDashboard competitionId={competitionId} />}

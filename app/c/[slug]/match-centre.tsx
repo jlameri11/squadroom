@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { LadderBreakdownSheet, type Breakdown } from '@/components/ladder-breakdown'
 import { SponsorStrip, type PublicSponsor } from './sponsor-strip'
+import { TeamLink } from './team-link'
+import type { TeamLinkData } from './load'
 
 export type Fixture = {
   id: string
@@ -97,8 +99,11 @@ export function MatchCentre({
   brand = null,
   clubs = [],
   seasons = [],
+  link = null,
 }: {
   centre: Centre
+  /** 0317: a shared link's team header — Follow, This is my team. Null on the embed and where 0317 is not applied. */
+  link?: TeamLinkData | null
   /** 0266: the clubs in this competition, each a door to its own page. */
   clubs?: PublicClub[]
   /** The organiser's colours and logo (a league, usually). Null: black and white. */
@@ -120,6 +125,10 @@ export function MatchCentre({
   const slug = slugOf(shareUrl ?? '')
   const [division, setDivision] = useState(initialDivision && divisions.includes(initialDivision) ? initialDivision : divisions[0] ?? '')
   const [tab, setTab] = useState<Tab>((TABS as readonly string[]).includes(initialTab ?? '') ? (initialTab as Tab) : 'fixtures')
+  // 0317: a followed team's view stands in for the whole draw until the reader asks for it.
+  const [teamView, setTeamView] = useState(false)
+  const [whole, setWhole] = useState(false)
+  const drawHidden = teamView && !whole
 
   const mine = divisions.length > 1 ? fixtures.filter((f) => f.division === division) : fixtures
   // Only offered when there is something to show. A Squads tab that opens on
@@ -182,8 +191,23 @@ export function MatchCentre({
         </header>
       )}
 
+      {/* 0317: the team this link is about, or the one this phone follows. Nothing for anyone else. */}
+      {!embed && link && (
+        <TeamLink
+          slug={slug}
+          centre={centre}
+          link={link}
+          division={division}
+          onDivision={(d) => { if (divisions.includes(d)) setDivision(d) }}
+          onTeamView={setTeamView}
+          whole={whole}
+          onWhole={setWhole}
+        />
+      )}
+
       {/* X-08: the organiser's sponsors — a name, a logo, a link. */}
       <SponsorStrip sponsors={sponsors} slug={slug} />
+      {!drawHidden && (<>
 
       {/* 0266: the clubs in this competition, each a door to its own page. */}
       {!embed && clubs.length > 0 && (
@@ -252,6 +276,8 @@ export function MatchCentre({
           entries={entriesIn(mine)}
         />
       )}
+
+      </>)}
 
       <p className="px-6 pt-6 text-center text-xs text-ink-3">
         {hasSquads

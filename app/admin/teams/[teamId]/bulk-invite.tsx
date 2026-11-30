@@ -25,6 +25,11 @@ export function BulkInvite({ teamId, academyId }: { teamId: string; academyId: s
   useEffect(() => {
     queueMicrotask(() => setCanPick(contacts.isSupported()))
   }, [])
+  // 0317: "Invite parents" on a coach's newly claimed team opens this straight away (?do=invite).
+  const [fromLink, setFromLink] = useState(false)
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('do') === 'invite') queueMicrotask(() => { setOpen(true); setFromLink(true) })
+  }, [])
 
   /**
    * The picker returns only who the coach tapped, and it lands in the SAME
@@ -102,7 +107,7 @@ export function BulkInvite({ teamId, academyId }: { teamId: string; academyId: s
   }
 
   return (
-    <section className="mt-3 rounded-xl border border-[var(--line)] p-4">
+    <section className="mt-3 rounded-xl border border-[var(--line)] p-4" data-invite-parents-open ref={fromLink ? (el) => { el?.scrollIntoView({ block: 'center' }) } : undefined}>
       <h2 className="font-semibold">Add by phone</h2>
       <p className="mt-1 text-sm text-ink-2">
         One “Name, Phone” per line. They still get approved by you before they see anything.

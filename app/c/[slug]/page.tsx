@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { MatchCentre } from './match-centre'
-import { load, loadBrand, loadClubs, loadSeasons, loadSponsors, loadSwitches } from './load'
+import { load, loadBrand, loadClubs, loadSeasons, loadSponsors, loadSwitches, loadTeamLink } from './load'
 import { siteUrl } from '@/lib/site'
 
 /**
@@ -78,6 +78,8 @@ export default async function PublicCompetitionPage(ctx: {
     )
   }
 
-  const [sponsors, brand, switches, clubs, seasons] = await Promise.all([loadSponsors(slug), loadBrand(slug), loadSwitches(slug), loadClubs(slug), loadSeasons(slug)])
-  return <MatchCentre centre={centre} shareUrl={`${siteUrl()}/c/${slug}`} sponsors={sponsors} brand={brand} switches={switches} clubs={clubs} seasons={seasons} />
+  // 0317: the team header a shared link opens on is drawn in the browser from the
+  // address and the phone's own memory — never read here, so the page stays cached.
+  const [sponsors, brand, switches, clubs, seasons, link] = await Promise.all([loadSponsors(slug), loadBrand(slug), loadSwitches(slug), loadClubs(slug), loadSeasons(slug), loadTeamLink(slug)])
+  return <MatchCentre centre={centre} shareUrl={`${siteUrl()}/c/${slug}`} sponsors={sponsors} brand={brand} switches={switches} clubs={clubs} seasons={seasons} link={link} />
 }

@@ -18,7 +18,7 @@ export default async function CompetitionPage(props: {
 
   const { data: comp } = await supabase
     .from('competitions')
-    .select('id, name, type, season, organiser, organiser_id, starts_on, status, mode, academies!organiser_id(name)')
+    .select('id, name, type, season, organiser, organiser_id, starts_on, status, mode, academies!organiser_id(name, timezone)')
     .eq('id', competitionId)
     .maybeSingle()
 
@@ -102,6 +102,8 @@ export default async function CompetitionPage(props: {
       <CompetitionView
         status={comp.status}
         competitionId={comp.id}
+        kind={comp.type}
+        timezone={orgTimezone(comp.academies)}
         initialTab={initialTab}
         mode={comp.mode}
         isOrganiser={isOrganiser}
@@ -132,4 +134,9 @@ export default async function CompetitionPage(props: {
 function orgName(rel: unknown): string | null {
   const one = Array.isArray(rel) ? rel[0] : rel
   return (one as { name?: string } | null)?.name ?? null
+}
+
+function orgTimezone(rel: unknown): string | null {
+  const one = Array.isArray(rel) ? rel[0] : rel
+  return (one as { timezone?: string } | null)?.timezone ?? null
 }

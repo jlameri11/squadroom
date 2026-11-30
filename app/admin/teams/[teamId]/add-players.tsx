@@ -41,6 +41,10 @@ export function AddPlayers({
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [rows, setRows] = useState<Row[]>([blank()])
+  // 0317: "Add players" on a coach's newly claimed team opens this straight away (?do=players).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('do') === 'players') queueMicrotask(() => setOpen(true))
+  }, [])
   const [canPick, setCanPick] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

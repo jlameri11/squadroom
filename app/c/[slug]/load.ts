@@ -95,3 +95,30 @@ export async function loadGame(slug: string, fixtureId: string): Promise<{ game:
   ])
   return { game: (game as unknown as PublicGame | null) ?? null, headToHead: (h2h as unknown as import('@/components/head-to-head').HeadToHeadData | null) ?? null }
 }
+
+/**
+ * 0317: what a shared tournament link needs beside the draw — the
+ * competition's kind, dates and timezone, each team's name, group and whether
+ * it is taken, and the scores being kept now. Never a person.
+ */
+export type TeamLinkEntry = { id: string; name: string; division: string; group: string | null; claimed: boolean }
+export type TeamLinkData = {
+  type: string
+  starts_on: string | null
+  ends_on: string | null
+  timezone: string
+  /** The organiser's switch (the wizard turns it on): offer Follow for every team without the link naming one. */
+  team_links: boolean
+  entries: TeamLinkEntry[]
+  live: Record<string, { home: number; away: number }>
+}
+export async function loadTeamLink(slug: string): Promise<TeamLinkData | null> {
+  const anon = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false } }
+  )
+  const { data, error } = await anon.rpc('public_team_link', { p_slug: slug })
+  if (error || !data) return null
+  return data as unknown as TeamLinkData
+}
