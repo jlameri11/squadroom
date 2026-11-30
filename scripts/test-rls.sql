@@ -3889,11 +3889,13 @@ begin
       v_ar := public.academy_results(ACAD_A);
       select x->>'scores_shown' into v_shown8 from jsonb_array_elements(v_ar) x where (x->>'team_id')::uuid = U8;
       select x->>'scores_shown' into v_shown12 from jsonb_array_elements(v_ar) x where (x->>'team_id')::uuid = U12;
-      v_sat := public.saturday_view(ACAD_A, v_today);
+      -- The day the two games above were played on: two hours ago, which
+      -- between midnight and 2 am is yesterday (the check failed at 12:28 am, 1 Dec).
+      v_sat := public.saturday_view(ACAD_A, ((now() - interval '2 hours') at time zone v_tz)::date);
       execute 'reset role';
       perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
       execute 'set local role authenticated';
-      v_parent_sat := public.saturday_view(ACAD_A, v_today);
+      v_parent_sat := public.saturday_view(ACAD_A, ((now() - interval '2 hours') at time zone v_tz)::date);
       execute 'reset role';
       -- The sheet, the evening before: at six tonight, once.
       v_queued := public.queue_team_sheet_reminders((v_today::timestamp + time '18:00') at time zone v_tz);
