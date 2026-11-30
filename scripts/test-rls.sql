@@ -5792,6 +5792,126 @@ begin
     insert into rls_results values (271,'another club reads none of a club''s added features (0307)', r271);
   end;
 
+  -- 0317: a shared tournament link — a claim waits for the organiser, and the running score.
+  declare
+    r300 text := 'FAIL (did not finish)'; r301 text := 'FAIL (did not finish)'; r302 text := 'FAIL (did not finish)'; r303 text := 'FAIL (did not finish)';
+    v_c uuid; v_e1 uuid; v_e2 uuid; v_fx uuid; v_claim uuid; v_first jsonb; v_second jsonb; v_pub jsonb; v_fin jsonb; v_tap jsonb;
+    v_self_approve boolean := false; v_direct_claim boolean := false; v_early_finish boolean := false; v_entry_club uuid;
+    v_list_refused boolean := false; v_claim_rows int := 0; v_out_approve boolean := false;
+    v_tap_refused boolean := false; v_tally_refused boolean := false; v_fx_status text; v_parent_name text; v_tally_rows int := -1;
+  begin
+    begin
+      select full_name into v_parent_name from public.profiles where id = PARENT;
+      insert into public.competitions (organiser_id, name, type, status, mode, visibility, public_slug, published_at, created_by)
+      values (ACAD_A, 'RLS Probe Cup', 'tournament', 'active', 'managed', 'participants', 'rls-probe-cup', now(), COACH) returning id into v_c;
+      insert into public.competition_entries (competition_id, display_name, division, group_label) values (v_c, 'RLS Probe Lions', 'U10', 'A') returning id into v_e1;
+      insert into public.competition_entries (competition_id, display_name, division, group_label) values (v_c, 'RLS Probe Tigers', 'U10', 'A') returning id into v_e2;
+      insert into public.fixtures (competition_id, division, group_label, round, home_entry_id, away_entry_id, starts_at)
+      values (v_c, 'U10', 'A', 'Round 1', v_e1, v_e2, now()) returning id into v_fx;
+
+      -- A parent of the organiser's own club claims a team from the public link: it waits.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_first := public.claim_entry('rls-probe-cup', v_e1);
+      execute 'reset role';
+      select id into v_claim from public.entry_claims where entry_id = v_e1 and profile_id = PARENT and status = 'pending';
+      execute 'set local role authenticated';
+      begin
+        perform public.decide_entry_claim(v_claim, true);
+      exception when insufficient_privilege then v_self_approve := true;
+      end;
+      begin
+        insert into public.entry_claims (competition_id, entry_id, profile_id, status) values (v_c, v_e2, PARENT, 'approved');
+      exception when others then v_direct_claim := true;
+      end;
+      begin
+        perform public.finish_entry_claim(v_e1);
+      exception when insufficient_privilege then v_early_finish := true;
+      end;
+      -- The direct write a stranger would try: the entry itself.
+      update public.competition_entries set academy_id = ACAD_B where id = v_e1;
+      execute 'reset role';
+      select academy_id into v_entry_club from public.competition_entries where id = v_e1;
+
+      -- A second person: the team is taken, and that is all they hear.
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_second := public.claim_entry('rls-probe-cup', v_e1);
+      begin
+        perform public.entry_claims_waiting(v_c);
+      exception when insufficient_privilege then v_list_refused := true;
+      end;
+      begin
+        select count(*) into v_claim_rows from public.entry_claims;
+      exception when insufficient_privilege then v_claim_rows := 0;
+      end;
+      begin
+        perform public.decide_entry_claim(v_claim, true);
+      exception when insufficient_privilege then v_out_approve := true;
+      end;
+      begin
+        perform public.tap_score(v_fx, 1, 0, false);
+      exception when insufficient_privilege then v_tap_refused := true;
+      end;
+      begin
+        insert into public.fixture_tallies (fixture_id, competition_id, home, away) values (v_fx, v_c, 9, 0);
+      exception when others then v_tally_refused := true;
+      end;
+      execute 'reset role';
+
+      -- A stranger with no account reads the page's team header: teams, never a person.
+      perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
+      execute 'set local role anon';
+      v_pub := public.public_team_link('rls-probe-cup');
+      execute 'reset role';
+
+      -- The organiser keeps the score and approves; the coach's return finishes it.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      perform public.tap_score(v_fx, 1, 0, false);
+      select count(*) into v_tally_rows from public.fixture_tallies where fixture_id = v_fx and home = 1;
+      v_tap := public.tap_score(v_fx, 2, 1, true);
+      perform public.decide_entry_claim(v_claim, true);
+      execute 'reset role';
+      select status::text into v_fx_status from public.fixtures where id = v_fx and home_score = 2 and away_score = 1;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_fin := public.finish_entry_claim(v_e1);
+      execute 'reset role';
+
+      r300 := case when v_first->>'state' = 'pending' and v_self_approve and v_direct_claim and v_early_finish and v_entry_club is null
+                    and v_out_approve and v_fin->>'state' = 'done'
+                    and exists (select 1 from public.competition_entries where id = v_e1 and team_id = (v_fin->>'team_id')::uuid and academy_id = (v_fin->>'academy_id')::uuid)
+                   then 'PASS'
+                   else 'FAIL (first '||coalesce(v_first::text,'null')||', approving your own refused '||v_self_approve||', a direct claim refused '||v_direct_claim
+                        ||', finishing early refused '||v_early_finish||', the entry''s club after a direct write '||coalesce(v_entry_club::text,'none')
+                        ||', a stranger approving refused '||v_out_approve||', finished '||coalesce(v_fin::text,'null')||')' end;
+      r301 := case when v_second->>'state' = 'claimed' and v_second::text not like '%'||v_parent_name||'%' and v_list_refused and v_claim_rows = 0 then 'PASS'
+                   else 'FAIL (the second person heard '||coalesce(v_second::text,'null')||', the list refused '||v_list_refused||', rows read '||v_claim_rows||')' end;
+      r302 := case when v_pub is not null and v_pub::text not like '%'||v_parent_name||'%' and v_pub::text !~* '@|profile|email|phone'
+                    and (select bool_and(k in ('type','starts_on','ends_on','timezone','team_links','entries','live')) from jsonb_object_keys(v_pub) k)
+                    and (select bool_and((select bool_and(k in ('id','name','division','group','claimed')) from jsonb_object_keys(x) k)) from jsonb_array_elements(v_pub->'entries') x)
+                    and exists (select 1 from jsonb_array_elements(v_pub->'entries') x where (x->>'id')::uuid = v_e1 and (x->>'claimed')::boolean)
+                    and exists (select 1 from jsonb_array_elements(v_pub->'entries') x where (x->>'id')::uuid = v_e2 and not (x->>'claimed')::boolean)
+                   then 'PASS' else 'FAIL ('||coalesce(left(v_pub::text, 300),'null')||')' end;
+      r303 := case when v_tap_refused and v_tally_refused and v_tally_rows = 1 and v_tap->>'state' = 'final' and v_fx_status = 'final'
+                    and not exists (select 1 from public.fixture_tallies where fixture_id = v_fx) then 'PASS'
+                   else 'FAIL (a stranger''s tap refused '||v_tap_refused||', a direct tally refused '||v_tally_refused||', the organiser''s tap kept '||v_tally_rows
+                        ||', full time '||coalesce(v_tap::text,'null')||', the fixture '||coalesce(v_fx_status,'not final')||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r300 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (300,'a team claimed from a public link waits for the organiser: nobody approves their own, writes a claim or the entry directly, or finishes before the yes (0317)', r300);
+    insert into rls_results values (301,'a second person hears only that the team is taken; another club reads no claim and no list (0317)', r301);
+    insert into rls_results values (302,'a stranger reads teams, groups and whether each is taken from a shared link — never a person (0317)', r302);
+    insert into rls_results values (303,'only the organiser or a team''s coach keeps a game''s score, never by writing the tally; full time writes the fixture (0317)', r303);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

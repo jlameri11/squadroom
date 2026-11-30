@@ -1594,6 +1594,7 @@ export type Database = {
           self_appoint_grades: string[] | null
           starts_on: string | null
           status: Database["public"]["Enums"]["team_status"]
+          team_links: boolean
           type: Database["public"]["Enums"]["competition_type"]
           updated_at: string
           visibility: string
@@ -1624,6 +1625,7 @@ export type Database = {
           self_appoint_grades?: string[] | null
           starts_on?: string | null
           status?: Database["public"]["Enums"]["team_status"]
+          team_links?: boolean
           type?: Database["public"]["Enums"]["competition_type"]
           updated_at?: string
           visibility?: string
@@ -1654,6 +1656,7 @@ export type Database = {
           self_appoint_grades?: string[] | null
           starts_on?: string | null
           status?: Database["public"]["Enums"]["team_status"]
+          team_links?: boolean
           type?: Database["public"]["Enums"]["competition_type"]
           updated_at?: string
           visibility?: string
@@ -2016,6 +2019,88 @@ export type Database = {
             columns: ["profile_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entry_claims: {
+        Row: {
+          academy_id: string | null
+          competition_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          entry_id: string
+          id: string
+          profile_id: string
+          status: string
+          team_id: string | null
+        }
+        Insert: {
+          academy_id?: string | null
+          competition_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          entry_id: string
+          id?: string
+          profile_id: string
+          status?: string
+          team_id?: string | null
+        }
+        Update: {
+          academy_id?: string | null
+          competition_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          entry_id?: string
+          id?: string
+          profile_id?: string
+          status?: string
+          team_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entry_claims_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entry_claims_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "competitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entry_claims_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entry_claims_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "competition_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entry_claims_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entry_claims_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
             referencedColumns: ["id"]
           },
         ]
@@ -3538,6 +3623,55 @@ export type Database = {
           {
             foreignKeyName: "fixture_change_requests_proposed_by_fkey"
             columns: ["proposed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fixture_tallies: {
+        Row: {
+          away: number
+          competition_id: string
+          fixture_id: string
+          home: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          away?: number
+          competition_id: string
+          fixture_id: string
+          home?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          away?: number
+          competition_id?: string
+          fixture_id?: string
+          home?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fixture_tallies_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "competitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fixture_tallies_fixture_id_fkey"
+            columns: ["fixture_id"]
+            isOneToOne: true
+            referencedRelation: "fixtures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fixture_tallies_updated_by_fkey"
+            columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -9674,6 +9808,7 @@ export type Database = {
         Args: { p_academy: string; p_team?: string; p_token: string }
         Returns: string
       }
+      claim_entry: { Args: { p_entry: string; p_slug: string }; Returns: Json }
       claim_notifications: {
         Args: { p_limit?: number }
         Returns: {
@@ -9962,6 +10097,10 @@ export type Database = {
         Args: { p_accept: boolean; p_concussion: string; p_note?: string }
         Returns: undefined
       }
+      decide_entry_claim: {
+        Args: { p_approve: boolean; p_claim: string }
+        Returns: Json
+      }
       decide_entry_request: {
         Args: {
           p_accept: boolean
@@ -10034,6 +10173,7 @@ export type Database = {
         }
         Returns: Json
       }
+      entry_claims_waiting: { Args: { p_competition: string }; Returns: Json }
       entry_nominations: { Args: { p_competition: string }; Returns: Json }
       entry_requests: { Args: { p_competition: string }; Returns: Json }
       erase_me: { Args: never; Returns: Json }
@@ -10143,6 +10283,10 @@ export type Database = {
           stripe_payment_intents: string
           title: string
         }[]
+      }
+      finish_entry_claim: {
+        Args: { p_academy?: string; p_entry: string }
+        Returns: Json
       }
       fixture_change_requests: {
         Args: { p_competition: string }
@@ -10483,6 +10627,10 @@ export type Database = {
       my_digest_minutes: { Args: never; Returns: number }
       my_email: { Args: never; Returns: Json }
       my_entries: { Args: { p_competition: string }; Returns: Json }
+      my_entry_claim: {
+        Args: { p_entry: string; p_slug: string }
+        Returns: Json
+      }
       my_entry_fees: { Args: { p_competition: string }; Returns: Json }
       my_family: { Args: never; Returns: Json }
       my_levy_statement: { Args: { p_competition: string }; Returns: Json }
@@ -10875,6 +11023,7 @@ export type Database = {
       public_sponsors: { Args: { p_slug: string }; Returns: Json }
       public_status: { Args: never; Returns: Json }
       public_switches: { Args: { p_slug: string }; Returns: Json }
+      public_team_link: { Args: { p_slug: string }; Returns: Json }
       publish_lineup: {
         Args: { p_event: string; p_published?: boolean; p_tell_out?: boolean }
         Returns: undefined
@@ -11571,6 +11720,15 @@ export type Database = {
       take_register: {
         Args: { p_event: string; p_marks: Json }
         Returns: number
+      }
+      tap_score: {
+        Args: {
+          p_away: number
+          p_final?: boolean
+          p_fixture: string
+          p_home: number
+        }
+        Returns: Json
       }
       team_coach_alerts: {
         Args: { p_team: string }
