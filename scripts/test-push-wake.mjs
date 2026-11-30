@@ -18,6 +18,17 @@ async function enqueue(key, scheduledFor) {
   return data.id
 }
 
+// A due row that wakes nobody: put in for tomorrow (the trigger skips what
+// is not due, and fires on insert only), then made due. Checks 5 and 6 count
+// attempts on their own rows, and a row that wakes the real sender is claimed
+// by it as well — attempts=2 after "one" claim (full runs, 30 Nov).
+async function enqueueQuietly(key) {
+  const id = await enqueue(key, new Date(Date.now() + 864e5).toISOString())
+  const { error } = await admin.from('notification_queue').update({ scheduled_for: new Date(Date.now() - 60000).toISOString() }).eq('id', id)
+  if (error) throw new Error(error.message)
+  return id
+}
+
 // pg_net records every request it makes, which is the only way to see from
 // here whether the database actually called out.
 async function netCalls() {
@@ -150,7 +161,7 @@ burst <= 1
 // This calls it THE WAY THE APP DOES — lib/push/drain.ts uses supabase.rpc —
 // because a test that ran the SQL directly would have passed throughout.
 head('5. Claiming through the RPC counts exactly one attempt (0131)')
-const id5 = await enqueue('wake-probe-claim', new Date(Date.now() - 60000).toISOString())
+const id5 = await enqueueQuietly('wake-probe-claim')
 const { data: firstClaim, error: claimErr } = await admin.rpc('claim_notifications', { p_limit: await deep() })
 if (claimErr) bad(`claim_notifications failed: ${claimErr.message}`)
 const returnedOurs = (firstClaim ?? []).filter(r => r.id === id5).length
@@ -175,7 +186,7 @@ head('6. A notification for somebody with no device is still claimed and counted
 // this: the cap exists to stop a stuck row, and a row never claimed is the
 // stuck row. It is tried five times and left; nothing is returned to send.
 await removeProbeDevice()
-const id6 = await enqueue('wake-probe-nodevice', new Date(Date.now() - 60000).toISOString())
+const id6 = await enqueueQuietly('wake-probe-nodevice')
 const { data: returned } = await admin.rpc('claim_notifications', { p_limit: await deep() })
 const noDevice = (await admin.from('notification_queue')
   .select('attempts').eq('id', id6).single()).data?.attempts
