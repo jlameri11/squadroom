@@ -29,7 +29,7 @@ export function OwnerHome({ data, academyId, tz, onChanged }: { data: OwnerData;
       {data.waiting ? (
         <Registrations key={data.waiting.rows.map((r) => r.id).join()} waiting={data.waiting} onChanged={onChanged} />
       ) : data.top_job ? (
-        <Block id="job" title={data.top_job.label} count={data.top_job.count}>
+        <Block id="job" title={data.top_job.label}>
           <div className="card overflow-hidden">
             <LineLink href={data.top_job.href} title={data.top_job.detail ?? data.top_job.label} data-home-job={data.top_job.id} />
           </div>
@@ -95,6 +95,7 @@ function Registrations({ waiting, onChanged }: { waiting: NonNullable<OwnerData[
   const [gone, setGone] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const total = waiting.count - gone
+  const nameless = rows.length > 0 && rows.every((r) => r.name === 'A registration')
 
   async function approve(row: Waiting) {
     const was = rows
@@ -121,7 +122,10 @@ function Registrations({ waiting, onChanged }: { waiting: NonNullable<OwnerData[
   return (
     <Block id="registrations" title="Registrations" count={total} action={<More href="/admin/requests">All</More>}>
       <div className="card overflow-hidden" data-home-waiting={total}>
-        {rows.map((r) =>
+        {nameless ? (
+          // A hat that may decide registrations and may not read the children (a Registrar): the number, and where.
+          <LineLink href="/admin/requests" title={`${total} waiting`} sub={[...new Set(rows.map((r) => r.detail).filter(Boolean))].join(', ')} data-home-waiting-row="all" />
+        ) : rows.map((r) =>
           r.kind === 'join' ? (
             <div key={r.id} className="row min-h-[3rem] px-3.5 py-2" data-home-waiting-row={r.kind}>
               <Link href={r.href} className="min-w-0 flex-1">
@@ -141,7 +145,7 @@ function Registrations({ waiting, onChanged }: { waiting: NonNullable<OwnerData[
             <LineLink key={r.id} href={r.href} title={r.name} sub={r.detail} data-home-waiting-row={r.kind} />
           )
         )}
-        {total > rows.length && (
+        {!nameless && total > rows.length && (
           <Link href="/admin/requests" className="row min-h-[2.75rem] px-3.5 py-2 text-sm font-semibold" style={{ color: 'var(--brand-text)' }}>
             {total - rows.length} more
             <span className="ml-auto flex-none text-lg text-ink-3" aria-hidden>›</span>

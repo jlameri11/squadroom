@@ -111,6 +111,9 @@ const read = (page) => page.evaluate(() => {
     oldParts: document.querySelectorAll('[data-job], [data-setup-card], [data-announcement], [data-edit-home], [data-hats]').length,
     buttons,
     long: buttons.filter((b) => words(b).length > 3 || words(b).length === 0),
+    // X-10: every control can be read aloud and hit with a thumb.
+    unnamed: [...(home?.querySelectorAll('a, button, input, select, textarea') ?? [])].filter((el) => visible(el) && !(el.getAttribute('aria-label') || el.innerText || '').trim()).length,
+    tiny: [...(home?.querySelectorAll('a, button') ?? [])].filter(visible).map((el) => { const r = el.getBoundingClientRect(); const pad = parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom); return { t: el.innerText.trim().slice(0, 20), h: Math.round(r.height), w: Math.round(r.width), pad } }).filter((x) => x.h < 24 || x.w < 24).map((x) => `${x.t} ${x.w}×${x.h}`),
     text: document.body.innerText,
   }
 })
@@ -132,6 +135,7 @@ async function common(role, page) {
   check(!r.needsYou, 'no "Needs you" list')
   check(r.oldParts === 0, 'no tiles, checklist, announcement, editor or strip of chips', `${r.oldParts} parts of the old Home are showing`)
   check(r.long.length === 0, `every button is one to three words (${r.buttons.length}: ${[...new Set(r.buttons)].join(' · ')})`, `longer than three words: ${r.long.join(' | ')}`)
+  check(r.unnamed === 0 && r.tiny.length === 0, 'every control has a name and a thumb can hit it', `${r.unnamed} unnamed, tiny: ${r.tiny.join(' | ')}`)
   return r
 }
 

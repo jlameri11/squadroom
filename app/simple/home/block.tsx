@@ -46,7 +46,7 @@ export function Quiet({ id, children }: { id: string; children: React.ReactNode 
 /** The small link beside a heading ("All", "All 40"). */
 export function More({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="tap text-xs text-ink-3 underline underline-offset-2">
+    <Link href={href} className="tap -mx-2 px-2 text-xs text-ink-3 underline underline-offset-2">
       {children}
     </Link>
   )
