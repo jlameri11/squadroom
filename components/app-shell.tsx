@@ -7,6 +7,8 @@ import { createClient } from '@/lib/supabase/client'
 import { OrgSwitcher } from '@/components/org-switcher'
 import { getOrg } from '@/lib/org'
 import { isPublicPage } from '@/lib/routes'
+import { useSimple } from '@/lib/simple'
+import { useLeanRole, type LeanRole } from '@/lib/lean'
 
 /**
  * The app bar at the top and the tab bar at the bottom.
@@ -20,7 +22,7 @@ import { isPublicPage } from '@/lib/routes'
  * keeps the Capacitor build cheap: one file to swap, not twenty-seven.
  */
 
-export type Tab = 'home' | 'chat' | 'calendar' | 'team' | 'admin'
+export type Tab = 'home' | 'chat' | 'calendar' | 'team' | 'admin' | 'teams'
 
 export function AppBar({
   title,
@@ -46,6 +48,12 @@ export function AppBar({
   const badges = useNavBadges()
   const [switching, setSwitching] = useState(false)
   const canSwitch = (badges?.org_count ?? 1) > 1
+  // The lean app (lib/simple.ts): everything that is not a tab is one tap
+  // away, behind More in the top corner of every screen that has no back
+  // arrow. Not on a public page, where nobody is signed in.
+  const simple = useSimple()
+  const pathname = usePathname()
+  const showMore = simple && !back && !isPublicPage(pathname) && !pathname.startsWith('/more')
 
   return (
     <header
@@ -102,6 +110,17 @@ export function AppBar({
       </span>
 
       {action}
+      {showMore && (
+        <Link
+          href="/more"
+          prefetch
+          data-more
+          className="flex-none rounded-[10px] px-3 py-2 text-sm font-semibold"
+          style={{ background: 'color-mix(in srgb, currentColor 16%, transparent)' }}
+        >
+          More
+        </Link>
+      )}
     </header>
   )
 }
@@ -196,6 +215,26 @@ const TABS: TabDef[] = [
     ),
   },
 ]
+
+/**
+ * The lean app's bar (the simplicity rebuild, 30 Nov 2026): four tabs at
+ * most, the same order for everyone, and only the ones a person has a use
+ * for. A parent has three. Everything else is behind More, in the top
+ * corner. Until it is known who is looking, the three everybody has.
+ */
+const TEAMS_ICON = (
+  <>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+    <path d="M16 5.5a3 3 0 0 1 0 5.6M17.5 20a6.4 6.4 0 0 0-2-4.6" />
+  </>
+)
+function leanTabs(role: LeanRole | null): TabDef[] {
+  const by = (tab: Tab) => TABS.find((t) => t.tab === tab)!
+  const teams: TabDef = { tab: 'teams', href: '/teams', label: role === 'coach' ? 'My team' : 'Teams', icon: TEAMS_ICON }
+  const withTeams = role === 'owner' || role === 'coach' || role === 'organiser'
+  return [by('home'), by('calendar'), ...(withTeams ? [teams] : []), by('chat')]
+}
 
 type Badges = {
   unread: number
@@ -305,25 +344,30 @@ export function TabBar({ isStaff, unread }: { isStaff?: boolean; unread?: number
     /^\/chat\/[^/]+$/.test(pathname)
 
   const badges = useNavBadges()
+  const simple = useSimple()
+  const lean = useLeanRole(!hidden)
 
   if (hidden) return null
 
   // The prop is the first paint; the fetch corrects it. Neither waits for the
   // other, so the bar never renders empty.
   const showAdmin = badges?.is_staff ?? isStaff ?? false
+  const tabs = simple ? leanTabs(lean.role) : TABS.filter((t) => !t.staffOnly || showAdmin)
   const counts = {
     unread: badges?.unread ?? unread ?? 0,
     pending: badges?.pending ?? 0,
   }
 
-  const current = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href))
+  const current = (href: string) =>
+    href === '/' ? pathname === '/' : pathname.startsWith(href) || (href === '/teams' && pathname.startsWith('/admin/teams'))
 
   return (
     <nav
+      data-tabs={simple ? 'lean' : 'full'}
       className="sticky bottom-0 z-20 flex border-t px-1 pb-[max(8px,env(safe-area-inset-bottom))] pt-1"
       style={{ background: 'var(--surface)', borderColor: 'var(--line)' }}
     >
-      {TABS.filter((t) => !t.staffOnly || showAdmin).map((t) => {
+      {tabs.map((t) => {
         const on = current(t.href)
         const count = t.badge ? counts[t.badge] : 0
 

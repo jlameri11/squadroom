@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useFeatures } from '@/lib/features'
 
 export type TeamSummary = {
   id: string
@@ -25,6 +26,7 @@ function ageOf(group: string): number {
 }
 
 export function TeamList({ teams }: { teams: TeamSummary[] }) {
+  const { on } = useFeatures()
   if (teams.length === 0) {
     return (
       <p className="card p-6 text-center text-sm text-ink-2">
@@ -37,7 +39,10 @@ export function TeamList({ teams }: { teams: TeamSummary[] }) {
     (a, b) => ageOf(a.ageGroup) - ageOf(b.ageGroup) || a.name.localeCompare(b.name)
   )
   const active = sorted.filter((t) => t.status === 'active')
-  const ended = sorted.filter((t) => t.status !== 'active')
+  // The lean app shows this season's squads; last season's come back with
+  // the Past seasons feature (More → Add features). In the full app
+  // `past_seasons` is always on.
+  const ended = on('past_seasons') ? sorted.filter((t) => t.status !== 'active') : []
 
   return (
     <>

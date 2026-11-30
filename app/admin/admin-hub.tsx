@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { useSimple } from '@/lib/simple'
+import { MoreScreen } from '@/app/more/more'
 import { WhenOn } from '@/components/when-on'
 import Link from 'next/link'
 import { useCurrentOrg } from '@/lib/use-current-org'
@@ -58,6 +60,13 @@ type Hub = { pending: number; pending_registrations: number; pending_signups: nu
  * not staff only what the database lets them do, and anyone else a sentence.
  */
 export function AdminHub() {
+  // The lean app has no Admin tab: what is not a tab is under More, and a
+  // back arrow that points here lands on that list (the simplicity rebuild).
+  const simple = useSimple()
+  return simple ? <MoreScreen /> : <AdminHubFull />
+}
+
+function AdminHubFull() {
   const org = useCurrentOrg()
   // One call, cached (0274; the "Feels instant" pass): the three queues and
   // whether the club requires two-step. It used to be three counts and a

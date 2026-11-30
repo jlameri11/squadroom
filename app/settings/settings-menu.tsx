@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { getOrg } from '@/lib/org'
 import { SignOut } from '@/components/sign-out'
+import { useSimple } from '@/lib/simple'
+import { MoreBody } from '@/app/more/more'
 
 /**
  * Settings is a short menu (Joey's usability pass, 29 Nov 2026).
@@ -27,6 +29,12 @@ const ROWS: RowDef[] = [
 ]
 
 export function SettingsMenu({ isReferee }: { isReferee: boolean }) {
+  // The lean app keeps one list for everything that is not a tab (More).
+  const simple = useSimple()
+  return simple ? <MoreBody /> : <SettingsMenuFull isReferee={isReferee} />
+}
+
+function SettingsMenuFull({ isReferee }: { isReferee: boolean }) {
   // Club settings is the owners' and admins' screen (academy-loader refuses
   // anyone else), for the organisation the browser is showing.
   const [runsClub, setRunsClub] = useState(false)

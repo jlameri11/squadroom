@@ -1,0 +1,184 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { AppBar, Screen } from '@/components/app-shell'
+import { SignOut } from '@/components/sign-out'
+import { createClient } from '@/lib/supabase/client'
+import { useCurrentOrg } from '@/lib/use-current-org'
+import { useScreen } from '@/lib/hooks/use-screen'
+import { useLeagueGames, useOrgType } from '@/lib/hooks/use-league-games'
+import { useFeatures, type FeatureKey } from '@/lib/features'
+import { useLeanRole } from '@/lib/lean'
+
+/**
+ * More (the simplicity rebuild, 30 Nov 2026): everything that is not a tab,
+ * as one short list of names. No line under a name — a row says what it is
+ * or it is renamed.
+ *
+ * Four groups, each shown only to those who have something in it:
+ *   YOU       — your details, your family, what you pay, your phone
+ *   CLUB      — what the people who run it do that is not on Home
+ *   SAFETY    — always here, never switched off: report a concern, checks
+ *   FEATURES  — the ones this club added, then "Add features"
+ *
+ * It is also what the old Admin and Settings menus show in the lean app, so
+ * every screen whose back arrow points at one of them lands on this list.
+ */
+type RowDef = { href: string; label: string; count?: number; key: string }
+
+/** Where an added feature lives, when it has a screen of its own. */
+function extraRows(on: (k: FeatureKey) => boolean, league: boolean, competition: string | null): RowDef[] {
+  const comp = competition ? `/competitions/${competition}` : '/competitions'
+  const all: (RowDef & { feature: FeatureKey; for?: 'club' | 'league' })[] = [
+    { feature: 'programs', key: 'programs', href: '/admin/programs', label: 'Programs', for: 'club' },
+    { feature: 'kit', key: 'kit', href: '/admin/kit', label: 'Kit list', for: 'club' },
+    { feature: 'rosters', key: 'rosters', href: '/admin/rosters', label: 'Rosters', for: 'club' },
+    { feature: 'game_day', key: 'game_day', href: '/admin/saturday', label: 'Game day', for: 'club' },
+    { feature: 'club_health', key: 'club_health', href: '/admin/health', label: 'Club health', for: 'club' },
+    { feature: 'sponsors', key: 'sponsors', href: '/admin/sponsors', label: 'Sponsors' },
+    { feature: 'referees', key: 'referees', href: `${comp}?tab=referees`, label: 'Referees', for: 'league' },
+    { feature: 'referee_pay', key: 'referee_pay', href: `${comp}?tab=referees`, label: 'Referee payments', for: 'league' },
+    { feature: 'discipline', key: 'discipline', href: league ? `${comp}?tab=discipline` : '/admin/safeguarding', label: 'Discipline' },
+    { feature: 'venues', key: 'venues', href: '/admin/venues', label: 'Grounds' },
+    { feature: 'imports', key: 'imports', href: '/admin/import', label: 'Import a file' },
+    { feature: 'scan', key: 'scan', href: '/scan', label: 'Scan a draw', for: 'club' },
+    { feature: 'activity', key: 'activity', href: '/admin/activity', label: 'Activity log' },
+  ]
+  return all.filter((r) => on(r.feature) && (!r.for || (r.for === 'league') === league))
+}
+
+export function MoreBody() {
+  const org = useCurrentOrg()
+  const { role } = useLeanRole()
+  const type = useOrgType(org?.id)
+  const isLeague = type === 'league'
+  const isStaff = org?.role === 'owner' || org?.role === 'admin'
+  const runs = role === 'owner' || role === 'organiser'
+  const { on } = useFeatures(org?.id)
+  const { data: hub } = useScreen<{ pending: number; pending_registrations: number; pending_signups: number }>(
+    'admin_hub', { p_academy: org?.id }, { enabled: Boolean(org) && runs })
+  const league = useLeagueGames(isLeague ? org?.id : null)
+  const competition = league.state === 'ready' ? league.data.current ?? league.data.competitions[0]?.id ?? null : null
+  const waiting = hub ? hub.pending + hub.pending_registrations + hub.pending_signups : 0
+
+  // L-06: only a referee sees Refereeing.
+  const [referee, setReferee] = useState(false)
+  useEffect(() => {
+    if (!org) return
+    let live = true
+    createClient().from('referees').select('id', { count: 'exact', head: true }).eq('profile_id', org.userId).then(({ count }) => {
+      if (live) setReferee((count ?? 0) > 0)
+    })
+    return () => {
+      live = false
+    }
+  }, [org])
+
+  if (!org) return <div className="p-4"><div className="card h-64 animate-pulse" data-skeleton /></div>
+
+  const you: RowDef[] = [
+    { key: 'me', href: '/settings/me', label: 'Me' },
+    ...(isLeague ? [] : [{ key: 'family', href: '/settings/family', label: 'My family' }]),
+    ...(isLeague ? [] : [{ key: 'payments', href: '/settings/payments', label: 'Payments' }]),
+    { key: 'notifications', href: '/settings/notifications', label: 'Notifications' },
+    { key: 'security', href: '/settings/security', label: 'Sign-in' },
+    ...(isLeague ? [] : [{ key: 'people', href: '/directory', label: 'People' }]),
+    ...(referee ? [{ key: 'referee', href: '/referee', label: 'Refereeing' }] : []),
+    { key: 'help', href: '/settings/help', label: 'Help' },
+  ]
+
+  const comp = competition ? `/competitions/${competition}` : '/competitions'
+  const club: RowDef[] = !runs
+    ? role === 'coach'
+      ? [{ key: 'tournaments', href: '/competitions', label: 'Tournaments' }]
+      : []
+    : isLeague
+      ? [
+          { key: 'new', href: '/competitions/new', label: 'New tournament' },
+          { key: 'draw', href: `${comp}?tab=run`, label: 'The draw' },
+          { key: 'clubs', href: `${comp}?tab=clubs`, label: 'Clubs entered' },
+          { key: 'notices', href: `${comp}?tab=send`, label: 'Notices' },
+          { key: 'competitions', href: '/competitions', label: 'All competitions' },
+          ...(isStaff ? [
+            { key: 'requests', href: '/admin/requests', label: 'People waiting', count: waiting },
+            { key: 'members', href: '/admin/members', label: 'Members' },
+            { key: 'settings', href: '/settings/academy', label: 'League settings' },
+          ] : []),
+        ]
+      : [
+          { key: 'requests', href: '/admin/requests', label: 'Registrations', count: waiting },
+          ...(isStaff ? [
+            { key: 'register', href: '/admin/registrations', label: 'Register link' },
+            { key: 'collect', href: '/admin/payments', label: 'Collect payments' },
+            { key: 'message', href: '/admin/message', label: 'Message the club' },
+            { key: 'members', href: '/admin/members', label: 'Members' },
+            { key: 'roles', href: '/admin/roles', label: 'Roles' },
+            { key: 'new', href: '/competitions/new', label: 'New tournament' },
+            { key: 'competitions', href: '/competitions', label: 'Tournaments' },
+            { key: 'settings', href: '/settings/academy', label: 'Club settings' },
+          ] : [
+            { key: 'competitions', href: '/competitions', label: 'Tournaments' },
+          ]),
+        ]
+
+  const safety: RowDef[] = [
+    { key: 'report', href: '/settings/report', label: 'Report a concern' },
+    ...(isStaff || role === 'owner' || role === 'organiser' ? [
+      { key: 'checks', href: '/admin/clearances', label: 'Working With Children Checks' },
+      { key: 'welfare', href: '/admin/safeguarding', label: 'Welfare reports' },
+    ] : []),
+  ]
+
+  const added = runs ? extraRows(on, isLeague, competition) : []
+
+  return (
+    <div className="p-4" data-more data-org={org.id}>
+      <Group title="YOU" rows={you} />
+      {club.length > 0 && <Group title={isLeague ? 'LEAGUE' : 'CLUB'} rows={club} />}
+      <Group title="SAFETY" rows={safety} />
+      {runs && isStaff && (
+        <Group title="FEATURES" rows={[...added, { key: 'add', href: '/more/features', label: 'Add features' }]} />
+      )}
+      <div className="mt-6">
+        <SignOut variant="button" />
+      </div>
+    </div>
+  )
+}
+
+export function MoreScreen({ title = 'More' }: { title?: string }) {
+  return (
+    <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
+      <AppBar title={title} />
+      <Screen>
+        <MoreBody />
+      </Screen>
+    </div>
+  )
+}
+
+function Group({ title, rows }: { title: string; rows: RowDef[] }) {
+  return (
+    <section className="mb-5" data-more-group={title}>
+      <h2 className="eyebrow px-1 pb-2">{title}</h2>
+      <ul className="card overflow-hidden">
+        {rows.map((r) => (
+          <li key={r.key}>
+            <Link href={r.href} className="row justify-between" data-more-row={r.key}>
+              <span className="min-w-0 truncate font-medium">{r.label}</span>
+              <span className="flex flex-none items-center gap-2">
+                {r.count ? (
+                  <span className="grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-bold" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>
+                    {r.count}
+                  </span>
+                ) : null}
+                <span className="text-lg text-ink-3" aria-hidden>›</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

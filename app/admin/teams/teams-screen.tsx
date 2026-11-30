@@ -16,7 +16,7 @@ import { getOrg } from '@/lib/org'
  * team, came back, and did not see it. Fetching here means the create can
  * simply ask for the list again, and it is the same answer every time.
  */
-export function TeamsScreen() {
+export function TeamsScreen({ root = false }: { /** The lean app's Teams tab: no back arrow, nothing under the title. */ root?: boolean } = {}) {
   const [academy, setAcademy] = useState<{ id: string; name: string } | null>(null)
   const [teams, setTeams] = useState<TeamSummary[] | null>(null)
 
@@ -65,8 +65,8 @@ export function TeamsScreen() {
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
       <AppBar
         title="Teams"
-        meta={`${active} active · ${academy.name}`}
-        back="/admin"
+        meta={root ? undefined : `${active} active · ${academy.name}`}
+        back={root ? undefined : '/admin'}
       />
       <Screen>
         <div className="p-3.5">

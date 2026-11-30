@@ -97,6 +97,21 @@ export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club
   { key: 'respect_marks', label: 'Respect marks', what: 'Behaviour marks after a game.', for: 'league' },
 ]
 
+/**
+ * The lean app's list is shorter than the old one, so some old switches ride
+ * with a lean feature (adding Rosters turns on helpers and duty rotation)
+ * and a few belong to the core and are simply on.
+ */
+const RIDES_WITH: Partial<Record<FeatureKey, FeatureKey>> = {
+  helpers: 'rosters', duty_roster: 'rosters',
+  bans: 'discipline', blue_cards: 'discipline',
+  training_slots: 'venues',
+  referee_self_appoint: 'referees',
+  trial_ratings: 'programs',
+  digest: 'scheduled_messages',
+}
+const LEAN_CORE = new Set<FeatureKey>(['registrations_csv'])
+
 const CACHE = new Map<string, Set<string>>()
 const WAITERS = new Map<string, Set<(off: Set<string>) => void>>()
 
@@ -146,10 +161,10 @@ export function useFeatures(orgId?: string | null): { off: Set<string>; on: (key
   const set = known && known.key === cacheKey ? known.set : null
   if (lean) {
     const added = set ?? new Set<string>()
-    // `off` keeps its meaning for the callers that read it: every extra not added.
-    const off = new Set<string>(EXTRAS.map((e) => e.key as string).filter((k) => !added.has(k)))
-    for (const f of FEATURES) if (!added.has(f.key)) off.add(f.key)
-    return { off, on: (key) => added.has(key), loaded: set !== null, lean }
+    const isOn = (key: FeatureKey) => LEAN_CORE.has(key) || added.has(key) || (RIDES_WITH[key] ? added.has(RIDES_WITH[key]!) : false)
+    // `off` keeps its meaning for the callers that read it: everything not on.
+    const off = new Set<string>([...EXTRAS.map((e) => e.key), ...FEATURES.map((f) => f.key)].filter((k) => !isOn(k)))
+    return { off, on: isOn, loaded: set !== null, lean }
   }
   const off = set ?? new Set<string>()
   return { off, on: (key) => !off.has(key), loaded: set !== null, lean }
