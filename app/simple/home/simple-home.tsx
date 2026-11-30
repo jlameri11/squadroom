@@ -99,6 +99,9 @@ export function SimpleHome() {
   function wear(next: string) {
     setSwitching(false)
     if (next === data?.persona) return
+    // The hat is kept per organisation, under the one the browser remembers; a person in a single
+    // organisation has none remembered yet, so it is remembered now — or the tabs could not follow.
+    if (!getOrg()) setOrg(academy.id)
     wearHat(academy.id, next)
     invalidateScreen()
     setHat(next)

@@ -289,6 +289,28 @@ try {
     await ctx.close()
   }
 
+  // ----------------------------------------------------------- several hats
+  head('several hats — one small control, and the tabs follow')
+  {
+    const { ctx, page } = await pageFor('iw.treasurer@squadroom-demo.test')
+    await lean(page)
+    const before = await read(page)
+    check(before.kind === 'owner' && before.blocks.length <= 3 && !before.blocks.includes('registrations'), `a Treasurer's Home: ${before.blocks.join(', ')} — no registrations, which are not theirs`, `a Treasurer sees ${before.blocks.join(', ')}`)
+    check(!/add team/i.test(before.text), '"+ Add team" is hidden, not greyed out')
+    check((await page.$$('[data-home-switch]')).length === 1, 'one control for the hats')
+    await tap(page, '[data-home-switch]')
+    await page.waitForSelector('[data-hat="parent"]', { timeout: 8000 }).catch(() => null)
+    await tap(page, '[data-hat="parent"]')
+    const worn = await waitFor(() => page.evaluate(() => document.querySelector('[data-simple-home]')?.getAttribute('data-simple-home') === 'parent'))
+    check(worn, "a tap wears the parent's hat: the parent's Home")
+    const tabs = await waitFor(() => page.evaluate(() => {
+      const t = [...document.querySelectorAll('nav[data-tabs] a')].map((a) => a.innerText.trim().split('\n')[0])
+      return t.length === 3 ? t.join(' · ') : null
+    }))
+    check(Boolean(tabs), `and the tabs follow: ${tabs}`, 'the tabs did not follow the hat')
+    await ctx.close()
+  }
+
   head('one phone screen')
   console.log(`  ${Object.entries(heights).map(([k, v]) => `${k} ${v}px`).join(' · ')} (a screen is ${SCREEN}px)`)
 } finally {
