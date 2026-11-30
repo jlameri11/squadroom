@@ -93,6 +93,9 @@ headId = headOf.session.user.id
 // Two squads, two games this morning, one tomorrow.
 const today = localDate()
 const tmrw = localDate(new Date(Date.now() + 864e5))
+// The day the two games below were played on: two hours ago, which between
+// midnight and 2 am is yesterday (full run, 1:00 am, 1 Dec).
+const playedOn = localDate(new Date(Date.now() - 2 * 3600e3))
 {
   const { data: a } = await admin.from('teams').insert({ academy_id: NRIFA, name: 'Zz Day U8', age_group: 'U8', season: '2026', status: 'active' }).select('id').single()
   const { data: b } = await admin.from('teams').insert({ academy_id: NRIFA, name: 'Zz Day U12', age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
@@ -167,7 +170,7 @@ try {
 
   head('2. The Saturday view')
   {
-    const { data: v } = await headOf.client.rpc('saturday_view', { p_academy: NRIFA, p_date: today })
+    const { data: v } = await headOf.client.rpc('saturday_view', { p_academy: NRIFA, p_date: playedOn })
     const games = v?.games ?? []
     const row8 = games.find((g) => g.event_id === g8)
     const row12 = games.find((g) => g.event_id === g12)
@@ -176,10 +179,10 @@ try {
     row12 && row12.finished && row12.ours === 3 && row12.theirs === 2 && row12.manager ? ok(`the U12 row: finished 3–2, manager ${row12.manager}`) : bad(`U12 row: ${JSON.stringify(row12)}`)
     row8 && row8.yes === 0 && row8.min_players === 7 ? ok('U8 needs 7 and nobody has said yes: short') : bad(`U8 roster: ${row8?.yes} of ${row8?.min_players}`)
     typeof v?.counts?.short === 'number' && v.counts.nobody_in_charge >= 1 ? ok(`counts: ${v.counts.short} short, ${v.counts.nobody_in_charge} nobody in charge`) : bad(`counts: ${JSON.stringify(v?.counts)}`)
-    const { data: pv } = await sam.client.rpc('saturday_view', { p_academy: NRIFA, p_date: today })
+    const { data: pv } = await sam.client.rpc('saturday_view', { p_academy: NRIFA, p_date: playedOn })
     pv === null ? ok('a parent gets nothing') : bad('a parent read the Saturday view')
     if (marcus) {
-      const { data: mv } = await marcus.client.rpc('saturday_view', { p_academy: NRIFA, p_date: today })
+      const { data: mv } = await marcus.client.rpc('saturday_view', { p_academy: NRIFA, p_date: playedOn })
       mv === null ? ok('a coach who does not run the club gets nothing') : bad('a coach read it')
     } else note('Marcus could not sign in; skipped')
     const { data: empty } = await headOf.client.rpc('saturday_view', { p_academy: NRIFA, p_date: '2031-01-01' })
@@ -219,6 +222,14 @@ try {
   try {
     {
       const { context, page } = await open(headOf, '/admin/saturday', '[data-saturday-game]')
+      // The screen opens on today (or the next day with games). Between
+      // midnight and 2 am the two games were yesterday's: step back to them.
+      for (let i = 0; i < 3; i++) {
+        const shown = await page.$eval('[data-saturday-date]', (e) => e.getAttribute('data-saturday-date')).catch(() => null)
+        if (!shown || shown === playedOn) break
+        await page.click('button[aria-label="The day before"]')
+        await sleep(1200)
+      }
       const text = await page.$eval('[data-saturday]', (e) => e.innerText.replace(/\s+/g, ' ')).catch(() => '')
       text.includes('Zz Day U8') && text.includes('Zz Day U12') && /3–2/.test(text) && /MiniRoos · no score/.test(text) ? ok('Game day: both squads, the U12 score, the U8 without one') : bad(`saturday: ${text.slice(0, 240) || 'missing'}`)
       const counts = await page.$eval('[data-saturday-counts]', (e) => e.innerText.replace(/\s+/g, ' ')).catch(() => '')

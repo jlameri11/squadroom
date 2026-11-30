@@ -33,7 +33,9 @@ const NRIFA = '00000000-0000-0000-0000-0000000a0001'
 const GROUND = 'Zz Ground'
 const OTHER = 'Zz Other Ground'
 const started = new Date().toISOString()
-const iso = (d) => d.toISOString().slice(0, 10)
+// The local day, never toISOString(): after midnight in Sydney that is still
+// yesterday in UTC, and "next Tuesday" came out as Monday (full run, 1:00 am, 1 Dec).
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 // Next Tuesday, at least two days out, so "still to come" holds.
 const nextTue = (() => { const d = new Date(); d.setDate(d.getDate() + 2); while (d.getDay() !== 2) d.setDate(d.getDate() + 1); return d })()
 const FROM = iso(nextTue)
