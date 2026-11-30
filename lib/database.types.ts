@@ -1598,6 +1598,7 @@ export type Database = {
           type: Database["public"]["Enums"]["competition_type"]
           updated_at: string
           visibility: string
+          wizard_draft: Json | null
         }
         Insert: {
           club_allocate_hours?: number
@@ -1629,6 +1630,7 @@ export type Database = {
           type?: Database["public"]["Enums"]["competition_type"]
           updated_at?: string
           visibility?: string
+          wizard_draft?: Json | null
         }
         Update: {
           club_allocate_hours?: number
@@ -1660,6 +1662,7 @@ export type Database = {
           type?: Database["public"]["Enums"]["competition_type"]
           updated_at?: string
           visibility?: string
+          wizard_draft?: Json | null
         }
         Relationships: [
           {
@@ -11750,6 +11753,10 @@ export type Database = {
       to_e164: {
         Args: { p_default_country?: string; p_raw: string }
         Returns: string
+      }
+      tournament_wizard: {
+        Args: { p_action?: string; p_draft: Json }
+        Returns: Json
       }
       translation_budget_take: {
         Args: { p_academy: string; p_n: number; p_profile: string }

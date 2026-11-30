@@ -5912,6 +5912,76 @@ begin
     insert into rls_results values (303,'only the organiser or a team''s coach keeps a game''s score, never by writing the tally; full time writes the fixture (0317)', r303);
   end;
 
+  -- 0313: a tournament in four steps — everything the wizard writes goes through one function.
+  declare
+    r290 text := 'FAIL (did not finish)'; r291 text := 'FAIL (did not finish)'; r292 text := 'FAIL (did not finish)';
+    v_parent_refused boolean := false; v_out_refused boolean := false; v_other_refused boolean := false; v_foreign_refused boolean := false;
+    v_made jsonb; v_pre jsonb; v_wz uuid; v_not_wizard uuid; v_entries int; v_kept int; v_public boolean;
+    v_draft jsonb := jsonb_build_object('organiser_id', ACAD_A, 'name', 'RLS Probe Cup',
+      'days', jsonb_build_array(jsonb_build_object('date', to_char(current_date + 40, 'YYYY-MM-DD'), 'start', '09:00', 'finish', '15:00')),
+      'divisions', jsonb_build_array(jsonb_build_object('name', 'U8', 'format', 'groups_finals', 'game_mins', 20,
+        'groups', jsonb_build_array(jsonb_build_array('Probe A', 'Probe B', 'Probe C'), jsonb_build_array('Probe D', 'Probe E', 'Probe F')))),
+      'venue', jsonb_build_object('name', 'RLS Probe Park'), 'fields', 2);
+  begin
+    -- A competition the wizard did not make (any league season), read before any role switch.
+    select coalesce((select id from public.competitions where wizard_draft is null limit 1), gen_random_uuid()) into v_not_wizard;
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin
+        perform public.tournament_wizard(v_draft, 'save');
+      exception when insufficient_privilege then v_parent_refused := true;
+      end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      begin
+        perform public.tournament_wizard(v_draft, 'save');
+      exception when insufficient_privilege then v_out_refused := true;
+      end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_made := public.tournament_wizard(v_draft, 'save');
+      v_wz := (v_made->>'competition_id')::uuid;
+      v_pre := public.tournament_wizard(v_draft || jsonb_build_object('competition_id', v_wz), 'preview');
+      begin
+        perform public.tournament_wizard(v_draft || jsonb_build_object('competition_id', v_not_wizard), 'save');
+      exception when insufficient_privilege then v_foreign_refused := true;
+      end;
+      execute 'reset role';
+      select count(*) into v_entries from public.competition_entries where competition_id = v_wz;
+      select count(*) into v_kept from public.fixtures where competition_id = v_wz;
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      begin
+        perform public.tournament_wizard(v_draft || jsonb_build_object('competition_id', v_wz, 'name', 'Taken over'), 'save');
+      exception when insufficient_privilege then v_other_refused := true;
+      end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
+      execute 'set local role anon';
+      v_public := public.public_match_centre(v_made->>'slug') is not null;
+      execute 'reset role';
+      r290 := case when v_parent_refused and v_out_refused and v_other_refused then 'PASS'
+                   else 'FAIL (a parent refused '||v_parent_refused||', another club refused '||v_out_refused||', another club changing it refused '||v_other_refused||')' end;
+      r291 := case when v_foreign_refused then 'PASS' else 'FAIL (the wizard changed a competition it did not make)' end;
+      r292 := case when v_entries = 6 and v_kept = 0 and jsonb_array_length(v_pre->'preview'->'games') = 9 and v_public then 'PASS'
+                   else 'FAIL ('||v_entries||' teams, '||v_kept||' games kept after a preview, '
+                        ||coalesce(jsonb_array_length(v_pre->'preview'->'games')::text,'no')||' previewed, public page '||coalesce(v_public::text,'null')||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r290 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (290,'only the people who run an organisation set up or change a tournament through the wizard (0313)', r290);
+    insert into rls_results values (291,'the wizard never touches a competition it did not make (0313)', r291);
+    insert into rls_results values (292,'a wizard''s tournament has its public page from the first save, and a preview keeps no game (0313)', r292);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;
