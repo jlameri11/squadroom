@@ -78,17 +78,22 @@ const device = await addProbeDevice()
 await sleep(16000)
 
 head('1. Something due now wakes Netlify')
-const before = (await netCalls()).length
+// Count calls by id, never by the length of the list: recent_wake_calls is
+// a rolling ten minutes, so a call ageing out mid-check made the list one
+// shorter and check 3 read "woke -1 times" (full run, 30 Nov).
+const newest = (rows) => rows.reduce((m, r) => Math.max(m, Number(r.id)), 0)
+const since = (rows, id) => rows.filter((r) => Number(r.id) > id)
+const before = newest(await netCalls())
 const id1 = await enqueue('wake-probe-now', new Date().toISOString())
 // pg_net answers on its own worker; in a busy full run the record of the
 // call can land well after six seconds (full run #23). Look for it, up to
 // twenty seconds, rather than once.
 let after = await netCalls()
-for (let waited = 0; after.length <= before && waited < 20000; waited += 1000) {
+for (let waited = 0; since(after, before).length === 0 && waited < 20000; waited += 1000) {
   await sleep(1000)
   after = await netCalls()
 }
-after.length > before
+since(after, before).length > 0
   ? ok(`the database called out: HTTP ${after[0].status_code}`)
   : bad('no outbound request — the trigger did not fire')
 
@@ -103,16 +108,16 @@ probe.attempts > 0
   : bad('the queue row was never claimed')
 
 head('3. A reminder scheduled for tomorrow wakes nothing')
-const quietBefore = (await netCalls()).length
+const quietBefore = newest(await netCalls())
 await enqueue('wake-probe-later', new Date(Date.now() + 864e5).toISOString())
 await sleep(6000)
-const quietAfter = (await netCalls()).length
-quietAfter === quietBefore
+const woke = since(await netCalls(), quietBefore).length
+woke === 0
   ? ok('no outbound request for a notification that is not due yet')
-  : bad(`woke ${quietAfter - quietBefore} times for a future reminder`)
+  : bad(`woke ${woke} times for a future reminder`)
 
 head('4. A burst of notifications wakes it once, not once per row')
-const burstBefore = (await netCalls()).length
+const burstBefore = newest(await netCalls())
 const rows = Array.from({length: 40}, (_, i) => ({
   academy_id: NRIFA, profile_id: who.id, kind: 'announcement',
   title: 'burst', body: 'b', url: '/', scheduled_for: new Date().toISOString(),
@@ -121,10 +126,10 @@ const rows = Array.from({length: 40}, (_, i) => ({
 await admin.from('notification_queue').delete().like('dedupe_key', 'wake-burst-%')
 await admin.from('notification_queue').insert(rows)
 await sleep(6000)
-const burstAfter = (await netCalls()).length
-burstAfter - burstBefore <= 1
-  ? ok(`40 notifications in one statement → ${burstAfter - burstBefore} wake call`)
-  : bad(`40 rows produced ${burstAfter - burstBefore} calls to Netlify`)
+const burst = since(await netCalls(), burstBefore).length
+burst <= 1
+  ? ok(`40 notifications in one statement → ${burst} wake call`)
+  : bad(`40 rows produced ${burst} calls to Netlify`)
 
 // 0131. Claiming used to be a data-modifying CTE inside a `language sql`
 // function, which postgres is free to INLINE into the caller's query — and
