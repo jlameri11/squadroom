@@ -39,6 +39,19 @@ const GENDERS: { value: '' | TeamGender; label: string; adult?: boolean }[] = [
  */
 export type TeamAdder = { all: true } | { all: false; ageGroups: string[]; streams: string[] }
 
+type ClubAccess = { areas?: string[]; scopes?: { role: string; scope_kind: string; stream_id: string | null; age_group: string | null }[] }
+
+/** The same answer from a `my_club_access` reply somebody already holds (the lean Home's one request carries it). */
+export function teamAdderFrom(access: ClubAccess | null | undefined): TeamAdder | null {
+  const areas = access?.areas ?? []
+  if (areas.includes('staff') || areas.includes('club')) return { all: true }
+  // 'teams' is how two-step is honoured for a coordinator: without it the scopes are not theirs to use.
+  const mine = areas.includes('teams') ? (access?.scopes ?? []).filter((x) => x.role === 'coordinator') : []
+  const ageGroups = mine.filter((x) => x.scope_kind === 'age_group' && x.age_group).map((x) => x.age_group as string)
+  const streams = mine.filter((x) => x.scope_kind === 'stream' && x.stream_id).map((x) => x.stream_id as string)
+  return ageGroups.length + streams.length > 0 ? { all: false, ageGroups, streams } : null
+}
+
 export function useTeamAdder(academyId: string | null | undefined): TeamAdder | null | undefined {
   const [adder, setAdder] = useState<TeamAdder | null | undefined>(undefined)
   useEffect(() => {
@@ -47,14 +60,7 @@ export function useTeamAdder(academyId: string | null | undefined): TeamAdder | 
     ;(async () => {
       const { data } = await createClient().rpc('my_club_access', { p_academy: academyId })
       if (!live) return
-      const access = data as unknown as { areas?: string[]; scopes?: { role: string; scope_kind: string; stream_id: string | null; age_group: string | null }[] } | null
-      const areas = access?.areas ?? []
-      if (areas.includes('staff') || areas.includes('club')) return setAdder({ all: true })
-      // 'teams' is how two-step is honoured for a coordinator: without it the scopes are not theirs to use.
-      const mine = areas.includes('teams') ? (access?.scopes ?? []).filter((x) => x.role === 'coordinator') : []
-      const ageGroups = mine.filter((x) => x.scope_kind === 'age_group' && x.age_group).map((x) => x.age_group as string)
-      const streams = mine.filter((x) => x.scope_kind === 'stream' && x.stream_id).map((x) => x.stream_id as string)
-      setAdder(ageGroups.length + streams.length > 0 ? { all: false, ageGroups, streams } : null)
+      setAdder(teamAdderFrom(data as unknown as ClubAccess | null))
     })()
     return () => {
       live = false
@@ -78,8 +84,8 @@ export function NewTeam({
   academyId: string
   /** Told once the team exists, before the move to its page. */
   onCreated?: () => void
-  /** 'bar': the ＋ in the app bar. 'button': a full-width button on the page, reading `label`. */
-  variant?: 'bar' | 'button'
+  /** 'bar': the ＋ in the app bar. 'button': a full-width button on the page, reading `label`. 'text': a small text button beside a heading (the lean Home). */
+  variant?: 'bar' | 'button' | 'text'
   label?: string
   /** A coordinator's limits; omitted (or `all`) for the people who run the club. */
   adder?: TeamAdder | null
@@ -159,6 +165,14 @@ export function NewTeam({
     // Straight to the new team, ready to add players.
     if (made?.id) router.push(`/admin/teams/${made.id}`)
     else router.refresh()
+  }
+
+  if (!open && variant === 'text') {
+    return (
+      <button onClick={() => setOpen(true)} className="tap text-xs font-semibold underline underline-offset-2" style={{ color: 'var(--brand-text)' }} data-add-team>
+        {label}
+      </button>
+    )
   }
 
   if (!open && variant === 'button') {

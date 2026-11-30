@@ -165,7 +165,7 @@ export function LeagueGamesList({
  * (fixtures_write: the competition's organiser), so nothing here is a second
  * rule about who may enter a result. A refusal says so in a sentence.
  */
-function EnterResult({ game, onClose, onSaved }: { game: LeagueGame; onClose: () => void; onSaved: () => void }) {
+export function EnterResult({ game, onClose, onSaved }: { game: LeagueGame; onClose: () => void; onSaved: () => void }) {
   const [home, setHome] = useState('')
   const [away, setAway] = useState('')
   const [busy, setBusy] = useState(false)

@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useState, useSyncExternalStore } from 'react'
 import { prefetchScreen, useScreen } from '@/lib/hooks/use-screen'
 import { useOrg, useReconcileOrg, getOrg } from '@/lib/org'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
@@ -24,6 +24,8 @@ import { roleWordFor } from '@/lib/role-word'
 import { HomeLeagueGames } from './home-league'
 import { rememberOrgType, useLeagueGames } from '@/lib/hooks/use-league-games'
 import { NewTeam } from './admin/teams/new-team'
+import { useSimple } from '@/lib/simple'
+import { SimpleHome } from './simple/home/simple-home'
 
 export type HomeEvent = {
   id: string
@@ -65,7 +67,23 @@ type HomeData = {
   events: HomeEvent[]
 }
 
+const never = () => () => {}
+
+/**
+ * The front door picks the Home: the lean one (app/simple/home, Joey's
+ * simplicity rebuild, 30 Nov 2026) on a phone with the switch on, today's
+ * everywhere else. The switch lives in the browser, so the first frame from
+ * the server is the skeleton it always was, and whichever Home it is starts
+ * its requests once the phone has said which — never both.
+ */
 export function Home() {
+  const simple = useSimple()
+  const hydrated = useSyncExternalStore(never, () => true, () => false)
+  if (!hydrated) return <ScreenSkeleton />
+  return simple ? <SimpleHome /> : <FullHome />
+}
+
+function FullHome() {
   const org = useOrg()
   const { data, failed } = useScreen<HomeData>('home_screen', { p_academy: org })
 
