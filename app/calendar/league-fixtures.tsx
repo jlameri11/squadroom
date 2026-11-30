@@ -6,6 +6,7 @@ import { AppBar, Screen } from '@/components/app-shell'
 import { LeagueGamesList } from './league-games-list'
 import type { LeagueData } from '@/lib/hooks/use-league-games'
 import { useSimple } from '@/lib/simple'
+import { placeDate } from '@/lib/time'
 import { WhenOn } from '@/components/when-on'
 
 /**
@@ -45,6 +46,21 @@ export function LeagueFixtures({ data, onChanged }: { data: LeagueData; /** Afte
   }, [divisions.length])
 
   const simple = useSimple()
+  // The lean app: the next match days, whole days at a time, until there are
+  // a dozen games on the screen; the rest of the season is one tap away.
+  const [more, setMore] = useState(false)
+  const listed = (() => {
+    if (!simple || more) return shown
+    const out: typeof shown = []
+    let day = ''
+    for (const g of shown) {
+      const d = placeDate(g.starts_at, data.academy.timezone)
+      if (d !== day && out.length >= 12) break
+      day = d
+      out.push(g)
+    }
+    return out
+  })()
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col" data-league-fixtures>
       <AppBar
@@ -113,7 +129,16 @@ export function LeagueFixtures({ data, onChanged }: { data: LeagueData; /** Afte
             </Link>
           </div>
         ) : (
-          <LeagueGamesList games={shown} tz={data.academy.timezone} stickyTop={barHeight} showCompetition={several} canScore={Boolean(data.can_enter)} onChanged={onChanged} />
+          <>
+          <LeagueGamesList games={listed} tz={data.academy.timezone} stickyTop={barHeight} showCompetition={several} canScore={Boolean(data.can_enter)} onChanged={onChanged} />
+          {listed.length < shown.length && (
+            <div className="px-4 pb-2 pt-4">
+              <button type="button" onClick={() => setMore(true)} className="card w-full p-3 text-center text-sm font-semibold" style={{ color: 'var(--brand-text)' }} data-show-more>
+                Show more
+              </button>
+            </div>
+          )}
+          </>
         )}
       </Screen>
     </div>

@@ -21,6 +21,8 @@ import { useLeagueGames } from '@/lib/hooks/use-league-games'
 import { LeagueFixtures } from './league-fixtures'
 import { useSimple } from '@/lib/simple'
 import { useFeatures } from '@/lib/features'
+import { useLeanRole } from '@/lib/lean'
+import { createClient } from '@/lib/supabase/client'
 
 type Data = {
   academy: { id: string; name: string; slug: string } | null
@@ -41,6 +43,29 @@ export function FixturesScreen() {
   const { on } = useFeatures(org)
   const LEAN_FIRST = 12
   const [more, setMore] = useState(false)
+  const lean = useLeanRole()
+  const [scope, setScope] = useState<'mine' | 'club'>('mine')
+  const [myTeams, setMyTeams] = useState<Set<string>>(new Set())
+  const isCoach = simple && lean.role === 'coach'
+  useEffect(() => {
+    if (!isCoach) return
+    let live = true
+    ;(async () => {
+      const supabase = createClient()
+      const { data: claims } = await supabase.auth.getClaims()
+      const me = claims?.claims?.sub
+      if (!me) return
+      const { data: rows } = await supabase.from('team_members').select('role, teams(name)').eq('profile_id', me)
+      const names = ((rows ?? []) as unknown as { role: string; teams: { name: string } | { name: string }[] | null }[])
+        .filter((r) => r.role !== 'parent' && r.role !== 'player')
+        .map((r) => (Array.isArray(r.teams) ? r.teams[0]?.name : r.teams?.name))
+        .filter((n): n is string => Boolean(n))
+      if (live) setMyTeams(new Set(names))
+    })()
+    return () => {
+      live = false
+    }
+  }, [isCoach])
   // Not remembered between visits. A fixtures screen that opens already
   // narrowed is a fixtures screen with somebody's game missing from it, and
   // the person who would notice last is the one who set the filter weeks ago.
@@ -92,7 +117,12 @@ export function FixturesScreen() {
   if (!data?.academy || league.state === 'loading') return <ScreenSkeleton />
   if (league.state === 'ready') return <LeagueFixtures data={league.data} onChanged={league.refresh} />
 
-  const all = data.events ?? []
+  const everything = data.events ?? []
+  // The lean app, for a coach: their own squads' games first; the whole
+  // club's is one chip away. (A parent's list is already their children's,
+  // and an owner's is the club.)
+  const mineOnly = simple && lean.role === 'coach' && scope === 'mine' && myTeams.size > 0 && everything.some((e) => e.team_name && myTeams.has(e.team_name))
+  const all = mineOnly ? everything.filter((e) => e.team_name && myTeams.has(e.team_name)) : everything
   const shown = applyDrawFilter(all, filter)
   const narrowed = shown.length !== all.length
 
@@ -222,6 +252,23 @@ export function FixturesScreen() {
         {/* X-07: every squad's season, folded, above the draw. */}
         {!pastSeason && !simple && <AcademyTable academyId={data.academy.id} />}
 
+        {isCoach && myTeams.size > 0 && (
+          <div className="flex gap-2 px-4 pb-1 pt-3" role="tablist" aria-label="Whose fixtures" data-fixtures-scope>
+            {(['mine', 'club'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={scope === v}
+                onClick={() => { setScope(v); setMore(false); setFilter({ day: null, team: null, what: null }) }}
+                className="flex-none rounded-full border px-3 py-1.5 text-sm font-semibold"
+                style={scope === v ? { background: 'var(--brand)', color: 'var(--brand-ink)', borderColor: 'var(--brand)' } : { borderColor: 'var(--line)', color: 'var(--ink-2)' }}
+              >
+                {v === 'mine' ? (myTeams.size > 1 ? 'My teams' : 'My team') : 'Whole club'}
+              </button>
+            ))}
+          </div>
+        )}
         {!pastSeason && (
         <div ref={barRef} className="sticky top-0 z-20">
           <DrawFilters events={all} filter={filter} onChange={setFilter} lean={simple} />

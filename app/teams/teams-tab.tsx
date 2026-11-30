@@ -155,8 +155,8 @@ function EnteredTeams({ org }: { org: string }) {
                   role="tab"
                   aria-selected={c.id === chosen}
                   onClick={() => { setEntries(null); setCompetitionId(c.id) }}
-                  className="pill flex-none"
-                  style={c.id === chosen ? { background: 'var(--brand)', color: 'var(--brand-ink)', borderColor: 'var(--brand)' } : undefined}
+                  className="flex-none rounded-full border px-3 py-1.5 text-sm font-semibold"
+                  style={c.id === chosen ? { background: 'var(--brand)', color: 'var(--brand-ink)', borderColor: 'var(--brand)' } : { borderColor: 'var(--line)', color: 'var(--ink-2)' }}
                 >
                   {c.name}
                 </button>
@@ -184,7 +184,7 @@ function EnteredTeams({ org }: { org: string }) {
                     {rows.map((e) => (
                       <li key={e.id} className="row justify-between">
                         <span className="min-w-0 truncate font-medium">{e.display_name}</span>
-                        {e.group_label && <span className="pill flex-none">{/^group /i.test(e.group_label) ? e.group_label : `Group ${e.group_label}`}</span>}
+                        {e.group_label && <span className="tag flex-none">{/^group /i.test(e.group_label) ? e.group_label : `Group ${e.group_label}`}</span>}
                       </li>
                     ))}
                   </ul>
