@@ -11527,6 +11527,10 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      simple_home: {
+        Args: { p_academy?: string; p_persona?: string }
+        Returns: Json
+      }
       split_pitch: {
         Args: { p_into: number; p_pitch: string }
         Returns: number
