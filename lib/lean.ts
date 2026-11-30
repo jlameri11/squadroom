@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { usePathname } from 'next/navigation'
 import { getOrg, useOrg } from '@/lib/org'
 import { useScreen } from '@/lib/hooks/use-screen'
 import { useSimple } from '@/lib/simple'
@@ -61,26 +62,56 @@ function subscribeHat(fn: () => void) {
   return () => window.removeEventListener(HAT_EVENT, fn)
 }
 
-type Jobs = { academy_id: string; persona: string; hats?: string[]; role: string | null }
+type Who = { academy_id?: string; academy?: { id: string } | null; persona: string; hats?: string[] }
 
-/** The lean role of whoever is signed in, for the organisation the browser shows. `null` until known. */
+function rememberedRole(org: string | null): LeanRole | null {
+  try {
+    // Somebody in one organisation never has it remembered (lib/org): 'default' is theirs.
+    return (localStorage.getItem(roleKey(org ?? 'default')) as LeanRole | null) || null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The lean role of whoever is signed in, for the organisation the browser
+ * shows. `null` until known.
+ *
+ * One request at most, and usually none. On Home it joins the request Home
+ * itself makes (`simple_home`, same arguments, so the same cache entry — it
+ * was asking `home_jobs` beside it, which doubled the slowest part of a
+ * Treasurer's Home); anywhere else the role remembered from Home is used and
+ * nothing is asked, and only a phone that has never seen Home asks `home_jobs`.
+ */
 export function useLeanRole(enabled = true): { role: LeanRole | null; persona: string | null; hats: string[]; org: string | null } {
   const simple = useSimple()
+  const pathname = usePathname()
   const org = useOrg()
   const hat = useSyncExternalStore(subscribeHat, () => hatFor(getOrg()) ?? null, () => null)
-  const { data } = useScreen<Jobs>('home_jobs', { p_academy: org ?? undefined, p_persona: hat ?? undefined }, { enabled: enabled && simple })
   const [remembered, setRemembered] = useState<LeanRole | null>(null)
+  const [checked, setChecked] = useState(false)
   useEffect(() => {
-    const id = data?.academy_id ?? org
-    if (!id) return
-    const fresh = leanRoleOf(data?.persona)
+    const kept = rememberedRole(org)
+    queueMicrotask(() => {
+      setRemembered(kept)
+      setChecked(true)
+    })
+  }, [org, hat])
+  const on = enabled && simple
+  const atHome = pathname === '/'
+  // The same argument lists the lean Home and the old Home use, so each joins their request.
+  const home = useScreen<Who>('simple_home', { p_academy: org, p_persona: hat ?? undefined }, { enabled: on && atHome })
+  const jobs = useScreen<Who>('home_jobs', { p_academy: org ?? undefined, p_persona: hat ?? undefined }, { enabled: on && !atHome && checked && !remembered })
+  const data = home.data ?? jobs.data
+  const id = data?.academy_id ?? data?.academy?.id ?? org
+  const fresh = leanRoleOf(data?.persona)
+  useEffect(() => {
+    if (!id || !fresh) return
     try {
-      if (fresh) localStorage.setItem(roleKey(id), fresh)
-      const kept = localStorage.getItem(roleKey(id)) as LeanRole | null
-      queueMicrotask(() => setRemembered(fresh ?? kept))
-    } catch {
-      queueMicrotask(() => setRemembered(fresh))
-    }
-  }, [data, org])
-  return { role: leanRoleOf(data?.persona) ?? remembered, persona: data?.persona ?? null, hats: data?.hats ?? [], org: data?.academy_id ?? org }
+      localStorage.setItem(roleKey(id), fresh)
+      if (!org) localStorage.setItem(roleKey('default'), fresh)
+    } catch {}
+    queueMicrotask(() => setRemembered(fresh))
+  }, [id, fresh, org])
+  return { role: fresh ?? remembered, persona: data?.persona ?? null, hats: data?.hats ?? [], org: id ?? null }
 }

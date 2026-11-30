@@ -117,7 +117,7 @@ export function CompetitionView({
   const [division, setDivision] = useState(divisions[0] ?? '')
 
   const LABEL: Record<string, string> = {
-    setup: 'Setup', run: 'Run sheet', ladder: 'Ladder', discipline: 'Cards', referees: 'Refs', clubs: 'Clubs', send: 'Notices',
+    setup: 'Setup', run: simple ? 'Games' : 'Run sheet', ladder: 'Ladder', discipline: 'Cards', referees: 'Refs', clubs: 'Clubs', send: 'Notices',
   }
 
   return (

@@ -7,6 +7,7 @@ import { AppBar, Screen } from '@/components/app-shell'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { createClient } from '@/lib/supabase/client'
 import { useLeanRole } from '@/lib/lean'
+import { useCurrentOrg } from '@/lib/use-current-org'
 import { useLeagueGames } from '@/lib/hooks/use-league-games'
 import { TeamsScreen } from '@/app/admin/teams/teams-screen'
 import { TeamList, type TeamSummary } from '@/app/admin/teams/team-list'
@@ -27,7 +28,9 @@ import { count as countWord } from '@/lib/plural'
  * organiser (`league_games` and the entries their policies already allow).
  */
 export function TeamsTab() {
-  const { role, org } = useLeanRole()
+  const { role } = useLeanRole()
+  // Somebody in one organisation has none remembered (lib/org): ask which it is.
+  const org = useCurrentOrg()?.id ?? null
   const router = useRouter()
   useEffect(() => {
     if (role === 'parent') router.replace('/directory')
