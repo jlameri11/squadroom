@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { createClient, getUserId } from '@/lib/supabase/server'
 import { CompetitionView, type Fixture, type LadderRow } from './competition-view'
 import type { CompetitionSetupData } from './competition-setup'
+import { ShareLinksRow } from '../new/wizard/share-screen'
 
 export default async function CompetitionPage(props: {
   params: Promise<{ competitionId: string }>
@@ -98,6 +99,9 @@ export default async function CompetitionPage(props: {
             group's name for exactly that. */}
         {runBy && <p className="text-sm text-ink-2" data-run-by>Run by {runBy}</p>}
       </header>
+
+      {/* 0313: a wizard's tournament keeps its links one tap away (lean app only). */}
+      <ShareLinksRow competitionId={comp.id} />
 
       <CompetitionView
         status={comp.status}

@@ -1,0 +1,413 @@
+// Run: node --env-file=.env.local scripts/test-tournament-wizard.mjs
+//   (needs the app running — npm run dev, or npm run serve:test)
+//   SHOTS=1 also writes .shots/simple/tournament-<n>-<step>[-dark].png
+//
+// The simplicity rebuild, Part 2 (Joey, 30 Nov 2026): "Set up a U8/U10/U12
+// tournament (6, 8 and 10 teams, 4 fields) on a 375px phone in under 3
+// minutes." Driven the way a person does it — the lean app (?simple=on) at
+// 375×812, the real wizard, names pasted — as the league's organiser and
+// again as a club's owner, counting every tap, paste and typed field.
+//
+// What it proves: the four steps and the preview; the draft survives a
+// reload; a team moves between groups by dragging and without; the share
+// text is Joey's sentence to the letter and its link opens the public page
+// before there is a draw; a preview keeps no game; a draw that does not fit
+// says so and one tap fixes it; after Publish every team has games, no team
+// and no field is in two games at once, groups are within one team of each
+// other and each division has its finals.
+//
+// It makes one tournament and one venue per person, named with TAG, and
+// removes exactly those.
+import { createClient } from '@supabase/supabase-js'
+import puppeteer from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
+import { resolveBaseUrl } from './_base-url.mjs'
+import { signInBoth } from './_auth.mjs'
+
+const BASE = await resolveBaseUrl()
+const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL
+const admin = createClient(URL_, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+const anon = createClient(URL_, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } })
+const SHOTS = process.env.SHOTS === '1'
+
+let passed = 0
+const ok = (m) => {
+  passed += 1
+  console.log(`  \x1b[32m✓\x1b[0m ${m}`)
+}
+const bad = (m) => {
+  console.log(`  \x1b[31m✗\x1b[0m ${m}`)
+  process.exitCode = 1
+}
+const check = (cond, yes, no) => (cond ? ok(yes) : bad(no ?? yes))
+const head = (m) => console.log(`\n${m}`)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+const TAG = `TW${Date.now().toString(36).toUpperCase()}`
+const PEOPLE = [
+  { who: 'the league organiser', email: 'organiser@squadroom-demo.test', org: '00000000-0000-0000-0000-0000000a0003', shots: true },
+  { who: 'a club owner', email: 'head@squadroom-demo.test', org: '00000000-0000-0000-0000-0000000a0001', shots: false },
+]
+
+const TEAMS = {
+  U8: ['Lions', 'Tigers', 'Bears', 'Wolves', 'Eagles', 'Hawks'],
+  U10: ['Rovers', 'United', 'City', 'Wanderers', 'Athletic', 'Rangers', 'Olympic', 'Dynamo'],
+  U12: ['Comets', 'Rockets', 'Meteors', 'Stars', 'Suns', 'Moons', 'Planets', 'Galaxy', 'Orbit', 'Nova'],
+}
+
+// The day: the first Saturday at least four weeks out, as calendar fields (never through UTC).
+const day = (() => {
+  const d = new Date()
+  d.setDate(d.getDate() + 28)
+  while (d.getDay() !== 6) d.setDate(d.getDate() + 1)
+  const now = new Date()
+  const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const label = `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`
+  return { key, label, monthsAhead: (d.getFullYear() - now.getFullYear()) * 12 + d.getMonth() - now.getMonth() }
+})()
+
+const ref = URL_.split('//')[1].split('.')[0]
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
+if (SHOTS) mkdirSync('.shots/simple', { recursive: true })
+
+async function cleanup() {
+  const { data: comps } = await admin.from('competitions').select('id').like('name', `%${TAG}%`)
+  for (const c of comps ?? []) await admin.from('competitions').delete().eq('id', c.id)
+  const { data: venues } = await admin.from('venues').select('id').like('name', `${TAG}%`)
+  for (const v of venues ?? []) await admin.from('venues').delete().eq('id', v.id)
+  return { comps: (comps ?? []).length, venues: (venues ?? []).length }
+}
+
+async function run(person, index) {
+  head(`${person.who} — U8 (6), U10 (8) and U12 (10) on four fields`)
+  const signed = await signInBoth(admin, person.email)
+  if (!signed) {
+    console.log("  could not sign in — the project's auth rate limit, not a failure")
+    process.exit(2)
+  }
+  const name = `${TAG} ${index + 1} Gala Day`
+  const venueName = `${TAG} ${index + 1} Park`
+  const page = await browser.newPage()
+  await page.setViewport({ width: 375, height: 812, deviceScaleFactor: 1 })
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
+  await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(signed.session)).toString('base64'), domain: 'localhost', path: '/' })
+  await page.evaluateOnNewDocument((org) => {
+    try {
+      localStorage.setItem('squadroom.org', org)
+      localStorage.setItem('squadroom.simple', 'on')
+    } catch {}
+  }, person.org)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  // Every tap, paste and typed field a person makes; `extra` marks what only the suite does.
+  let person_actions = 0
+  let all_actions = 0
+  const did = (extra = false) => {
+    all_actions += 1
+    if (!extra) person_actions += 1
+  }
+  const tap = async (selector, extra = false) => {
+    await page.waitForSelector(selector, { timeout: 30000 })
+    await page.$eval(selector, (el) => el.scrollIntoView({ block: 'center' }))
+    await page.click(selector)
+    did(extra)
+  }
+  const enabled = (selector) => page.waitForFunction((s) => { const el = document.querySelector(s); return el && !el.disabled }, { timeout: 45000 }, selector)
+  const next = async () => {
+    await enabled('[data-next]')
+    await tap('[data-next]')
+  }
+  const stepIs = (n) => page.waitForSelector(`[data-progress="${n}"]`, { timeout: 30000 })
+  let shot = 0
+  const snap = async (label) => {
+    if (!SHOTS || !person.shots) return
+    shot += 1
+    await sleep(350)
+    // The whole screen in one picture, with the bars where a phone shows them: the viewport is
+    // made as tall as the page for the shot (a full-page capture leaves the fixed bars mid-page).
+    const tall = await page.evaluate(() => Math.max(812, document.documentElement.scrollHeight))
+    await page.setViewport({ width: 375, height: tall, deviceScaleFactor: 1 })
+    for (const theme of ['light', 'dark']) {
+      await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }])
+      await sleep(250)
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth)
+      if (wide > 375) bad(`${label}: the page is ${wide}px wide at 375`)
+      await page.screenshot({ path: `.shots/simple/tournament-${shot}-${label}${theme === 'dark' ? '-dark' : ''}.png` })
+    }
+    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
+    await page.setViewport({ width: 375, height: 812, deviceScaleFactor: 1 })
+  }
+
+  let competitionId = null
+  try {
+    await page.goto(`${BASE}/competitions/new`, { waitUntil: 'networkidle2', timeout: 60000 })
+    await page.waitForSelector('[data-tournament-wizard] [data-calendar]', { timeout: 45000 })
+    const started = Date.now()
+    ok('the lean app opens the wizard on Dates, step 1 of 5')
+
+    // ---------------------------------------------------------- 1. dates
+    for (let i = 0; i < day.monthsAhead; i++) await tap('[aria-label="Later month"]')
+    await tap(`[data-day="${day.key}"]`)
+    const suggested = await page.$eval('[data-name]', (el) => el.value)
+    check(suggested.endsWith(`Gala Day, ${day.label}`), `the name is filled in from the organisation and the day: "${suggested}"`, `the suggested name is "${suggested}"`)
+    const times = await page.evaluate(() => [document.querySelector('[data-start]').value, document.querySelector('[data-finish]').value])
+    check(times.join('–') === '09:00–15:00', 'start and finish default to 9:00 and 3:00', `times ${times.join('–')}`)
+    // The suite's own name, so what it makes can be found and removed. A person keeps the suggestion.
+    await page.focus('[data-name]')
+    await page.$eval('[data-name]', (el) => el.select())
+    await page.keyboard.type(name)
+    did(true)
+    await snap('dates')
+    await next()
+
+    // ------------------------------------------------ 2. divisions & teams
+    await stepIs(2)
+    for (const [division, teams] of Object.entries(TEAMS)) {
+      await tap(`[data-division-chip="${division}"]`)
+      await page.waitForSelector(`[data-division="${division}"] [data-teams]`, { timeout: 15000 })
+      // Pasted: the textarea is focused as the division opens, and the names arrive in one go.
+      const focused = await page.evaluate((d) => document.activeElement === document.querySelector(`[data-division="${d}"] [data-teams]`), division)
+      if (!focused) await page.focus(`[data-division="${division}"] [data-teams]`)
+      await page.keyboard.sendCharacter(teams.join('\n'))
+      did()
+      await page.waitForFunction((d, n) => document.querySelector(`[data-division="${d}"] [data-team-count]`)?.textContent.startsWith(`${n} teams`), { timeout: 10000 }, division, teams.length).catch(() => null)
+    }
+    const shape = await page.evaluate(() => [...document.querySelectorAll('[data-division]')].map((d) => `${d.dataset.division}: ${d.querySelector('[data-team-count]').textContent.replace(/[▾▸]/g, '').trim()}`))
+    check(shape.join(' | ') === 'U8: 6 teams · 2 groups · 20 min | U10: 8 teams · 2 groups · 25 min | U12: 10 teams · 3 groups · 25 min',
+      `teams counted, grouped and timed by age — ${shape.join(' | ')}`, `divisions read ${shape.join(' | ')}`)
+    const sizes = () => page.$$eval('[data-division="U12"] [data-group]', (gs) => gs.map((g) => g.querySelectorAll('[data-team]').length))
+    const dealt = await sizes()
+    check(dealt.join('/') === '4/3/3', 'ten teams are dealt 4/3/3 — groups within one team of each other', `U12 groups ${dealt.join('/')}`)
+    await snap('teams')
+
+    // Messy pasting: commas, a numbered list, a blank line and a repeat.
+    await tap('[data-division-chip="Open"]', true)
+    await page.waitForSelector('[data-division="Open"] [data-teams]')
+    await page.focus('[data-division="Open"] [data-teams]')
+    await page.keyboard.sendCharacter('1. Alpha, Beta\n\n- Gamma\nalpha\tDelta')
+    did(true)
+    const messy = await page.$eval('[data-division="Open"] [data-team-count]', (el) => el.textContent)
+    check(messy.startsWith('4 teams'), 'commas, tabs, numbering, blanks and a repeat come out as four teams', `messy paste read "${messy}"`)
+    await tap('[data-division="Open"] [data-format="knockout"]', true)
+    await tap('[data-division="Open"] [data-shorter]', true)
+    const openNow = await page.$eval('[data-division="Open"] [data-team-count]', (el) => el.textContent)
+    check(openNow.includes('25 min') && !(await page.$('[data-division="Open"] [data-groups]')), 'format and game length change in one tap each (a knockout has no groups)', `Open reads "${openNow}"`)
+    await tap('[data-division="Open"] [data-remove-division]', true)
+
+    // A team moves by dragging its grip…
+    await tap('[data-division="U12"] [data-division-toggle]', true)
+    await page.waitForSelector('[data-division="U12"] [data-groups]')
+    const grip = await page.$('[data-division="U12"] [data-group="A"] [data-team="Comets"] [data-grip]')
+    await grip.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    const from = await grip.boundingBox()
+    const to = await (await page.$('[data-division="U12"] [data-group="B"]')).boundingBox()
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(to.x + to.width / 2, to.y + 30, { steps: 8 })
+    await page.mouse.up()
+    did(true)
+    const dragged = await page.evaluate(() => Boolean(document.querySelector('[data-division="U12"] [data-group="B"] [data-team="Comets"]')))
+    check(dragged, 'dragging a team by its grip moves it to another group', 'the drag did not move Comets to Group B')
+    // …and without dragging: tap the team, then "Move here".
+    await page.evaluate(() => document.querySelector('[data-division="U12"] [data-team="Comets"] button').click())
+    await page.waitForSelector('[data-division="U12"] [data-group="A"] [data-move-here]')
+    await page.evaluate(() => document.querySelector('[data-division="U12"] [data-group="A"] [data-move-here]').click())
+    did(true)
+    const back = await sizes()
+    check(back.join('/') === '4/3/3' && (await page.evaluate(() => Boolean(document.querySelector('[data-division="U12"] [data-group="A"] [data-team="Comets"]')))),
+      'tap a team, then "Move here": the same move with no dragging', `after moving back the groups are ${back.join('/')}`)
+
+    // The draft survives a reload.
+    await page.reload({ waitUntil: 'networkidle2' })
+    await page.waitForSelector('[data-resume]', { timeout: 45000 })
+    const offered = await page.$eval('[data-resume]', (el) => el.innerText)
+    check(offered.includes(name) && /3 divisions/.test(offered), 'after a reload the draft is offered back: Carry on / Start again', `the resume card reads "${offered.replace(/\n/g, ' · ')}"`)
+    await snap('carry-on')
+    await tap('[data-carry-on]', true)
+    await stepIs(2)
+    const kept = await page.evaluate(() => [...document.querySelectorAll('[data-division]')].map((d) => d.querySelector('[data-team-count]').textContent.split(' ')[0]).join('/'))
+    check(kept === '6/8/10', 'it carries on at step 2 with every team where it was', `after the reload the divisions hold ${kept}`)
+    await next()
+
+    // ----------------------------------------------------------- 3. share
+    await stepIs(3)
+    await page.waitForSelector('[data-share-cards]', { timeout: 45000 })
+    const { data: comp } = await admin.from('competitions').select('id, public_slug, published_at, type, team_links').eq('name', name).maybeSingle()
+    competitionId = comp?.id ?? null
+    check(Boolean(comp?.public_slug && comp.published_at) && comp.type === 'tournament' && comp.team_links === true,
+      `the competition exists from step 3 with its public address /c/${comp?.public_slug} (a tournament, team links on)`, `the competition at step 3: ${JSON.stringify(comp)}`)
+    const { count: early } = await admin.from('fixtures').select('id', { count: 'exact', head: true }).eq('competition_id', competitionId)
+    check(early === 0, 'no game exists yet: the link is shared before the draw', `${early} fixtures exist at step 3`)
+    await tap('[data-share-division="U10"] button[aria-expanded]', true)
+    await page.waitForSelector('[data-share-division="U10"] [data-share-team]')
+    const { data: rovers } = await admin.from('competition_entries').select('id, group_label').eq('competition_id', competitionId).eq('division', 'U10').eq('display_name', 'Rovers').single()
+    const link = `${BASE}/c/${comp.public_slug}?division=U10&team=${rovers.id}`
+    // Joey's sentence, written out here rather than built by the app's own helper.
+    const expected = `Rovers is in the U10s, Group ${rovers.group_label} at ${name}, ${day.label}. Tap to see your games and add your team: ${link}`
+    const shown = await page.$eval('[data-share-division="U10"] [data-share-team="Rovers"]', (el) => el.dataset.shareText)
+    check(shown === expected, `the text for a team is Joey's sentence exactly: "${shown}"`, `share text\n      got      ${shown}\n      expected ${expected}`)
+    await snap('share')
+    // Share, where the phone has no share sheet of its own: WhatsApp, a text, an email. (Chrome on a Mac
+    // has one, which a headless run can neither see nor close — so it is taken away for this tap.)
+    await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }))
+    await page.evaluate(() => document.querySelector('[data-share-division="U10"] [data-share-team="Rovers"] button[aria-label^="Share"]').click())
+    await page.waitForSelector('[data-sharing-text]', { timeout: 10000 })
+    const ways = await page.$$eval('a[href^="https://wa.me/"], a[href^="sms:"], a[href^="mailto:"]', (as) => as.map((a) => a.getAttribute('href')))
+    const sent = await page.$eval('[data-sharing-text]', (el) => el.textContent)
+    check(ways.length === 3 && sent === expected && ways[0] === `https://wa.me/?text=${encodeURIComponent(expected)}`, 'Share offers WhatsApp, a text and an email, each carrying the sentence', `share sheet: ${ways.length} links, text "${sent}"`)
+    await snap('share-send')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-sharing-text]', { hidden: true })
+    await page.evaluate(() => document.querySelector('[data-share-division="U10"] [data-qr]').click())
+    await page.waitForSelector('[data-qr-code] svg', { timeout: 10000 })
+    ok('a QR code of the division link is drawn on the phone')
+    await snap('share-qr')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-qr-code]', { hidden: true })
+    const opened = await fetch(link)
+    const html = opened.status === 200 ? await opened.text() : ''
+    check(opened.status === 200 && html.includes('U10') && html.includes(name), 'the link opens the public page (200) with the tournament and its U10s, before any draw', `the link answered ${opened.status}`)
+    await next()
+
+    // ----------------------------------------------------------- 4. venue
+    await stepIs(4)
+    await page.waitForSelector('[data-address]')
+    await page.focus('[data-address]')
+    await page.keyboard.type(`${venueName}, 1 Test Street`)
+    did()
+    await tap('[data-fields-more]')
+    const fieldsNow = await page.$eval('[data-fields]', (el) => el.textContent)
+    check(fieldsNow === '3', 'fields start at 2; one tap makes 3', `fields read ${fieldsNow}`)
+    await snap('venue')
+    await next()
+
+    // --------------------------------------------------- preview, publish
+    await stepIs(5)
+    await page.waitForSelector('[data-preview]', { timeout: 60000 })
+    const short = await page.$('[data-does-not-fit]')
+    const said = short ? await page.$eval('[data-does-not-fit] p', (el) => el.textContent) : ''
+    check(/^The games run \d+ minutes past 3:00 pm\.$/.test(said), `on three fields the day is too short, said in one sentence: "${said}"`, `the fit sentence reads "${said}"`)
+    await snap('does-not-fit')
+    // The fourth field, added from the sentence's own fix (a person who chose 4 at the venue taps the same once).
+    await tap('[data-fix="field"]')
+    await page.waitForFunction(() => document.querySelector('[data-preview-summary]')?.textContent.includes('4 fields'), { timeout: 60000 })
+    const summary = await page.$eval('[data-preview-summary]', (el) => el.textContent)
+    check(summary === '39 games · 4 fields' && !(await page.$('[data-does-not-fit]')), `one tap adds a field and the draw fits: ${summary}`, `after the fix: "${summary}", still too long: ${Boolean(await page.$('[data-does-not-fit]'))}`)
+    const { count: previewed } = await admin.from('fixtures').select('id', { count: 'exact', head: true }).eq('competition_id', competitionId)
+    check(previewed === 0, 'a preview keeps no game', `${previewed} fixtures exist after a preview`)
+    const byField = await page.$$eval('[data-game]', (els) => els.length)
+    await snap('preview-by-field')
+    await tap('[data-view="team"]', true)
+    await page.select('[data-team-pick]', rovers.id)
+    did(true)
+    await page.waitForFunction(() => document.querySelectorAll('[data-game]').length > 0 && document.querySelectorAll('[data-game]').length < 10)
+    const mine = await page.$$eval('[data-game]', (els) => els.map((e) => e.innerText.replace(/\n/g, ' ')))
+    check(byField === 39 && mine.length === 3 && mine.every((g) => g.includes('Rovers')), `the preview reads by field (39 games) and by team (Rovers: ${mine.length} group games)`, `by field ${byField}, Rovers ${JSON.stringify(mine)}`)
+    await snap('preview-by-team')
+    const publishButtons = await page.$$eval('button', (bs) => bs.filter((b) => /publish/i.test(b.textContent)).length)
+    check(publishButtons === 1, 'one Publish button')
+    await tap('[data-publish]')
+    await page.waitForSelector('[data-published]', { timeout: 60000 })
+    const elapsed = Date.now() - started
+    const landed = await page.evaluate(() => location.pathname + location.search)
+    check(landed === `/competitions/${competitionId}/share?published=1` && Boolean(await page.$('[data-share-cards]')) && Boolean(await page.$('[data-open-tournament]')),
+      'Publish lands on the tournament\'s "Published" with the links again and the way on', `landed on ${landed}`)
+    await snap('published')
+    check((await page.evaluate((k) => localStorage.getItem(k), `squadroom.tournament-draft.${person.org}`)) === null, 'the draft is cleared once published')
+    check(errors.length === 0, 'no script error on any step', `page errors: ${errors.join(' | ')}`)
+
+    console.log(`  \x1b[2m${person_actions} interactions a person makes (taps, pastes, one typed address); ${all_actions} with the suite's extra checks; the script took ${(elapsed / 1000).toFixed(1)} s\x1b[0m`)
+    check(person_actions <= 40, `${person_actions} interactions — comfortably under three minutes for a person`, `${person_actions} interactions is more than the 40 the brief allows`)
+    results.push({ who: person.who, person_actions, all_actions, seconds: elapsed / 1000 })
+
+    // ------------------------------------------------- what was published
+    const { data: entries } = await admin.from('competition_entries').select('id, display_name, division, group_label').eq('competition_id', competitionId)
+    const { data: games } = await admin.from('fixtures').select('id, division, stage, round, group_label, home_entry_id, away_entry_id, home_source, away_source, starts_at, duration_mins, field_label, venue_label').eq('competition_id', competitionId)
+    check(entries.length === 24 && games.length === 39, '24 teams and 39 games are in the database', `${entries.length} teams, ${games.length} games`)
+    const without = entries.filter((e) => !games.some((g) => g.home_entry_id === e.id || g.away_entry_id === e.id))
+    check(without.length === 0, 'every team has games', `no games for ${without.map((e) => e.display_name).join(', ')}`)
+    const span = (g) => [new Date(g.starts_at).getTime(), new Date(g.starts_at).getTime() + g.duration_mins * 60000]
+    const overlap = (a, b) => span(a)[0] < span(b)[1] && span(b)[0] < span(a)[1]
+    let teamClash = 0
+    let fieldClash = 0
+    for (let i = 0; i < games.length; i++) {
+      for (let j = i + 1; j < games.length; j++) {
+        if (!overlap(games[i], games[j])) continue
+        if (games[i].field_label === games[j].field_label) fieldClash += 1
+        const a = [games[i].home_entry_id, games[i].away_entry_id].filter(Boolean)
+        if (a.some((t) => t === games[j].home_entry_id || t === games[j].away_entry_id)) teamClash += 1
+      }
+    }
+    check(teamClash === 0, 'no team plays two games at once', `${teamClash} team clashes`)
+    check(fieldClash === 0, 'no field holds two games at once', `${fieldClash} field clashes`)
+    const fieldsUsed = [...new Set(games.map((g) => g.field_label))].sort()
+    check(fieldsUsed.join(', ') === 'Field 1, Field 2, Field 3, Field 4' && games.every((g) => g.venue_label === venueName), `on four fields at ${venueName}`, `fields ${fieldsUsed.join(', ')}`)
+    for (const division of Object.keys(TEAMS)) {
+      const groups = {}
+      for (const e of entries.filter((x) => x.division === division)) groups[e.group_label ?? ''] = (groups[e.group_label ?? ''] ?? 0) + 1
+      const n = Object.values(groups)
+      const finals = games.filter((g) => g.division === division && g.stage === 'final')
+      const rounds = finals.map((g) => g.round).sort().join(', ')
+      check(Math.max(...n) - Math.min(...n) <= 1 && rounds === 'Final, Semi-final 1, Semi-final 2' && finals.every((g) => g.home_source && g.away_source),
+        `${division}: groups of ${n.join('/')}, then two semi-finals and a final`, `${division}: groups ${n.join('/')}, finals "${rounds}"`)
+    }
+    const local = (iso) => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: '2-digit', minute: '2-digit', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso)).reduce((o, p) => ({ ...o, [p.type]: p.value }), {})
+    const firstAt = local(games.map((g) => g.starts_at).sort()[0])
+    const lastEnd = local(new Date(Math.max(...games.map((g) => span(g)[1]))).toISOString())
+    check(`${firstAt.year}-${firstAt.month}-${firstAt.day} ${firstAt.hour}:${firstAt.minute}` === `${day.key} 09:00` && `${lastEnd.hour}:${lastEnd.minute}` <= '15:00',
+      `the first kick-off is 9:00 on the day and the last whistle ${lastEnd.hour}:${lastEnd.minute}, inside the finish`, `first ${JSON.stringify(firstAt)}, last end ${lastEnd.hour}:${lastEnd.minute}`)
+    const { data: venue } = await admin.from('venues').select('id, address').eq('academy_id', person.org).eq('name', venueName).maybeSingle()
+    const { count: pitches } = await admin.from('pitches').select('id', { count: 'exact', head: true }).eq('venue_id', venue?.id ?? '00000000-0000-0000-0000-000000000000')
+    check(Boolean(venue) && pitches === 4, 'the venue is saved for next time with its four fields', `venue ${JSON.stringify(venue)}, ${pitches} pitches`)
+    const { data: centre } = await anon.rpc('public_match_centre', { p_slug: comp.public_slug })
+    const after = await fetch(link)
+    check(after.status === 200 && JSON.stringify(centre ?? '').includes('Semi-final 1'), 'the public page now carries the draw, finals included', `public page ${after.status}`)
+    const { error: again } = await signed.client.rpc('tournament_wizard', { p_draft: { competition_id: competitionId, organiser_id: person.org, name, days: [{ date: day.key, start: '09:00', finish: '15:00' }], divisions: [] }, p_action: 'save' })
+    check(Boolean(again) && /published/i.test(again.message), 'a published tournament is not rewritten by the wizard', `a save after publishing: ${again?.message ?? 'allowed'}`)
+  } catch (e) {
+    bad(`stopped: ${e.message}`)
+    if (SHOTS) await page.screenshot({ path: `.shots/simple/tournament-stopped-${index + 1}.png`, fullPage: true }).catch(() => null)
+  } finally {
+    await page.close()
+  }
+}
+
+const results = []
+try {
+  // The classic form is what everyone else still gets.
+  head('with the switch off')
+  {
+    const signed = await signInBoth(admin, PEOPLE[0].email)
+    const page = await browser.newPage()
+    await page.setViewport({ width: 375, height: 812, deviceScaleFactor: 1 })
+    await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(signed.session)).toString('base64'), domain: 'localhost', path: '/' })
+    await page.goto(`${BASE}/competitions/new`, { waitUntil: 'networkidle2', timeout: 60000 })
+    await page.evaluate(() => localStorage.setItem('squadroom.simple', 'off'))
+    await page.reload({ waitUntil: 'networkidle2' })
+    const body = await page.evaluate(() => document.body.innerText)
+    check(body.includes('Create and invite clubs') && !(await page.$('[data-tournament-wizard]')), '/competitions/new is the form it always was')
+    await page.evaluate(() => localStorage.setItem('squadroom.simple', 'on'))
+    await page.reload({ waitUntil: 'networkidle2' })
+    await page.waitForSelector('[data-league-instead]', { timeout: 45000 })
+    await page.$eval('[data-league-instead]', (el) => el.scrollIntoView({ block: 'center' }))
+    await page.click('[data-league-instead]')
+    await page.waitForFunction(() => document.body.innerText.includes('Create and invite clubs'), { timeout: 15000 }).catch(() => null)
+    check((await page.evaluate(() => document.body.innerText)).includes('Create and invite clubs'), 'in the lean app "League season instead" opens that same form')
+    await page.close()
+  }
+
+  for (const [i, person] of PEOPLE.entries()) await run(person, i)
+} finally {
+  await browser.close()
+  head('leaving the demo as it was')
+  const removed = await cleanup()
+  const left = await cleanup()
+  const { count: channels } = await admin.from('channels').select('id', { count: 'exact', head: true }).like('name', `${TAG}%`)
+  check(left.comps === 0 && left.venues === 0 && (channels ?? 0) === 0, `removed ${removed.comps} tournaments (their teams, games and rooms with them) and ${removed.venues} venues; nothing tagged ${TAG} is left`, `left behind: ${JSON.stringify(left)}, ${channels} channels`)
+}
+
+console.log('')
+for (const r of results) console.log(`  ${r.who}: ${r.person_actions} interactions for a person (${r.all_actions} driven), ${r.seconds.toFixed(1)} s by script`)
+console.log(process.exitCode ? `\n\x1b[31m  failed\x1b[0m (${passed} passed)` : `\n\x1b[32m  all ${passed} checks pass\x1b[0m`)

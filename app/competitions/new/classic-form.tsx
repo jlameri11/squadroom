@@ -18,7 +18,7 @@ const MODES = [
   },
 ]
 
-export default function NewCompetition() {
+export function ClassicNewCompetition() {
   const router = useRouter()
   const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([])
   const [organiserId, setOrganiserId] = useState('')
