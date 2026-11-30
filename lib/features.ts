@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { getOrg } from '@/lib/org'
+import { useSimple } from '@/lib/simple'
 
 /**
  * The feature switches (Joey, 10 Nov 2026; docs/SIMPLICITY.md; 0242).
@@ -21,6 +22,8 @@ export type FeatureKey =
   | 'find_a_club' | 'card_fee_passthrough' | 'active_kids' | 'scheduled_messages' | 'digest'
   | 'helpers' | 'match_photos' | 'kit' | 'match_video' | 'respect_marks' | 'polls' | 'scan'
   | 'club_health' | 'game_day' | 'accreditations' | 'role_requests' | 'bans' | 'registrations_csv'
+  // The lean app's own (0307): parts of the old app that were core and are now added from More.
+  | 'rosters' | 'activity' | 'discipline' | 'past_seasons' | 'head_to_head' | 'programs' | 'venues' | 'imports' | 'referees'
 
 export const FEATURES: { key: FeatureKey; label: string; what: string; builtYet?: false }[] = [
   { key: 'registrations_csv', label: 'Registrations spreadsheet', what: 'Download the registrations as a CSV with a column per question — the whole club or one program. For the staff and the Registrar.' },
@@ -55,47 +58,107 @@ export const FEATURES: { key: FeatureKey; label: string; what: string; builtYet?
   { key: 'scan', label: 'Scan a draw', what: 'A screenshot of a fixture list read into the calendar.' },
 ]
 
+/**
+ * The lean app's list (the simplicity rebuild, 30 Nov 2026; 0307): what More →
+ * Add features offers, in the order it offers it, each with a name of a few
+ * words and one short line. Everything here is OFF until the organisation
+ * adds it; the keys shared with FEATURES above are the same features.
+ */
+export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club' | 'league' }[] = [
+  { key: 'kit', label: 'Kit list', what: 'Sizes and what to order.', for: 'club' },
+  { key: 'sponsors', label: 'Sponsors', what: 'Logos on your public pages.' },
+  { key: 'rosters', label: 'Rosters', what: 'Duties and helpers by game.', for: 'club' },
+  { key: 'programs', label: 'Programs', what: 'Camps, trials and holiday clinics.', for: 'club' },
+  { key: 'club_health', label: 'Club health', what: 'One card on how the club is going.', for: 'club' },
+  { key: 'activity', label: 'Activity log', what: 'Who changed what.' },
+  { key: 'discipline', label: 'Discipline', what: 'Cards, suspensions and bans.' },
+  { key: 'referees', label: 'Referees', what: 'Appoint a referee to each game.', for: 'league' },
+  { key: 'referee_pay', label: 'Referee payments', what: 'What each referee is owed.', for: 'league' },
+  { key: 'past_seasons', label: 'Past seasons', what: 'Old draws, results and ladders.' },
+  { key: 'head_to_head', label: 'Head to head', what: 'Two teams’ meetings this season.' },
+  { key: 'venues', label: 'Grounds and pitches', what: 'Fields, hours and training slots.' },
+  { key: 'imports', label: 'Import a file', what: 'Fixtures or players from a spreadsheet.' },
+  { key: 'game_day', label: 'Game day', what: 'Every game today, by ground.', for: 'club' },
+  { key: 'match_photos', label: 'Game photos', what: 'Photos for the squad only.', for: 'club' },
+  { key: 'match_video', label: 'Game video', what: 'A link or upload per game.', for: 'club' },
+  { key: 'player_of_match', label: 'Player of the Match', what: 'The coach picks one.', for: 'club' },
+  { key: 'development', label: 'Player notes', what: 'Coaches’ notes and ratings.', for: 'club' },
+  { key: 'polls', label: 'Polls', what: 'A question in a chat.' },
+  { key: 'scheduled_messages', label: 'Send later', what: 'A message posted at a set time.' },
+  { key: 'scan', label: 'Scan a draw', what: 'A screenshot read into the calendar.', for: 'club' },
+  { key: 'active_kids', label: 'Active Kids vouchers', what: '$50 NSW voucher at checkout.', for: 'club' },
+  { key: 'card_fee_passthrough', label: 'Card fee', what: 'Pass the card fee on to families.', for: 'club' },
+  { key: 'find_a_club', label: 'Find a club', what: 'Be listed on Squadroom’s search.', for: 'club' },
+  { key: 'role_requests', label: 'Role requests', what: 'Members ask to coach or help.', for: 'club' },
+  { key: 'accreditations', label: 'Coaching certificates', what: 'Course dates and reminders.', for: 'club' },
+  { key: 'team_creator', label: 'Captains enter a team', what: 'A captain signs up their own team.', for: 'league' },
+  { key: 'fixture_flowing', label: 'Clubs move a game', what: 'A home club may move its own game.', for: 'league' },
+  { key: 'ladder_breakdown', label: 'Ladder breakdown', what: 'How every point was earned.', for: 'league' },
+  { key: 'respect_marks', label: 'Respect marks', what: 'Behaviour marks after a game.', for: 'league' },
+]
+
 const CACHE = new Map<string, Set<string>>()
 const WAITERS = new Map<string, Set<(off: Set<string>) => void>>()
 
-/** The switched-off features of an organisation; empty until known and when none are off. */
-export function useFeatures(orgId?: string | null): { off: Set<string>; on: (key: FeatureKey) => boolean; loaded: boolean } {
+/**
+ * The switches of an organisation. In the app that is live today a feature
+ * is on unless the organisation turned it off (`off`, 0242). In the lean app
+ * (lib/simple.ts) it is the other way round: a feature is on only once the
+ * organisation added it (0307), and until the answer arrives nothing outside
+ * the core is shown — an extra never flashes onto a lean screen.
+ */
+export function useFeatures(orgId?: string | null): { off: Set<string>; on: (key: FeatureKey) => boolean; loaded: boolean; lean: boolean } {
   const org = orgId ?? getOrg()
-  const [off, setOff] = useState<Set<string> | null>(() => (org ? (CACHE.get(org) ?? null) : null))
+  const lean = useSimple()
+  const cacheKey = org ? `${lean ? 'lean' : 'full'}:${org}` : null
+  const [known, setKnown] = useState<{ key: string; set: Set<string> } | null>(() => {
+    const c = cacheKey ? CACHE.get(cacheKey) : undefined
+    return cacheKey && c ? { key: cacheKey, set: c } : null
+  })
   useEffect(() => {
-    if (!org) return
-    const cached = CACHE.get(org)
+    if (!org || !cacheKey) return
+    let live = true
+    const take = (set: Set<string>) => { if (live) setKnown({ key: cacheKey, set }) }
+    const cached = CACHE.get(cacheKey)
     if (cached) {
       // Known already (another screen asked): apply it after this render,
       // not inside the effect itself (react-hooks/set-state-in-effect).
-      let live = true
-      queueMicrotask(() => { if (live) setOff(cached) })
+      queueMicrotask(() => take(cached))
       return () => {
         live = false
       }
     }
-    let live = true
-    const waiters = WAITERS.get(org) ?? new Set()
-    waiters.add((o) => { if (live) setOff(o) })
-    WAITERS.set(org, waiters)
+    const waiters = WAITERS.get(cacheKey) ?? new Set()
+    waiters.add(take)
+    WAITERS.set(cacheKey, waiters)
     if (waiters.size === 1) {
-      createClient().rpc('features_off', { p_academy: org }).then(({ data }) => {
+      createClient().rpc(lean ? 'extras_on' : 'features_off', { p_academy: org }).then(({ data }) => {
         const set = new Set<string>((data as string[] | null) ?? [])
-        CACHE.set(org, set)
-        for (const w of WAITERS.get(org) ?? []) w(set)
-        WAITERS.delete(org)
+        CACHE.set(cacheKey, set)
+        for (const w of WAITERS.get(cacheKey) ?? []) w(set)
+        WAITERS.delete(cacheKey)
       })
     }
     return () => {
       live = false
     }
-  }, [org])
-  const set = off ?? new Set<string>()
-  return { off: set, on: (key) => !set.has(key), loaded: off !== null }
+  }, [org, cacheKey, lean])
+  const set = known && known.key === cacheKey ? known.set : null
+  if (lean) {
+    const added = set ?? new Set<string>()
+    // `off` keeps its meaning for the callers that read it: every extra not added.
+    const off = new Set<string>(EXTRAS.map((e) => e.key as string).filter((k) => !added.has(k)))
+    for (const f of FEATURES) if (!added.has(f.key)) off.add(f.key)
+    return { off, on: (key) => added.has(key), loaded: set !== null, lean }
+  }
+  const off = set ?? new Set<string>()
+  return { off, on: (key) => !off.has(key), loaded: set !== null, lean }
 }
 
 /** After a switch is flipped, so every open screen re-reads. */
 export function forgetFeatures(orgId?: string | null) {
   const org = orgId ?? getOrg()
-  if (org) CACHE.delete(org)
+  if (!org) return
+  CACHE.delete(`lean:${org}`)
+  CACHE.delete(`full:${org}`)
 }

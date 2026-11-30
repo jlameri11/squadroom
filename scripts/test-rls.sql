@@ -5742,6 +5742,56 @@ begin
     insert into rls_results values (261,'my_training names the caller''s own children and nobody else''s (0304)', r261);
   end;
 
+  -- 0307: a feature outside the core is added, not removed (the simplicity rebuild).
+  declare
+    r270 text := 'FAIL (did not finish)'; r271 text := 'FAIL (did not finish)';
+    v_parent_refused boolean := false; v_direct_refused boolean := false;
+    v_before text[]; v_after text[]; v_gone text[]; v_out text[]; v_out_rows int;
+  begin
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin
+        perform public.set_extra(ACAD_A, 'kit', true);
+      exception when insufficient_privilege then v_parent_refused := true;
+      end;
+      begin
+        insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'kit');
+      exception when others then v_direct_refused := true;
+      end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_before := public.extras_on(ACAD_A);
+      perform public.set_extra(ACAD_A, 'rls_probe_extra', true);
+      v_after := public.extras_on(ACAD_A);
+      perform public.set_extra(ACAD_A, 'rls_probe_extra', false);
+      v_gone := public.extras_on(ACAD_A);
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'rls_probe_extra');
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_out := public.extras_on(ACAD_A);
+      select count(*) into v_out_rows from public.academy_extras where academy_id = ACAD_A;
+      execute 'reset role';
+      r270 := case when v_parent_refused and v_direct_refused and not ('rls_probe_extra' = any(v_before))
+                    and 'rls_probe_extra' = any(v_after) and not ('rls_probe_extra' = any(v_gone)) then 'PASS'
+                   else 'FAIL (a parent refused '||v_parent_refused||', a direct insert refused '||v_direct_refused
+                        ||', after '||coalesce(v_after::text,'null')||', removed '||coalesce(v_gone::text,'null')||')' end;
+      r271 := case when coalesce(array_length(v_out, 1), 0) = 0 and v_out_rows = 0 then 'PASS'
+                   else 'FAIL (another club read '||coalesce(v_out::text,'null')||' and '||v_out_rows||' rows)' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r270 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (270,'only the people who run a club add or remove a feature, and never by writing the table (0307)', r270);
+    insert into rls_results values (271,'another club reads none of a club''s added features (0307)', r271);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

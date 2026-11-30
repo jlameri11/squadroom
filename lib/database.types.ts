@@ -180,6 +180,42 @@ export type Database = {
           },
         ]
       }
+      academy_extras: {
+        Row: {
+          academy_id: string
+          added_at: string
+          added_by: string | null
+          feature: string
+        }
+        Insert: {
+          academy_id: string
+          added_at?: string
+          added_by?: string | null
+          feature: string
+        }
+        Update: {
+          academy_id?: string
+          added_at?: string
+          added_by?: string | null
+          feature?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_extras_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "academy_extras_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       academy_features: {
         Row: {
           academy_id: string
@@ -10048,6 +10084,7 @@ export type Database = {
       expire_stale_join_requests: { Args: never; Returns: number }
       expire_stale_registrations: { Args: never; Returns: number }
       export_my_data: { Args: never; Returns: Json }
+      extras_on: { Args: { p_academy: string }; Returns: string[] }
       fan_out_club_messages: { Args: never; Returns: number }
       features_off: { Args: { p_academy: string }; Returns: string[] }
       field_impact: {
@@ -11337,6 +11374,10 @@ export type Database = {
           p_theirs?: number
         }
         Returns: undefined
+      }
+      set_extra: {
+        Args: { p_academy: string; p_feature: string; p_on: boolean }
+        Returns: boolean
       }
       set_feature: {
         Args: { p_academy: string; p_enabled: boolean; p_feature: string }

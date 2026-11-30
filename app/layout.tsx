@@ -11,6 +11,7 @@ import { TwoStepWall } from '@/components/two-step-wall'
 import { TEXT_SIZE_SCRIPT } from '@/lib/text-size'
 import { THEME_SCRIPT } from '@/lib/brand/theme-script'
 import { ThemeController } from '@/components/theme-controller'
+import { SimpleSwitch } from '@/components/simple-switch'
 
 const plex = IBM_Plex_Sans({
   variable: '--font-plex',
@@ -85,6 +86,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body className="min-h-full flex flex-col bg-paper text-ink">
         <HashSession />
         <ThemeController />
+        {/* The lean app's switch, per phone (the simplicity rebuild, 30 Nov 2026). */}
+        <SimpleSwitch />
         {/* Above every page: somebody with two-step sign-in on sees nothing
             until the second step is done (S-07). Renders nothing otherwise. */}
         <TwoStepGate />
