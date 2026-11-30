@@ -6,6 +6,71 @@ every item on it is something no amount of building can get past.
 
 ---
 
+**Session log.** 30 Nov 2026 (Mon), Sydney, afternoon and evening — **the
+simplicity rebuild** (Joey, 30 Nov: "ease and simplicity is the product's main
+goal… too busy, even for parents"). **Built behind a switch, NOT deployed —
+Joey sees it first.** The whole of it is written up in `docs/SIMPLICITY.md`
+(top section), with each role's top ten jobs before and after; screenshots,
+before and after side by side, are `.shots/simple/pair-<role>-<screen>.png`,
+the tournament's steps `tournament-*.png`, the shared link `link-*.png`.
+
+**To look at it on a phone or laptop:** the dev server, then any page with
+`?simple=on` (`?simple=off` puts the old app back). The live site has none of
+the new screens; its database has the new tables and functions, all additive.
+
+What changed, by the brief's parts:
+
+- **Part 1 — the lean app.**
+  1. *Features off by default.* More → Add features: 24 for a club, 15 for a
+     league, each one tap (0307, `academy_extras`). NRIFA and the SPL have
+     added nothing. Safeguarding is not a switch: Report a concern, Working
+     With Children Checks and Welfare reports are under More → SAFETY.
+     **The lean list hides things on screen only** — the database's own
+     switches still read the old list, because the live app shares it.
+  2. *Tabs, four at most*, by role; More in the top corner; `/teams` is the
+     new Teams / My team tab; the old Admin and Settings addresses show More.
+  3. *Home, three blocks*, one request (`simple_home`, 0310): 760 / 461 / 622
+     / 769–839px for owner / coach / parent / organiser at 375×812.
+  4. *Fewer words.* More has no line under a name; Fixtures and Chat lost
+     their subtitles; Fixtures is the next twelve with Show more (an owner's
+     page 5,979px → 1,146px; a coach's 10,550px → 1,223px, their own squads
+     first); the league's Fixtures is the next match days (5,414px →
+     1,538px); Chat folds the empty rooms; the squad page is 6,336px → 2,607px.
+- **Part 2 — tournament in four steps** (0313–0314, `tournament_wizard`):
+  Dates, Teams, Share, Venue, then the draw built by itself, a preview by
+  field and by team, one Publish. From the link (0317–0318): follow a team
+  with no account and add it to a calendar; "This is my team" waits for the
+  organiser's one tap; one tap a goal and Full time, with no signal too.
+- **Part 3 — the proof.** U8 / U10 / U12 with 6, 8 and 10 teams on 4 fields
+  at 375px: **17 things to do**, 39 games 9:00 am – 2:20 pm, no clashes. The
+  script takes 4–14 seconds; a person's one to two minutes is an estimate,
+  nobody timed a person. The old setup is about 110–125 actions (read, not
+  driven). Four new suites: `test-simple-shell` (44–46 checks, some depend on
+  the day's data), `test-simple-home` (78), `test-tournament-wizard` (81),
+  `test-tournament-link` (70); test-rls is at 262 checks.
+
+How it was built: the switch, the feature list, the tabs, More, Teams, lean
+Fixtures / Chat / squad page by the lead; Home, the wizard and the link each
+by a sub-agent in the same tree (migration numbers and RLS check numbers
+dealt out in advance, database work behind a lock). Migrations 0307, 0310,
+0313, 0314, 0317, 0318 — all replay from empty, all applied to dev.
+
+What went wrong on the way: for one commit (`6cd86b6` → `d34da53`) the pushed
+tree had no `/competitions/new` page — one agent's commit carried another's
+half-staged rename. Nothing was deployed from it. And my change to make the
+tab bar share Home's request stalled a single-club coach's My team until the
+shell suite caught it (fixed the same hour).
+
+Not done, said plainly: nobody timed a real person through the wizard; drag
+between groups is proven with a mouse pointer and the tap alternative, not a
+finger; the phone's own share sheet is not exercised (the fallback is);
+followers get no pushes; a successful one-tap approve on Home is not
+exercised against the demo (the optimistic row and its rollback are); the
+called-off banner had no demo data. **For Joey to decide:** the seven items at
+the foot of the lean section of `docs/SIMPLICITY.md`.
+
+---
+
 **Session log.** 30 Nov 2026 (Mon), Sydney — **the deploy** Joey asked for.
 The security pass's route fixes and the whole usability pass are live (Deploys
 table). Two things the 29 Nov entry below does not say: 0306 (a coach's Squad
