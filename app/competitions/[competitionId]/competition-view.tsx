@@ -89,11 +89,15 @@ export function CompetitionView({
   // 0287: until the competition is published its organiser lands on Setup —
   // the steps in order with what is missing; the normal tabs after.
   const showSetup = isOrganiser && !commsOnly && Boolean(setup) && !setup?.published
-  const tabs: readonly string[] = commsOnly
+  // The lean app: cards and referees are features a league adds (More → Add
+  // features); in the full app both are always on.
+  const { on: featureOn } = useFeatures()
+  const tabs: readonly string[] = (commsOnly
     ? ['send', 'clubs']
     : showSetup
       ? ['setup', 'run', 'ladder', 'discipline', 'referees', 'clubs', 'send']
       : ['run', 'ladder', 'discipline', 'referees', 'clubs', 'send']
+  ).filter((t) => (t !== 'discipline' || featureOn('discipline')) && (t !== 'referees' || featureOn('referees')))
 
   const [tabState, setTab] = useState<string>(
     initialTab && tabs.includes(initialTab) ? initialTab : tabs[0]
@@ -109,7 +113,7 @@ export function CompetitionView({
   return (
     <div>
       {/* 0279: the league's seasons, newest first; a finished one is read in full, read-only. */}
-      <SeasonSwitcher competitionId={competitionId} tab={tab} status={status ?? null} canEnd={areas.includes('competition') || areas.includes('staff') || isOrganiser} />
+      {featureOn('past_seasons') && <SeasonSwitcher competitionId={competitionId} tab={tab} status={status ?? null} canEnd={areas.includes('competition') || areas.includes('staff') || isOrganiser} />}
       {commsOnly && (
         <p className="border-b border-[var(--line-2)] bg-[var(--surface-3)] px-4 py-2 text-xs text-ink-2">
           Run elsewhere. Squadroom carries the messages and the reminders — the draw and the
