@@ -23,6 +23,7 @@ import { KitSizes } from './kit-sizes'
 import { OfficialStatusControl, type OfficialStatus } from './official-status'
 import { ConcussionPanel } from '@/components/concussion'
 import { siteUrl } from '@/lib/site'
+import { FullOnly, LeanFold, LeanOnly } from '@/components/lean'
 
 /**
  * One team: how people get in, and who is already here.
@@ -104,27 +105,37 @@ export default async function TeamPage(props: { params: Promise<{ teamId: string
 
       {/* 0250: the squad's weekly training and its pitch, the line the
           calendar and "Publish teams" carry. */}
-      <TrainingSlot teamId={team.id} academyId={team.academy_id} />
+      <WhenOn feature="venues"><TrainingSlot teamId={team.id} academyId={team.academy_id} /></WhenOn>
 
       {/* 0252: the squad's duty roster — oranges, linesperson, kit wash, by turns. */}
       <WhenOn feature="duty_roster"><DutiesPanel teamId={team.id} /></WhenOn>
 
       <BulkInvite teamId={team.id} academyId={team.academy_id} />
 
-      <FormStrip teamId={team.id} />
+      {/* The lean app: the squad page is who is in it and how to bring
+          them in. Form, the table and stats are the game page's; who is
+          coming and the register are one line that opens. */}
+      <FullOnly>
+        <FormStrip teamId={team.id} />
 
-      <DivisionTable teamId={team.id} />
+        <DivisionTable teamId={team.id} />
 
-      <TeamStats teamId={team.id} />
+        <TeamStats teamId={team.id} />
+      </FullOnly>
 
-      <AvailabilityGrid teamId={team.id} />
+      <LeanFold title="Who's coming">
+        <AvailabilityGrid teamId={team.id} />
+      </LeanFold>
 
-      <AttendancePanel academyId={team.academy_id} teamId={team.id} />
+      <LeanFold title="Attendance">
+        <AttendancePanel academyId={team.academy_id} teamId={team.id} />
+      </LeanFold>
 
       <section className="mt-7">
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-2">
           Players · {players?.length ?? 0}
         </h2>
+        <FullOnly>
         {/*
           Said ONCE, here, instead of seventeen times down the list. The
           per-player control is still on every row; this is the number a
@@ -160,11 +171,13 @@ export default async function TeamPage(props: { params: Promise<{ teamId: string
             </p>
           )
         })()}
+        </FullOnly>
         <div className="rounded-xl border border-[var(--line)]">
           {(players ?? []).map((p, i) => (
             <div key={p.id} className={`p-3 ${i > 0 ? 'border-t border-[var(--line-2)]' : ''}`}>
               <div className="font-medium">{p.full_name}</div>
               <div className="text-sm text-ink-2">{guardianNames(p.player_guardians) || 'No guardian linked'}</div>
+              <FullOnly>
               {/* Here because there is no player screen to put it behind,
                   and a size nobody can record is a size nobody can count. */}
               <KitSizes
@@ -185,6 +198,12 @@ export default async function TeamPage(props: { params: Promise<{ teamId: string
               <Link href={`/card/${p.id}`} className="mt-0.5 block text-xs underline underline-offset-2 text-ink-3">
                 Player card
               </Link>
+              </FullOnly>
+              <LeanOnly>
+                <Link href={`/card/${p.id}`} className="tap mt-0.5 inline-block text-sm font-semibold" style={{ color: 'var(--brand-text)' }} aria-label={`Open ${p.full_name}`}>
+                  Open ›
+                </Link>
+              </LeanOnly>
             </div>
           ))}
           {(players ?? []).length === 0 && (
@@ -195,6 +214,7 @@ export default async function TeamPage(props: { params: Promise<{ teamId: string
         </div>
       </section>
 
+      <LeanFold title={`People · ${members?.length ?? 0}`}>
       <section className="mt-6">
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-2">
           People · {members?.length ?? 0}
@@ -208,6 +228,8 @@ export default async function TeamPage(props: { params: Promise<{ teamId: string
           ))}
         </div>
       </section>
+
+      </LeanFold>
 
       {/*
         Folded, because these are things a club sets ONCE — what the league
