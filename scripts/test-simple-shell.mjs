@@ -96,6 +96,8 @@ try {
     const tabs = await waitTabs(page, who.tabs)
     check(JSON.stringify(tabs) === JSON.stringify(who.tabs), `${role}: ${tabs.join(' · ')}`, `${role}: wanted ${who.tabs.join(' · ')}, got ${tabs.join(' · ')}`)
     check(tabs.length <= 4 && tabs.every((t) => t.split(/\s+/).length <= 3), `${role}: at most four tabs, each one to three words`)
+    // Home paints its skeleton first; the bar comes with the screen.
+    await page.waitForSelector('[data-more]', { timeout: 20000 }).catch(() => null)
     const more = await page.$eval('[data-more]', (a) => a.getAttribute('href')).catch(() => null)
     check(more === '/more', `${role}: More is in the top corner of Home`, `${role}: no More button on Home`)
   }

@@ -83,6 +83,15 @@ head('1. Something due now wakes Netlify')
 // shorter and check 3 read "woke -1 times" (full run, 30 Nov).
 const newest = (rows) => rows.reduce((m, r) => Math.max(m, Number(r.id)), 0)
 const since = (rows, id) => rows.filter((r) => Number(r.id) > id)
+// The trigger wakes the sender at most once per 15 seconds (0057). In a full
+// run another suite's notification may have woken it a moment ago, and then
+// this probe is — correctly — not a second call: "the trigger did not fire"
+// (full run, 30 Nov). Wait out the quiet window first.
+{
+  const last = (await netCalls()).reduce((m, r) => Math.max(m, new Date(r.created).getTime()), 0)
+  const wait = last + 17000 - Date.now()
+  if (wait > 0) await sleep(Math.min(wait, 17000))
+}
 const before = newest(await netCalls())
 const id1 = await enqueue('wake-probe-now', new Date().toISOString())
 // pg_net answers on its own worker; in a busy full run the record of the
