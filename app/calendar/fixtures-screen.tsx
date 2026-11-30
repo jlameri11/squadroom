@@ -19,6 +19,8 @@ import { useScreen } from '@/lib/hooks/use-screen'
 import { useOrg } from '@/lib/org'
 import { useLeagueGames } from '@/lib/hooks/use-league-games'
 import { LeagueFixtures } from './league-fixtures'
+import { useSimple } from '@/lib/simple'
+import { useFeatures } from '@/lib/features'
 
 type Data = {
   academy: { id: string; name: string; slug: string } | null
@@ -32,6 +34,13 @@ export function FixturesScreen() {
   const { data, failed } = useScreen<Data>('fixtures_screen', { p_days: 60, p_academy: org })
   const [adding, setAdding] = useState(false)
   const [callingOff, setCallingOff] = useState(false)
+  // The lean app (the simplicity rebuild, 30 Nov 2026): Fixtures is what is
+  // coming up and nothing else — no second tab, no club-wide results, one
+  // row of chips, and the next dozen games with "Show more" under them.
+  const simple = useSimple()
+  const { on } = useFeatures(org)
+  const LEAN_FIRST = 12
+  const [more, setMore] = useState(false)
   // Not remembered between visits. A fixtures screen that opens already
   // narrowed is a fixtures screen with somebody's game missing from it, and
   // the person who would notice last is the one who set the filter weeks ago.
@@ -92,9 +101,11 @@ export function FixturesScreen() {
       <AppBar
         title="Fixtures"
         meta={
-          narrowed
-            ? `${shown.length} of ${all.length} · next 60 days`
-            : `${data.academy.name} · next 60 days`
+          simple
+            ? undefined
+            : narrowed
+              ? `${shown.length} of ${all.length} · next 60 days`
+              : `${data.academy.name} · next 60 days`
         }
         action={
           data.is_staff && (
@@ -110,6 +121,7 @@ export function FixturesScreen() {
         }
       />
       <Screen>
+        {!simple && (
         <div className="flex gap-1 px-4 pb-2 pt-3" role="tablist" data-fixtures-tabs>
           {(['upcoming', 'matchdays'] as const).map((v) => (
             <button
@@ -125,8 +137,9 @@ export function FixturesScreen() {
             </button>
           ))}
         </div>
+        )}
 
-        {view === 'matchdays' ? (
+        {view === 'matchdays' && !simple ? (
           <Matchdays academyId={data.academy.id} />
         ) : (
           <>
@@ -147,7 +160,7 @@ export function FixturesScreen() {
               className="cursor-pointer px-4 py-2.5 text-sm font-semibold"
               style={{ color: 'var(--brand-text)' }}
             >
-              Add, share or call off
+              {simple ? 'Add or call off' : 'Add, share or call off'}
             </summary>
 
             <div className="px-4 pb-3">
@@ -159,6 +172,7 @@ export function FixturesScreen() {
                 >
                   Add weekly training
                 </button>
+                {on('imports') && (
                 <Link
                   href="/admin/import"
                   className="text-sm underline underline-offset-4"
@@ -166,6 +180,7 @@ export function FixturesScreen() {
                 >
                   Import a draw
                 </Link>
+                )}
                 <WhenOn feature="scan">
                   <Link
                     href="/scan"
@@ -190,24 +205,26 @@ export function FixturesScreen() {
               {/* The Friday post. A link is for people who already follow
                   the club; a picture is how a club reaches the ones who do
                   not. */}
+              {!simple && (
               <ShareCard
                 endpoint={`/api/share/weekend?academy=${data.academy.id}`}
                 label="Make this weekend's card"
                 filename="weekend"
               />
+              )}
             </div>
           </details>
         )}
 
         {/* 0279: this season, or one that has finished — kept in full. */}
-        <PastSeasons academyId={data.academy.id} onSeason={setPastSeason} />
+        {on('past_seasons') && <PastSeasons academyId={data.academy.id} onSeason={setPastSeason} />}
 
         {/* X-07: every squad's season, folded, above the draw. */}
-        {!pastSeason && <AcademyTable academyId={data.academy.id} />}
+        {!pastSeason && !simple && <AcademyTable academyId={data.academy.id} />}
 
         {!pastSeason && (
         <div ref={barRef} className="sticky top-0 z-20">
-          <DrawFilters events={all} filter={filter} onChange={setFilter} />
+          <DrawFilters events={all} filter={filter} onChange={setFilter} lean={simple} />
         </div>
         )}
 
@@ -223,7 +240,16 @@ export function FixturesScreen() {
             </button>
           </div>
         ) : (
-          <CalendarList academyId={data.academy.id} events={shown} stickyTop={barHeight} />
+          <>
+            <CalendarList academyId={data.academy.id} events={simple && !more ? shown.slice(0, LEAN_FIRST) : shown} stickyTop={barHeight} />
+            {simple && !more && shown.length > LEAN_FIRST && (
+              <div className="px-4 pb-2 pt-4">
+                <button type="button" onClick={() => setMore(true)} className="card w-full p-3 text-center text-sm font-semibold" style={{ color: 'var(--brand-text)' }} data-show-more>
+                  Show more
+                </button>
+              </div>
+            )}
+          </>
         )}
           </>
         )}

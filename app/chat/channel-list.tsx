@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/client'
 import { prefetchScreen } from '@/lib/hooks/use-screen'
 import { useInViewOnce } from '@/lib/hooks/use-in-view'
 import { DEFAULT_TZ } from '@/lib/time'
+import { useSimple } from '@/lib/simple'
+import { useFeatures } from '@/lib/features'
 
 type Row = {
   channel_id: string
@@ -45,6 +47,8 @@ type Found = {
 }
 
 export function ChannelList({ channels }: { channels: Row[] }) {
+  const simple = useSimple()
+  const pastSeasons = useFeatures().on('past_seasons')
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<Found | null>(null)
   const [searching, setSearching] = useState(false)
@@ -124,9 +128,29 @@ export function ChannelList({ channels }: { channels: Row[] }) {
         </p>
       ) : (
         <>
-          <Group title="Chats" rows={chats} />
-          <Group title="Nothing posted yet" rows={quiet} />
-          <Group title={`Archived · past seasons`} rows={archived} />
+          {simple ? (
+            <>
+              {/* The lean app: the chats people are using. The rest are one
+                  tap away, folded, so a new team's empty room is still
+                  there to post the first message in. */}
+              <Group title="Chats" rows={chats.length > 0 ? chats : quiet} />
+              {chats.length > 0 && quiet.length > 0 && (
+                <details className="mt-4" data-chat-quiet>
+                  <summary className="tap cursor-pointer px-1 text-sm font-semibold" style={{ color: 'var(--brand-text)' }}>
+                    {quiet.length} more
+                  </summary>
+                  <Group title="Nothing posted yet" rows={quiet} />
+                </details>
+              )}
+              {pastSeasons && <Group title={`Archived · past seasons`} rows={archived} />}
+            </>
+          ) : (
+            <>
+              <Group title="Chats" rows={chats} />
+              <Group title="Nothing posted yet" rows={quiet} />
+              <Group title={`Archived · past seasons`} rows={archived} />
+            </>
+          )}
         </>
       )}
     </div>

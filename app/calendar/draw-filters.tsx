@@ -43,10 +43,13 @@ export function DrawFilters({
   events,
   filter,
   onChange,
+  lean = false,
 }: {
   events: UpcomingEvent[]
   filter: DrawFilter
   onChange: (f: DrawFilter) => void
+  /** The lean app: one row of chips — the squads, or games/training for one squad. */
+  lean?: boolean
 }) {
   // Days, in order, with a count each. Only the next eight, because a chip
   // row is for picking a match day and not for scrolling through a season —
@@ -88,7 +91,7 @@ export function DrawFilters({
   const bothKinds = games > 0 && training > 0
 
   // One squad, one day and one kind is not a draw, it is a fixture.
-  if (days.length < 2 && teams.length < 2 && !bothKinds) return null
+  if (lean ? teams.length < 2 && !bothKinds : days.length < 2 && teams.length < 2 && !bothKinds) return null
 
   return (
     <div
@@ -96,7 +99,7 @@ export function DrawFilters({
       style={{ background: 'var(--paper-blur)', borderColor: 'var(--line-2)' }}
     >
       {/* First, because it is the one that changes the screen most. */}
-      {bothKinds && (
+      {bothKinds && !(lean && teams.length > 1) && (
         <Row label="Show">
           <Chip on={filter.what === null} onClick={() => onChange({ ...filter, what: null })}>
             Everything
@@ -120,7 +123,7 @@ export function DrawFilters({
         </Row>
       )}
 
-      {days.length > 1 && (
+      {days.length > 1 && !lean && (
         <Row label="Day">
           <Chip on={filter.day === null} onClick={() => onChange({ ...filter, day: null })}>
             All days

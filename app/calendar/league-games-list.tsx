@@ -6,6 +6,7 @@ import { kickOff, gameDay, placeDate } from '@/lib/time'
 import { Sheet } from '@/components/sheet'
 import { createClient } from '@/lib/supabase/client'
 import { gameHref, needsResult, type LeagueGame } from '@/lib/hooks/use-league-games'
+import { useFeatures } from '@/lib/features'
 
 /**
  * A league's games, grouped by day — the same look as the club's Fixtures
@@ -46,6 +47,8 @@ export function LeagueGamesList({
   onChanged?: () => void
 }) {
   const [scoring, setScoring] = useState<LeagueGame | null>(null)
+  // Referees are a feature a league adds in the lean app (always on in the full one).
+  const referees = useFeatures().on('referees')
   const days = new Map<string, LeagueGame[]>()
   for (const g of games) {
     const key = placeDate(g.starts_at, tz)
@@ -89,7 +92,7 @@ export function LeagueGamesList({
               : g.status === 'final' ? null
               : needsResult(g, now) ? <span className="pill">Result needed</span>
               : g.status === 'in_progress' ? <span className="tag" style={{ background: 'var(--yes-bg)', color: 'var(--yes)' }}>Live</span>
-              : !g.has_referee && new Date(g.starts_at).getTime() - now < 7 * 864e5 ? <span className="text-xs text-ink-3">No referee yet</span>
+              : referees && !g.has_referee && new Date(g.starts_at).getTime() - now < 7 * 864e5 ? <span className="text-xs text-ink-3">No referee yet</span>
               : null
             const wantsResult = needsResult(g, now)
             return (

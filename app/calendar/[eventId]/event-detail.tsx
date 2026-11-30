@@ -448,7 +448,7 @@ export function EventDetail({
           {game && <TeamForm game={game} ourName={ourName} theirName={theirName} />}
           {game && <MiniLadder game={game} onOpen={() => choose('ladder')} />}
           {/* 0279: every meeting of these two, this season and every season before. */}
-          {event.fixture_id && <HeadToHead fixtureId={event.fixture_id} />}
+          {event.fixture_id && <WhenOn feature="head_to_head"><HeadToHead fixtureId={event.fixture_id} /></WhenOn>}
           {/* F-05 (0228): the division table from the league's file, for a game outside our own competitions. */}
           {event.team_id && !game?.ladder && <DivisionTable teamId={event.team_id} />}
           {isCoach && <EditOccurrence event={event} tz={tz} />}

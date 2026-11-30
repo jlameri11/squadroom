@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { AppBar, Screen } from '@/components/app-shell'
 import { LeagueGamesList } from './league-games-list'
 import type { LeagueData } from '@/lib/hooks/use-league-games'
+import { useSimple } from '@/lib/simple'
+import { WhenOn } from '@/components/when-on'
 
 /**
  * The Fixtures tab for the people who run a league.
@@ -42,11 +44,12 @@ export function LeagueFixtures({ data, onChanged }: { data: LeagueData; /** Afte
     return () => ro.disconnect()
   }, [divisions.length])
 
+  const simple = useSimple()
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col" data-league-fixtures>
       <AppBar
         title="Fixtures"
-        meta={division ? `${shown.length} of ${games.length} · next ${data.days} days` : `${data.academy.name} · next ${data.days} days`}
+        meta={simple ? undefined : division ? `${shown.length} of ${games.length} · next ${data.days} days` : `${data.academy.name} · next ${data.days} days`}
       />
       <Screen>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b px-4 py-2.5" style={{ borderColor: 'var(--line-2)' }}>
@@ -58,6 +61,7 @@ export function LeagueFixtures({ data, onChanged }: { data: LeagueData; /** Afte
           >
             Change the draw ›
           </Link>
+          <WhenOn feature="referees" orgId={data.academy.id}>
           <Link
             href={current ? `/competitions/${current}?tab=referees` : '/competitions'}
             className="tap text-sm font-semibold"
@@ -66,6 +70,7 @@ export function LeagueFixtures({ data, onChanged }: { data: LeagueData; /** Afte
           >
             Referees ›
           </Link>
+          </WhenOn>
           {several && (
             <Link href="/competitions" className="tap text-sm text-ink-3 underline underline-offset-4">
               All competitions

@@ -6,6 +6,7 @@ import { AppBar, Screen } from '@/components/app-shell'
 import { ChatListSkeleton } from '@/components/screen-skeletons'
 import { useScreen } from '@/lib/hooks/use-screen'
 import { useOrg } from '@/lib/org'
+import { useSimple } from '@/lib/simple'
 
 type Data = {
   academy: { id: string; name: string } | null
@@ -14,6 +15,7 @@ type Data = {
 }
 
 export function ChatScreen() {
+  const simple = useSimple()
   const org = useOrg()
   const { data, failed } = useScreen<Data>('chat_screen', { p_academy: org })
 
@@ -35,7 +37,7 @@ export function ChatScreen() {
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
       <AppBar
         title="Chats"
-        meta={`${active} ${active === 1 ? 'channel' : 'channels'}${unread ? ` · ${unread} unread` : ''}`}
+        meta={simple ? (unread ? `${unread} unread` : undefined) : `${active} ${active === 1 ? 'channel' : 'channels'}${unread ? ` · ${unread} unread` : ''}`}
         action={<NewChat academyId={data.academy!.id} canCreate={data.is_staff} />}
       />
       <Screen>
