@@ -660,7 +660,28 @@ one and is meant to reach hundreds of academies.
 
 - Migrations are SQL files in `supabase/migrations`, never dashboard changes.
 - Run `scripts/test-rls.sql` after every migration. It is idempotent.
-- **A stranger can call exactly five functions** (0185): the ones in
+- **The lean app is behind a per-phone switch and is not the default**
+  (the simplicity rebuild, Joey 30 Nov 2026; `docs/SIMPLICITY.md`). A phone
+  shows it after opening any page with `?simple=on` (`lib/simple.ts`:
+  `useSimple()`; `NEXT_PUBLIC_SIMPLE=on` makes it the default, which is
+  Joey's decision and not made). Anything new is built for both until then:
+  the full app must not change with the switch off (the older suites assert
+  it), and the lean app has four tabs at most by role (`lib/lean.ts`,
+  `leanRoleOf`), a Home of three blocks (`app/simple/home/`, `simple_home`),
+  More (`app/more/`) for everything that is not a tab, and **every feature
+  outside the core off until added** — `useFeatures().on(key)` answers for
+  whichever app is showing (0242's `features_off` in the full app; 0307's
+  `academy_extras` through `extras_on` / `set_extra` in the lean one), so a
+  new non-core screen is wrapped in `WhenOn` / `on()` with a key in `EXTRAS`.
+  The database's `feature_on` still reads 0242's list. Safeguarding is never
+  a switch. A server-drawn screen uses `FullOnly` / `LeanOnly` / `LeanFold`
+  (`components/lean.tsx`). A tournament in the lean app is the four-step
+  wizard (`tournament_wizard`, 0313–0314; it refuses any competition it did
+  not make); its shared link is `lib/share/tournament-link.ts`; **a claim
+  from a public link waits for the organiser** (`entry_claims`, 0317) and **a
+  running score lives in `fixture_tallies`, never on the fixture** (a
+  half-time score on a semi-final would send the wrong team through).
+- **A stranger can call only the listed functions** (0185; five then, 17 on 30 Nov 2026, `public_team_link` of 0317 the newest): the ones in
   `app_private.anon_callable`, each with a reason. Everything else in
   `public` has no anon grant, and test-rls 92 fails the day one appears.
   A new public-facing function is added to that table in the same

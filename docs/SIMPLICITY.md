@@ -5,6 +5,227 @@ features every time" (Big Club Mode). After the Season 4 simulation and real
 testing, Joey decides which switches default OFF. Until then **every switch
 is ON in the demo** so everything can be tested.
 
+## The simplicity rebuild (Joey, 30 Nov 2026) — the lean app
+
+Joey tried the app on his phone: setting up a tournament took too long, the
+screens were hard to navigate, and the whole app was too busy, even for
+parents. **The core is Registrations, Teams, Upcoming fixtures and Chat;
+everything else gets out of the way.** Built on the usability pass of 29 Nov.
+
+**It is behind a switch and it is not deployed.** The lean app shows only on a
+phone that has opened any page with `?simple=on` (`?simple=off` turns it off;
+`lib/simple.ts`). With the switch off the app is exactly the one that is live,
+and the 179 older suites run against that. `NEXT_PUBLIC_SIMPLE=on` makes lean
+the default for a whole deployment — the one line that changes the day Joey
+says so. Screenshots, before and after side by side: `.shots/simple/pair-*.png`.
+
+### What the lean app is
+
+- **Tabs, four at most** (`components/app-shell.tsx`, `lib/lean.ts`): owner or
+  admin Home · Fixtures · Teams · Chat; coach or manager Home · Fixtures ·
+  My team · Chat; parent Home · Fixtures · Chat; league organiser Home ·
+  Fixtures · Teams · Chat. **More** is in the top corner of every screen
+  without a back arrow. The twelve hats of the full app are each one of these
+  four people (`leanRoleOf`).
+- **Home, three blocks at most, about one screen** (`app/simple/home/`, one
+  request, `simple_home`, 0310): owner — Registrations (approve in place),
+  Teams (+ Add team), Next fixtures; coach — the next game or training with
+  who is coming, Take attendance, Post to team; parent — each child's next
+  game or training with Going / Out, then To do only if something is owed or
+  needs signing; organiser — This weekend, Results to enter, Teams entered.
+  No "Needs you" list, no checklist, no editor, one banner at most. Measured
+  at 375×812: owner 760px, coach 461px, parent 622px, organiser 769–839px.
+- **More** (`app/more/`): one list of names with no line under them — YOU,
+  CLUB (or LEAGUE), SAFETY, FEATURES. It is also what the old Admin and
+  Settings addresses show in the lean app.
+- **Safeguarding is never a switch**: Report a concern for everyone, Working
+  With Children Checks and Welfare reports for the people who run the club,
+  all under More → SAFETY.
+- **Add features** (More → Add features; 0307, `academy_extras`, `set_extra`,
+  `extras_on`): every feature outside the core is **off until added, one tap
+  each**. NRIFA and the SPL have added nothing, so they see what a new club
+  sees. The list (`EXTRAS` in `lib/features.ts`) — a club is offered: kit
+  list, sponsors, rosters, programs, club health, activity log, discipline,
+  past seasons, head to head, grounds and pitches, import a file, game day,
+  game photos, game video, Player of the Match, player notes, polls, send
+  later, scan a draw, Active Kids vouchers, card fee, Find a club, role
+  requests, coaching certificates. A league is offered: sponsors, activity
+  log, discipline, referees, referee payments, past seasons, head to head,
+  grounds, import a file, polls, send later, captains enter a team, clubs
+  move a game, ladder breakdown, respect marks. Some of the full app's
+  switches ride with a lean one (Rosters brings helpers and duty rotation;
+  Discipline brings bans and blue cards; Grounds brings training slots).
+  **For now the lean list only hides things on screen** — the database's own
+  `feature_on` still reads the old list, because the live app shares the
+  database. That flips, in one migration, the day the lean app becomes the app.
+- **Fixtures**: what is coming up — no second tab, no club-wide results strip,
+  one row of chips, the next twelve with "Show more". **Chat**: the chats in
+  use; empty rooms folded under "N more". **The squad page** (a coach's My
+  team): bring them in, the players, the rest one line that opens.
+
+Page heights at 375px, before → after (the same person, the same day):
+
+| Screen | Before | After |
+|---|---|---|
+| Owner's Home | 1,525px | 760px |
+| Owner's Fixtures | 5,979px | 1,146px |
+| Coach's Home | 979px | 461px |
+| Coach's squad page | 6,336px | 2,607px |
+| Parent's Home | 935px | 622px |
+| Parent's Fixtures | 2,541px | 1,665px (the next twelve, then Show more) |
+| Organiser's Home | 1,238px | 769–839px |
+
+### Tournament in four steps (replaces the old tournament setup in the lean app; a league season keeps its own)
+
+`/competitions/new` in the lean app (`app/competitions/new/wizard/`, one
+database function, `tournament_wizard`, 0313–0314). One question a screen,
+Back / Next, a progress bar, the draft saved on the phone as it is typed.
+
+1. **Dates** — tap the day or days, start and finish, the name pre-filled.
+2. **Teams** — tap the age groups (U6–U16, Girls, Open); type or paste the
+   names; groups are made automatically (five or fewer one group, then groups
+   of about four, within one of each other) and a team moves by drag or by
+   tap; Groups then finals (default), Everyone plays everyone, Knockout; game
+   length by age (U6–U7 15 min, U8–U9 20, U10–U12 and Girls 25, U13+ and
+   Open 30), − / + to change.
+3. **Share** — a link per division and, per team, Joey's sentence ready to
+   send ("Rovers is in the U10s, Group A at NRIFA Gala Day, 14 Dec. Tap to see
+   your games and add your team: …") with Copy, Share and a QR code.
+4. **Venue** — a saved ground or a typed address, and the number of fields.
+
+Then the draw is built by itself (the existing generator and finals), shown
+by field and by team, with one sentence and three one-tap fixes if it does not
+fit, and **one Publish button**. Referees, fees, rules and seeding are offered
+after publishing, never before.
+
+**The proof case — U8 / U10 / U12 with 6, 8 and 10 teams on 4 fields, at
+375px:** 17 things for a person to do (a date, three chips, three pastes,
+four Nexts, an address, two taps for the extra fields, Publish) giving 39
+games from 9:00 am to 2:20 pm, no team or field in two places at once, two
+semi-finals and a final per division. The script does it in 4–14 seconds; **a
+person's time is an estimate, not a measurement: one to two minutes with the
+names ready to paste.** The old Setup tab needs roughly 110–125 actions over
+five screens for the same result (counted by reading it, not by doing it).
+`scripts/test-tournament-wizard.mjs`, 81 checks.
+
+**From the link** (`app/c/[slug]/team-link.tsx`, 0317–0318):
+
+- **A parent, no account**: opens the link, taps **Follow** — the team's next
+  game, games, results and its group's ladder, and Add to calendar (a public
+  calendar file: club names, field and times only). Kept on the phone only;
+  nothing about the reader is stored. "Get notifications" is a sign-in and,
+  for now, no more than that.
+- **A coach**: **This is my team** → sign in or sign up → the claim **waits
+  for the organiser**, who approves with one tap → the coach lands on the team
+  with **Add players** and **Invite parents**. A public link never hands a
+  team to whoever taps first.
+- **On the day**: one tap a goal, **Full time** to finish; it works with no
+  signal and sends when the signal is back; ladders and finals fill in by
+  themselves (they always did — `fixtures_resolve_finals`). A running score is
+  kept beside the fixture (`fixture_tallies`), never on it.
+
+`scripts/test-tournament-link.mjs`, 70 checks.
+
+### Each role's top ten jobs: taps before and after
+
+Counted from Home with the app open, up to and including the tap that does
+the job; typing is not counted. **How each number was got is said**: *driven*
+means a suite does it in a browser (`test-role-nav` for the old app,
+`test-simple-home`, `test-simple-shell`, `test-tournament-wizard`,
+`test-tournament-link` for the lean one); *read* means counted from the
+screens' code and not driven. Target: three or fewer.
+
+**Owner or admin**
+
+| # | Job | Before | After |
+|---|---|---|---|
+| 1 | Approve a family asking to join | 2 (driven) | **1** — Approve on Home's row (driven) |
+| 2 | Open a program registration to decide it | 2–3 (read) | **1** to the item, 2 to decide (driven to the item) |
+| 3 | Add a team | 3 — Admin, Teams and players, + Add team (read) | **1** — + Add team on Home (driven) |
+| 4 | See the next fixtures | 1 — Fixtures tab | **0** — on Home |
+| 5 | Open a squad | 3 — Admin, Teams and players, the squad (read) | **1** — its chip on Home (driven) |
+| 6 | Bring a squad's families in (join link) | 4 (read) | **2** — the squad, Create join link (read) |
+| 7 | Message the whole club | 2 (driven) | 2 — More, Message the club (read) |
+| 8 | Chase payments | 2 (driven) | 2 — More, Collect payments (read) |
+| 9 | Set up a tournament | 3 to start, then about 110–125 actions (read) | **2** to start (More, New tournament), then 17 (driven) |
+| 10 | Turn a feature on | 4 — Admin, Club set-up, Club settings, Features (read) | **3** — More, Add features, Add (driven) |
+
+**Coach or manager**
+
+| # | Job | Before | After |
+|---|---|---|---|
+| 1 | See who is coming to the next game or training | 1, then scroll (driven) | **0** — the counts are on Home; 1 for the names (driven) |
+| 2 | Take attendance | 2 (driven) | 2 (driven) |
+| 3 | Post to the team | 2 (driven) | 2 (driven) |
+| 4 | Open my squad | 3 — Admin, Teams and players, the squad (read) | **1** — My team tab (driven) |
+| 5 | Bring families in (join link) | 4 (read) | **2** — My team, Create join link (read) |
+| 6 | Add players | 4 (read) | **2** — My team, + (read) |
+| 7 | Open a player | 4, after a long scroll (read) | **2** — My team, Open (read) |
+| 8 | See the fixtures | 1 | 1 |
+| 9 | Open the team chat | 2 | 2 — Chat, the chat |
+| 10 | Report a concern | 4 — Settings, Help, Report a concern (read) | **2** — More, Report a concern (driven to the row) |
+
+**Parent**
+
+| # | Job | Before | After |
+|---|---|---|---|
+| 1 | Say Going | 1 on Home's card, 2 through Needs you (driven) | **1** (driven) |
+| 2 | Say Out | 2 — Out, the reason | 2 |
+| 3 | Pay a fee | 2 (driven) | 2 — the To do row, Pay (driven to the row) |
+| 4 | Sign a form | 2–3 (read) | 2 — the To do row, sign (read) |
+| 5 | Open the team chat | 2 (driven) | 2 — Chat, the chat |
+| 6 | See all fixtures | 1 | 1 |
+| 7 | Say Going to all training | 2 — Fixtures, Going to all | 2 |
+| 8 | Change my child's details | 3 — Settings, My family, the child (read) | 3 — More, My family, the child (read) |
+| 9 | Find another parent's number | 2 — Team tab, the person | 3 — More, People, the person (read) — **one more than before**: the Team tab is gone for parents, at Joey's word |
+| 10 | Report a concern | 4 (read) | **2** — More, Report a concern (driven to the row) |
+
+**League organiser**
+
+| # | Job | Before | After |
+|---|---|---|---|
+| 1 | See this weekend's games | 1 | **0** — on Home |
+| 2 | Enter a result | 2 and two typed numbers (read) | **1** to the score, then Save (driven); in a tournament one tap a goal and Full time (driven) |
+| 3 | Enter a team | 2 — Admin, + Enter a team (read) | **1** — + Enter a team on Home (driven) |
+| 4 | See the teams entered | 2 (read) | **0** on Home by division; 1 for the names — Teams tab (driven) |
+| 5 | Set up a tournament | 2 to start, then about 110–125 actions (read) | **2** to start, then 17 (driven) |
+| 6 | Share a division's link | not there as such (the match centre's address, copied by hand) | 2 from the tournament — Share links, Copy (driven) |
+| 7 | Approve a coach claiming a team | by typed invite only | **1** — Approve on the tournament (driven) |
+| 8 | Change the draw or call off a day | 2 (driven) | 2 — Fixtures, Change the draw (read) |
+| 9 | Tell every club (Notices) | 2 (read) | 2 — More, Notices (read) |
+| 10 | Appoint a referee | 2 (driven) | 3 — More, Referees, the game, **once Referees is added** (More → Add features); off by default at Joey's word |
+
+**Not at three or fewer, or worse than before — said plainly:** a parent
+finding another parent's number is 3 (was 2); appointing a referee is 3 and
+needs the feature added first; calling off a day is still 3 for a club
+(Fixtures, Add or call off, Call off a day). Everything else is three or
+fewer.
+
+### For Joey to decide (the lean app)
+
+1. **Turn it on for everyone?** Until then it is per phone (`?simple=on`).
+   The day it becomes the app: `NEXT_PUBLIC_SIMPLE=on`, one migration so the
+   database's own switches follow the lean list, and the older suites that
+   assert the five tabs are rewritten to the four.
+2. **A claimed team's organiser sees the claimer's name and email** — the one
+   place a league reads an outside person's address. Name only, if preferred.
+3. **A coach who founds a one-team club by claiming meets the two-step code
+   once** (every new club requires two-step, 0231). Exempt one-team clubs?
+4. **Followers get no pushes.** "Get notifications" is a sign-in today; a
+   follower who is not a member has no row to send to. A small table and a
+   send would do it — say if wanted.
+5. **A tournament left at step 3 stays public and empty** (the link has to
+   exist to be shared) until "Start again" is tapped. A nightly sweep of
+   empty week-old drafts would tidy it.
+6. **U12 games default to 25 minutes, not 30** — at 30 the proof case does
+   not finish by 3:00 on four fields. And the youngest do not always play
+   first: the draw picks the order that finishes earliest (in the proof case
+   the U8s play from noon).
+7. **Program registrations are not approved in one tap on Home** — they need
+   a squad or a place decided, so the row opens the registration.
+
+---
+
 ## The brief (Joey, 10 Nov 2026), verbatim
 
 > FEATURE SWITCHES (Joey, 10 Nov) — keep building everything as briefed (Parts A, B, C, registration). We'll filter after testing.
