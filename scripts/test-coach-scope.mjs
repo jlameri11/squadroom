@@ -137,8 +137,9 @@ try {
   more.length > 0 ? ok(`More, for a coach: ${more.map((r) => r.label).join(' · ')}`) : bad('More did not open for a coach')
   groups.includes('FEATURES') ? bad('a coach is offered FEATURES (adding features is the club\'s)') : ok('no FEATURES group: adding a feature is the club\'s')
   const club = more.filter((r) => r.group === 'CLUB')
-  // Tournaments, and — only while a member is asking him for a role (0256) — Role requests.
-  club.some((r) => r.key === 'tournaments' && r.href === '/competitions') && club.every((r) => ['tournaments', 'role_requests'].includes(r.key)) ? ok(`CLUB holds for a coach: ${club.map((r) => r.label).join(' · ')}`) : bad(`a coach's CLUB rows: ${club.map((r) => `${r.label} → ${r.href}`).join(', ') || 'none'}`)
+  // Tournaments; Registrations while a family is waiting on his squads; Programs when the club added it;
+  // and — only while a member is asking him for a role (0256) — Role requests.
+  club.some((r) => r.key === 'tournaments' && r.href === '/competitions') && club.every((r) => ['tournaments', 'role_requests', 'requests', 'programs'].includes(r.key)) ? ok(`CLUB holds for a coach: ${club.map((r) => r.label).join(' · ')}`) : bad(`a coach's CLUB rows: ${club.map((r) => `${r.label} → ${r.href}`).join(', ') || 'none'}`)
   const safety = more.filter((r) => r.group === 'SAFETY').map((r) => r.key)
   safety.includes('report') ? ok('Report a concern is there (safeguarding is never a switch)') : bad('no Report a concern for a coach')
   await collect()

@@ -58,7 +58,12 @@ export function MoreBody() {
   const runs = role === 'owner' || role === 'organiser'
   const { on } = useFeatures(org?.id)
   const { data: hub } = useScreen<{ pending: number; pending_registrations: number; pending_signups: number; two_step_required?: boolean | null }>(
-    'admin_hub', { p_academy: org?.id }, { enabled: Boolean(org) && runs })
+    'admin_hub', { p_academy: org?.id }, { enabled: Boolean(org) && (runs || role === 'coach') })
+  // A committee seat that is not a staff membership (a President or Treasurer by club role) is
+  // offered the rows of the areas it runs: the old Home gave it a Money tile, and this list is the only way now.
+  const { data: access } = useScreen<{ areas?: string[] }>(
+    'my_club_access', { p_academy: org?.id }, { enabled: Boolean(org) && runs && !isStaff && !isLeague })
+  const areas = access?.areas ?? []
   const league = useLeagueGames(isLeague ? org?.id : null)
   const competition = league.state === 'ready' ? league.data.current ?? league.data.competitions[0]?.id ?? null : null
   const waiting = hub ? hub.pending + hub.pending_registrations + hub.pending_signups : 0
@@ -79,7 +84,8 @@ export function MoreBody() {
     }
   }, [org])
 
-  if (!org) return <div className="p-4"><div className="card h-64 animate-pulse" data-skeleton /></div>
+  // A league's rows name its competition: wait for it, so a tap never lands on the list instead.
+  if (!org || (isLeague && runs && league.state === 'loading')) return <div className="p-4"><div className="card h-64 animate-pulse" data-skeleton /></div>
 
   const you: RowDef[] = [
     { key: 'me', href: '/settings/me', label: 'Me' },
@@ -95,7 +101,13 @@ export function MoreBody() {
   const comp = competition ? `/competitions/${competition}` : '/competitions'
   const club: RowDef[] = !runs
     ? role === 'coach'
-      ? [...askingRow, { key: 'tournaments', href: '/competitions', label: 'Tournaments' }]
+      ? [
+          // A coach decides the families waiting on their squads: a row only while someone is.
+          ...(waiting > 0 ? [{ key: 'requests', href: '/admin/requests', label: 'Registrations', count: waiting }] : []),
+          ...askingRow,
+          ...(!isLeague && on('programs') ? [{ key: 'programs', href: '/admin/programs', label: 'Programs' }] : []),
+          { key: 'tournaments', href: '/competitions', label: 'Tournaments' },
+        ]
       : []
     : isLeague
       ? [
@@ -123,6 +135,8 @@ export function MoreBody() {
             { key: 'competitions', href: '/competitions', label: 'Tournaments' },
             { key: 'settings', href: '/settings/academy', label: 'Club settings' },
           ] : [
+            ...(areas.includes('money') ? [{ key: 'collect', href: '/admin/payments', label: 'Collect payments' }] : []),
+            ...(areas.includes('comms') ? [{ key: 'message', href: '/admin/message', label: 'Message the club' }] : []),
             { key: 'competitions', href: '/competitions', label: 'Tournaments' },
           ]),
         ]

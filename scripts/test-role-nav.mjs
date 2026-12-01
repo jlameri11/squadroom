@@ -92,7 +92,8 @@ const ROLES = [
     persona: 'coach', kind: 'coach', profile: MARCUS, org: NRIFA,
     tabs: ['Home', 'Fixtures', 'My team', 'Chat'],
     blocks: ['next'], needs: ['next'], never: ['registrations', 'teams', 'todo', 'weekend', 'results'],
-    more: { groups: ['YOU', 'CLUB', 'SAFETY'], never: ['requests', 'collect', 'members', 'settings', 'add'] },
+    // 'requests' is theirs while a family is waiting on their squads (the row opens Waiting on you); the club's rows never are.
+    more: { groups: ['YOU', 'CLUB', 'SAFETY'], never: ['collect', 'members', 'settings', 'add', 'register', 'roles'] },
     jobs: {
       post: [{ taps: ['[data-home-post]'], at: /^\/chat\/[^/]+/, control: { selector: 'textarea' }, second: 'Post to team, and the composer' }],
       squad: [
