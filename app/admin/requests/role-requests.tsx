@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
+import { useFeatures } from '@/lib/features'
+import { useScreen } from '@/lib/hooks/use-screen'
 import { createClient } from '@/lib/supabase/client'
 import { useCurrentOrg } from '@/lib/use-current-org'
 
@@ -19,6 +21,20 @@ type Pending = {
   has_check: boolean
   committee: boolean
   can_decide: boolean
+}
+
+/**
+ * The role requests waiting on whoever is looking, for the lean app's Home
+ * and More (1 Dec 2026): the old Home listed them and the lean one has no
+ * list, so the people who decide them had nowhere that said one was waiting.
+ * Null for somebody who decides none, and for a club that has not added the
+ * feature — which then asks the database nothing.
+ */
+export function useRoleRequestsWaiting(orgId: string | null | undefined): { id: string; name: string }[] | null {
+  const { on } = useFeatures(orgId)
+  const added = Boolean(orgId) && on('role_requests')
+  const { data } = useScreen<{ id: string; name: string }[]>('role_requests_pending', { p_academy: orgId }, { enabled: added })
+  return added && Array.isArray(data) ? data : null
 }
 
 /**

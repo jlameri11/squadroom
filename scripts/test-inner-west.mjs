@@ -5,8 +5,8 @@
 // The Inner West FC demo (Big Club Mode item 14), as it must be before it
 // is shown: the brief's size, the committee in place, the grounds with
 // their slots, the weekend's games, the clinic mid-way, the Saturday roster
-// with its gaps — and all ten demo logins sign in by password and land on a
-// Home with something on it. Reads only; changes nothing.
+// with its gaps — and all the demo logins sign in by password and land on
+// their own lean Home with something on it. Reads only; changes nothing.
 import { createClient } from '@supabase/supabase-js'
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -78,16 +78,29 @@ head('2. Grounds, slots, the weekend, the clinic, the roster')
   duties === 18 && swaps === 1 ? ok('18 duties rostered, one swap asked for') : bad(`${duties} duties, ${swaps} swaps`)
 }
 
-head('3. Ten demo logins, each on a Home with something on it')
+head('3. The demo logins, each on their own lean Home with something on it')
+// The lean app (Joey, 1 Dec 2026): a Home is three blocks at most, about one
+// screen, so "something on it" is no longer a length — it is the right
+// person's Home (who runs the club, who coaches, a family), their role in
+// the bar, their tabs, and the words their first block leads with. Headings
+// are drawn in capitals, so they are matched whatever their case.
+const RUNS = 'Home|Fixtures|Teams|Chat', COACHES = 'Home|Fixtures|My team|Chat', FAMILY = 'Home|Fixtures|Chat'
 const LOGINS = [
-  ['iw.president@squadroom-demo.test', 'President'], ['iw.secretary@squadroom-demo.test', 'Secretary'], ['iw.registrar@squadroom-demo.test', 'Registrar'],
-  ['iw.treasurer@squadroom-demo.test', 'Treasurer'], ['iw.coordinator@squadroom-demo.test', 'U9–U12 coordinator'], ['iw.manager@squadroom-demo.test', 'Team manager'],
-  ['iw.coach@squadroom-demo.test', 'Coach'], ['iw.parent@squadroom-demo.test', 'Parent of two'], ['iw.player@squadroom-demo.test', 'Over-35s player'],
-  ['iw.welfare@squadroom-demo.test', 'Welfare officer'], ['iw.volunteers@squadroom-demo.test', 'Volunteer coordinator'],
+  ['iw.president@squadroom-demo.test', 'President', { kind: 'owner', word: 'Admin', tabs: RUNS, first: 'registrations', says: /registrations/i }],
+  ['iw.secretary@squadroom-demo.test', 'Secretary', { kind: 'owner', word: 'Admin', tabs: RUNS, first: 'registrations', says: /registrations/i }],
+  ['iw.registrar@squadroom-demo.test', 'Registrar', { kind: 'owner', word: 'Registrar', tabs: RUNS, first: 'registrations', says: /registrations/i }],
+  ['iw.treasurer@squadroom-demo.test', 'Treasurer', { kind: 'owner', word: 'Treasurer', tabs: RUNS, first: 'job', says: /who owes \$[\d,]+/i }],
+  ['iw.coordinator@squadroom-demo.test', 'U9–U12 coordinator', { kind: 'coach', word: 'Coordinator', tabs: COACHES, first: 'next', says: /U(9|10|11|12) / }],
+  ['iw.manager@squadroom-demo.test', 'Team manager', { kind: 'coach', word: 'Team manager', tabs: COACHES, first: 'next', says: /U12 Red/i }],
+  ['iw.coach@squadroom-demo.test', 'Coach', { kind: 'coach', word: 'Coach', tabs: COACHES, first: 'next', says: /U10 Blue/i }],
+  ['iw.parent@squadroom-demo.test', 'Parent of two', { kind: 'parent', word: 'Parent', tabs: FAMILY, first: 'next', says: /Amara.*Jonah|Jonah.*Amara/ }],
+  ['iw.player@squadroom-demo.test', 'Over-35s player', { kind: 'parent', word: 'Player', tabs: FAMILY, first: 'next', says: /Over-35 A/i }],
+  ['iw.welfare@squadroom-demo.test', 'Welfare officer', { kind: 'owner', word: 'Welfare officer', tabs: RUNS, first: 'job', says: /reports/i }],
+  ['iw.volunteers@squadroom-demo.test', 'Volunteer coordinator', { kind: 'owner', word: 'Volunteer coordinator', tabs: RUNS, first: 'job', says: /gaps/i }],
 ]
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
 try {
-  for (const [email, label] of LOGINS) {
+  for (const [email, label, want] of LOGINS) {
     const client = createClient(URL_, PUB, { auth: { persistSession: false, autoRefreshToken: false } })
     const { data, error } = await client.auth.signInWithPassword({ email, password: PASSWORD })
     if (error || !data.session) { bad(`${label}: ${error?.message ?? 'no session'}`); continue }
@@ -98,10 +111,36 @@ try {
     await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(data.session)).toString('base64'), domain: 'localhost', path: '/' })
     await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, IW)
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle2', timeout: 90000 })
+    // The Home is the browser's: wait for its blocks, not for a quiet network (a slow answer left only the tab bar).
+    await page.waitForSelector('[data-simple-home] [data-home-block]', { timeout: 30000 }).catch(() => null)
     await sleep(600)
-    const text = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))
-    const fits = await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1)
-    text.includes('Inner West') && text.length > 200 && fits ? ok(`${label}: signed in, Home shows Inner West FC (${text.length} chars)`) : bad(`${label}: ${text.slice(0, 120)}${fits ? '' : ' — wider than the phone'}`)
+    const r = await page.evaluate(() => {
+      const flat = (el) => (el?.innerText ?? '').replace(/\s+/g, ' ').trim()
+      return {
+        text: flat(document.body),
+        bar: flat(document.querySelector('[data-simple-home] header')),
+        kind: document.querySelector('[data-simple-home]')?.getAttribute('data-simple-home') ?? null,
+        tabs: [...document.querySelectorAll('[data-tabs="lean"] a')].map((a) => flat(a)).join('|'),
+        // A block's own words, without its heading.
+        blocks: [...document.querySelectorAll('[data-home-block]')].map((b) => ({ id: b.getAttribute('data-home-block'), body: flat(b).slice(flat(b.querySelector('.sect')).length).trim() })),
+        skeleton: Boolean(document.querySelector('[data-skeleton]')),
+        fits: document.scrollingElement.scrollWidth <= window.innerWidth + 1,
+      }
+    })
+    const ids = r.blocks.map((b) => b.id)
+    const faults = []
+    if (!r.bar.includes('Inner West FC')) faults.push('the bar does not name Inner West FC')
+    if (!r.bar.includes(want.word)) faults.push(`the bar does not say ${want.word}`)
+    if (r.kind !== want.kind) faults.push(`a ${r.kind ?? 'missing'} Home, not the ${want.kind}'s`)
+    if (r.tabs !== want.tabs) faults.push(`tabs ${r.tabs || 'none'}`)
+    if (r.skeleton) faults.push('still loading')
+    if (ids.length < 1 || ids.length > 3) faults.push(`${ids.length} blocks`)
+    if (ids[0] !== want.first) faults.push(`leads with ${ids[0] ?? 'nothing'}, not ${want.first}`)
+    const empty = r.blocks.filter((b) => b.body.length < 8).map((b) => b.id)
+    if (empty.length) faults.push(`nothing in ${empty.join(', ')}`)
+    if (!want.says.test(r.text)) faults.push(`does not say ${want.says.source}`)
+    if (!r.fits) faults.push('wider than the phone')
+    faults.length ? bad(`${label}: ${faults.join('; ')} — ${r.text.slice(0, 160)}`) : ok(`${label}: signed in, ${want.word} of Inner West FC — ${ids.join(', ')} (${want.tabs.split('|').length} tabs)`)
     if (SHOTS) await page.screenshot({ path: `.shots/inner-west-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`, fullPage: true })
     await context.close()
   }

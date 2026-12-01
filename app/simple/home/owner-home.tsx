@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRoleRequestsWaiting } from '@/app/admin/requests/role-requests'
 import { NewTeam, teamAdderFrom } from '@/app/admin/teams/new-team'
 import { plainRefusal } from '@/lib/offline/outbox'
 import { Block, LineLink, More, Quiet, whenLine } from './block'
@@ -23,11 +24,13 @@ export function OwnerHome({ data, academyId, tz, onChanged }: { data: OwnerData;
   const adder = teamAdderFrom(data.access)
   const teams = data.teams ?? []
   const shown = teams.slice(0, TEAM_TILES)
+  // Members asking for a role wait on the club too (a club that added role requests; nothing asked otherwise).
+  const asking = useRoleRequestsWaiting(data.waiting ? academyId : null) ?? []
 
   return (
     <>
       {data.waiting ? (
-        <Registrations key={data.waiting.rows.map((r) => r.id).join()} waiting={data.waiting} onChanged={onChanged} />
+        <Registrations key={data.waiting.rows.map((r) => r.id).join()} waiting={data.waiting} asking={asking} onChanged={onChanged} />
       ) : data.top_job ? (
         <Block id="job" title={data.top_job.label}>
           <div className="card overflow-hidden">
@@ -88,13 +91,16 @@ export function OwnerHome({ data, academyId, tz, onChanged }: { data: OwnerData;
  * one Admin → Waiting uses, so nothing here is a second way to approve). A
  * registration to a program and a sign-up from the public link each need a
  * decision that is more than a tap (places, a squad, PlayFootball), so their
- * row opens exactly where that is made.
+ * row opens exactly where that is made. Members asking for a role (0256) are
+ * one more line, counted with the rest, that opens the same waiting screen —
+ * a role is decided there, with its Working With Children Check beside it.
  */
-function Registrations({ waiting, onChanged }: { waiting: NonNullable<OwnerData['waiting']>; onChanged: () => void }) {
+function Registrations({ waiting, asking, onChanged }: { waiting: NonNullable<OwnerData['waiting']>; asking: { id: string; name: string }[]; onChanged: () => void }) {
   const [rows, setRows] = useState(waiting.rows)
   const [gone, setGone] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const total = waiting.count - gone
+  const registrations = waiting.count - gone
+  const total = registrations + asking.length
   const nameless = rows.length > 0 && rows.every((r) => r.name === 'A registration')
 
   async function approve(row: Waiting) {
@@ -124,7 +130,7 @@ function Registrations({ waiting, onChanged }: { waiting: NonNullable<OwnerData[
       <div className="card overflow-hidden" data-home-waiting={total}>
         {nameless ? (
           // A hat that may decide registrations and may not read the children (a Registrar): the number, and where.
-          <LineLink href="/admin/requests" title={`${total} waiting`} sub={[...new Set(rows.map((r) => r.detail).filter(Boolean))].join(', ')} data-home-waiting-row="all" />
+          <LineLink href="/admin/requests" title={`${registrations} waiting`} sub={[...new Set(rows.map((r) => r.detail).filter(Boolean))].join(', ')} data-home-waiting-row="all" />
         ) : rows.map((r) =>
           r.kind === 'join' ? (
             <div key={r.id} className="row min-h-[3rem] px-3.5 py-2" data-home-waiting-row={r.kind}>
@@ -145,11 +151,20 @@ function Registrations({ waiting, onChanged }: { waiting: NonNullable<OwnerData[
             <LineLink key={r.id} href={r.href} title={r.name} sub={r.detail} data-home-waiting-row={r.kind} />
           )
         )}
-        {!nameless && total > rows.length && (
+        {!nameless && registrations > rows.length && (
           <Link href="/admin/requests" className="row min-h-[2.75rem] px-3.5 py-2 text-sm font-semibold" style={{ color: 'var(--brand-text)' }}>
-            {total - rows.length} more
+            {registrations - rows.length} more
             <span className="ml-auto flex-none text-lg text-ink-3" aria-hidden>›</span>
           </Link>
+        )}
+        {asking.length > 0 && (
+          <LineLink
+            href="/admin/requests"
+            title={asking.length === 1 ? '1 role request' : `${asking.length} role requests`}
+            sub={[...new Set(asking.map((a) => a.name))].join(', ')}
+            data-home-waiting-row="role"
+            data-home-role-requests={String(asking.length)}
+          />
         )}
       </div>
       {error && <p className="mt-2 px-0.5 text-sm" style={{ color: 'var(--no)' }} role="alert">{error}</p>}

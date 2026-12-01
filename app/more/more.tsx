@@ -10,6 +10,7 @@ import { useScreen } from '@/lib/hooks/use-screen'
 import { useLeagueGames, useOrgType } from '@/lib/hooks/use-league-games'
 import { useFeatures, type FeatureKey } from '@/lib/features'
 import { useLeanRole } from '@/lib/lean'
+import { useRoleRequestsWaiting } from '@/app/admin/requests/role-requests'
 
 /**
  * More (the simplicity rebuild, 30 Nov 2026): everything that is not a tab,
@@ -56,11 +57,14 @@ export function MoreBody() {
   const isStaff = org?.role === 'owner' || org?.role === 'admin'
   const runs = role === 'owner' || role === 'organiser'
   const { on } = useFeatures(org?.id)
-  const { data: hub } = useScreen<{ pending: number; pending_registrations: number; pending_signups: number }>(
+  const { data: hub } = useScreen<{ pending: number; pending_registrations: number; pending_signups: number; two_step_required?: boolean | null }>(
     'admin_hub', { p_academy: org?.id }, { enabled: Boolean(org) && runs })
   const league = useLeagueGames(isLeague ? org?.id : null)
   const competition = league.state === 'ready' ? league.data.current ?? league.data.competitions[0]?.id ?? null : null
   const waiting = hub ? hub.pending + hub.pending_registrations + hub.pending_signups : 0
+  // 0256: the role requests this person decides — a row only while one is waiting (a coordinator has no other way in).
+  const asking = useRoleRequestsWaiting(role === 'owner' || role === 'coach' ? org?.id : null)?.length ?? 0
+  const askingRow: RowDef[] = asking > 0 ? [{ key: 'role_requests', href: '/admin/requests', label: 'Role requests', count: asking }] : []
 
   // L-06: only a referee sees Refereeing.
   const [referee, setReferee] = useState(false)
@@ -91,7 +95,7 @@ export function MoreBody() {
   const comp = competition ? `/competitions/${competition}` : '/competitions'
   const club: RowDef[] = !runs
     ? role === 'coach'
-      ? [{ key: 'tournaments', href: '/competitions', label: 'Tournaments' }]
+      ? [...askingRow, { key: 'tournaments', href: '/competitions', label: 'Tournaments' }]
       : []
     : isLeague
       ? [
@@ -108,6 +112,7 @@ export function MoreBody() {
         ]
       : [
           { key: 'requests', href: '/admin/requests', label: 'Registrations', count: waiting },
+          ...askingRow,
           ...(isStaff ? [
             { key: 'register', href: '/admin/registrations', label: 'Register link' },
             { key: 'collect', href: '/admin/payments', label: 'Collect payments' },
@@ -134,6 +139,14 @@ export function MoreBody() {
 
   return (
     <div className="p-4" data-more data-org={org.id}>
+      {/* S-07: the owner of a club from before the rule is reminded the switch is theirs. The old
+          Admin hub said it; this list is what that address shows now. One line, like Home's banner. */}
+      {org.role === 'owner' && hub?.two_step_required === false && (
+        <Link href="/settings/academy" className="card mb-5 flex items-center gap-3 px-3.5 py-3 text-sm" style={{ borderColor: 'var(--brand)' }} data-two-step-nag>
+          <span className="min-w-0 flex-1 font-semibold">Two-step sign-in is off for {org.name}</span>
+          <span className="flex-none text-lg text-ink-3" aria-hidden>›</span>
+        </Link>
+      )}
       <Group title="YOU" rows={you} />
       {club.length > 0 && <Group title={isLeague ? 'LEAGUE' : 'CLUB'} rows={club} />}
       <Group title="SAFETY" rows={safety} />

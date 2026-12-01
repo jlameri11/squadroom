@@ -11,8 +11,10 @@
 // device meets no wall; on another device the wall is back; when the
 // device's trust lapses, back again. The club's coach is never asked. Codes
 // are held to one a minute and five wrong tries. An authenticator app stays
-// an optional choice (0224's gate). The throwaway people and club are
-// removed at the end.
+// an optional choice (0224's gate). A club from before the rule — a second
+// throwaway, with its own throwaway owner; no real owner is signed in — is
+// reminded where the lean app keeps what the Admin hub said: one card above
+// More's list. The throwaway people and clubs are removed at the end.
 import { createClient } from '@supabase/supabase-js'
 import { randomBytes } from 'node:crypto'
 import puppeteer from 'puppeteer-core'
@@ -32,7 +34,9 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const OWNER_EMAIL = 'twostep-owner@squadroom.invalid'
 const COACH_EMAIL = 'twostep-coach@squadroom.invalid'
+const ELDER_EMAIL = 'twostep-elder@squadroom.invalid'
 const SLUG = 'twostep-zzz'
+const OLD_SLUG = 'twostep-old-zzz'
 // At least 32 characters, like the token the wall makes (lib/two-step/device.ts) — a shorter one is replaced.
 const DEVICE = 'test-device-' + randomBytes(16).toString('hex')
 const NRIFA = '00000000-0000-0000-0000-0000000a0001'
@@ -54,10 +58,10 @@ const cookieFor = (session) => ({ name: `sb-${ref}-auth-token`, value: 'base64-'
 const daysFromNow = (iso) => (new Date(iso).getTime() - Date.now()) / 864e5
 
 async function tidy() {
-  const { data: orgs } = await admin.from('academies').select('id').eq('slug', SLUG)
+  const { data: orgs } = await admin.from('academies').select('id').in('slug', [SLUG, OLD_SLUG])
   for (const o of orgs ?? []) await admin.from('academies').delete().eq('id', o.id)
   const { data: users } = await listAllUsers(admin)
-  for (const email of [OWNER_EMAIL, COACH_EMAIL]) {
+  for (const email of [OWNER_EMAIL, COACH_EMAIL, ELDER_EMAIL]) {
     const u = users?.users?.find((x) => x.email === email)
     if (u) await admin.auth.admin.deleteUser(u.id)
   }
@@ -277,24 +281,71 @@ try {
 
   head('6. A club from before the rule: its owner is reminded the switch is theirs, and nothing is pressed')
   {
+    // Read only, and by the service role: nobody is signed in as NRIFA's owner.
     const { data: nrifa } = await admin.from('academies').select('two_step_required').eq('id', NRIFA).single()
     nrifa?.two_step_required === false ? ok('NRIFA, here before the rule, does not require it yet') : bad(`NRIFA two_step_required: ${JSON.stringify(nrifa)}`)
-    const { data: ju } = await listAllUsers(admin)
-    const joeyUser = ju?.users?.find((x) => x.email === 'joeylameri@outlook.com')
-    const { data: jl } = joeyUser ? await admin.auth.admin.generateLink({ type: 'magiclink', email: joeyUser.email }) : { data: null }
-    if (jl?.properties?.hashed_token) {
-      const jc = createClient(URL_, PUB, { auth: { persistSession: false, autoRefreshToken: false } })
-      const { data: js } = await jc.auth.verifyOtp({ token_hash: jl.properties.hashed_token, type: 'email' })
-      if (js?.session) {
-        const { page, context } = await open(js.session, '/admin', '[data-org]', null, NRIFA)
-        ;(await page.$('[data-two-step-nag]')) && !(await page.$('[data-two-step-wall]')) ? ok('the Admin hub reminds the owner that two-step is off for NRIFA — a card, not a wall') : bad('no reminder card for a grandfathered club\'s owner')
-        await page.goto(`${BASE}/settings/academy`, { waitUntil: 'networkidle2', timeout: 60000 })
-        await page.waitForSelector('[data-two-step-required]', { timeout: 20000 }).catch(() => null)
-        const state = await page.$eval('[data-two-step-required]', (e) => e.getAttribute('data-two-step-required')).catch(() => null)
-        state === 'off' && (await page.$('[data-two-step-require]')) ? ok('Club settings offers "Require two-step sign-in", one way — not pressed here') : bad(`settings: ${state}`)
+    // The look is taken on a throwaway club in the same state — made by hand
+    // as not requiring it, like a club from before 9 Nov — with a throwaway
+    // owner, so no real owner's account is opened by a test.
+    const { data: madeElder } = await admin.auth.admin.createUser({ email: ELDER_EMAIL, email_confirm: true })
+    const ELDER = madeElder.user.id
+    await admin.from('profiles').upsert([{ id: ELDER, full_name: 'Enid Elder' }])
+    await admin.from('account_emails').insert([{ profile_id: ELDER, email: 'enid.elder@squadroom-demo.test', verified_at: new Date().toISOString() }]).then(() => null, () => null)
+    const { data: old } = await admin.from('academies').insert({ name: 'ZZZ Old Rule Club', slug: OLD_SLUG, type: 'academy', primary_colour: '#333333', two_step_required: false }).select('id, two_step_required').single()
+    await admin.from('staff_clearances').insert([
+      { academy_id: old.id, profile_id: ELDER, kind: 'wwcc', number: 'TS-ELDER', outcome: 'cleared', expires_on: expires, verified_by: ELDER },
+      { academy_id: old.id, profile_id: COACH, kind: 'wwcc', number: 'TS-COACH-2', outcome: 'cleared', expires_on: expires, verified_by: ELDER },
+    ])
+    await admin.from('academy_members').insert([
+      { academy_id: old.id, profile_id: ELDER, role: 'owner', status: 'active' },
+      { academy_id: old.id, profile_id: COACH, role: 'admin', status: 'active' },
+    ])
+    old?.two_step_required === false ? ok('a club in the same state: made as not requiring it') : bad(`the old-rule club: ${JSON.stringify(old)}`)
+    const elder = await freshSession(ELDER_EMAIL)
+    if (elder) {
+      const { data: st } = await elder.client.rpc('two_step_status')
+      st && st.required === false ? ok('the database asks its owner for no code') : bad(`status: ${JSON.stringify(st)}`)
+      // The lean app: the old Admin address shows More, and the reminder is the one card above its list.
+      for (const theme of ['light', 'dark']) {
+        const context = await browser.createBrowserContext()
+        const page = await context.newPage()
+        await page.setViewport({ width: 375, height: 812 })
+        await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }])
+        await page.setCookie(cookieFor(elder.session))
+        await page.evaluateOnNewDocument((o, d) => { try { localStorage.setItem('squadroom.org', o); localStorage.setItem('squadroom.device', d) } catch {} }, old.id, DEVICE)
+        await page.goto(`${BASE}/admin`, { waitUntil: 'networkidle2', timeout: 60000 })
+        await page.waitForSelector('[data-two-step-nag]', { timeout: 20000 }).catch(() => null)
+        const nag = await page.$eval('[data-two-step-nag]', (e) => ({ text: e.innerText.replace(/\s+/g, ' ').trim(), href: e.getAttribute('href'), inMore: Boolean(e.closest('[data-more]')), before: Boolean(e.compareDocumentPosition(document.querySelector('[data-more-group]')) & Node.DOCUMENT_POSITION_FOLLOWING), lines: e.querySelectorAll('span.block').length })).catch(() => null)
+        const cards = (await page.$$('[data-two-step-nag]')).length
+        const fits = await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1)
+        nag && nag.inMore && nag.before && cards === 1 && nag.text.includes('Two-step sign-in is off for ZZZ Old Rule Club') && nag.href === '/settings/academy' && !(await page.$('[data-two-step-wall]'))
+          ? ok(`More (${theme}) reminds the owner: "${nag.text.replace(' ›', '')}" — one card above the list, not a wall`) : bad(`no reminder card for a grandfathered club's owner (${theme}): ${JSON.stringify(nag)}, ${cards} cards`)
+        fits && nag?.lines === 0 ? ok(`one line, and it fits 375px (${theme})`) : bad(`the reminder (${theme}): ${nag?.lines} lines under it${fits ? '' : ', wider than the phone'}`)
+        if (process.env.SHOTS === '1') await page.screenshot({ path: `.shots/two-step-reminder-${theme}.png`, fullPage: true })
+        if (theme === 'light') {
+          await page.goto(`${BASE}/`, { waitUntil: 'networkidle2', timeout: 60000 })
+          await page.waitForSelector('[data-simple-home]', { timeout: 20000 }).catch(() => null)
+          await sleep(1500)
+          ;(await page.$('[data-simple-home]')) && !(await page.$('[data-two-step-nag]')) && (await page.$$('[data-home-banner]')).length <= 1 ? ok('Home keeps its one banner for the day\'s business: the reminder is not on it') : bad('the reminder is on Home, or Home has two banners')
+          await page.goto(`${BASE}/admin`, { waitUntil: 'networkidle2', timeout: 60000 })
+          await page.waitForSelector('[data-two-step-nag]', { timeout: 20000 }).catch(() => null)
+          await tap(page, '[data-two-step-nag]').catch(() => null)
+          await page.waitForSelector('[data-two-step-required]', { timeout: 20000 }).catch(() => null)
+          const state = await page.$eval('[data-two-step-required]', (e) => e.getAttribute('data-two-step-required')).catch(() => null)
+          state === 'off' && (await page.$('[data-two-step-require]')) ? ok('a tap opens Club settings, which offers "Require two-step sign-in", one way — not pressed here') : bad(`settings: ${state}`)
+        }
         await context.close()
-      } else ok('skipped the look — the project would not sign the owner in (rate limit)')
-    }
+      }
+      // The club's admin is not its owner: the switch is not theirs, and nothing reminds them.
+      const helper = await freshSession(COACH_EMAIL)
+      if (helper) {
+        const { page, context } = await open(helper.session, '/admin', '[data-more-row="requests"]', DEVICE, old.id)
+        ;(await page.$('[data-more-row="requests"]')) && !(await page.$('[data-two-step-nag]')) ? ok('an admin of that club, who cannot flip the switch, is not reminded') : bad('an admin who is not the owner sees the reminder (or More did not open)')
+        await context.close()
+      }
+      const { data: still } = await admin.from('academies').select('two_step_required').eq('id', old.id).single()
+      still?.two_step_required === false ? ok('and the switch is as it was') : bad('the suite switched two-step on')
+    } else ok('skipped the look — the project would not sign the owner in (rate limit)')
   }
 } finally {
   await browser.close()

@@ -10,9 +10,12 @@
 //     coach nor the Treasurer's seat, and even the volunteer waits on a
 //     Working With Children Check ("waiting on WWCC");
 //   * the Secretary cannot seat a Treasurer — only the owner or President;
-//   * Club HQ shows the list with Approve / Decline; the President records
-//     the check, approves the coach on Admin → Requests, declines the seat
-//     with a note; Grace is told each time; the log has every step;
+//   * the lean app tells those who decide: a line in the first block of the
+//     President's Home, counted with the registrations, and a row under More
+//     (the coordinator's too, with only theirs) — each one tap from the list
+//     with Approve / Decline; the President records the check, approves the
+//     coach on Admin → Requests, declines the seat with a note; Grace is told
+//     each time; the log has every step;
 //   * a coach who is also a parent joins again by a squad's link and asks
 //     to volunteer there: the approval never demotes them, and the wish
 //     arrives as a pending role request.
@@ -154,31 +157,70 @@ try {
     r.error ? ok('and approving it is refused') : bad('the Secretary seated a Treasurer')
   }
 
-  head('5. Club HQ: the list on the President\'s Home, and the coordinator\'s')
+  head('5. The lean app: counted on the President\'s Home and under More, the list one tap away; the coordinator\'s under More')
+  // The lean Home has no list of its own (three blocks at most): the requests
+  // are one line in its first block — everyone waiting on the club — counted
+  // with the registrations, and a row under More; both open "Waiting on you",
+  // where the list with Approve / Decline is.
+  const flat = (page, sel) => page.$eval(sel, (el) => el.innerText.replace(/\s+/g, ' ').trim()).catch(() => '')
+  const registrationsWaiting = (await count('join_requests', (q) => q.eq('academy_id', IW).eq('status', 'pending')))
+    + (await count('program_registrations', (q) => q.eq('academy_id', IW).eq('status', 'pending')))
+    + (await count('registration_requests', (q) => q.eq('academy_id', IW).eq('status', 'pending')))
   for (const theme of ['light', 'dark']) {
     const { page, context } = await open('president', '/', theme)
     try {
-      await page.waitForSelector('[data-role-requests][data-on-home]', { timeout: 30000 })
-      const n = await page.$$eval(`[data-on-home] [data-role-request-id]`, (els) => els.length)
-      const words = await page.$eval('[data-on-home]', (el) => el.innerText.replace(/\s+/g, ' '))
-      n >= 3 && words.includes('Grace Okoro') && words.includes('waiting on WWCC') && (await fits(page)) ? ok(`President (${theme}): ${n} requests on Home, "waiting on WWCC" on the coach's`) : bad(`President's Home (${theme}): ${n} rows; ${words.slice(0, 140)}`)
+      await page.waitForSelector('[data-home-block="registrations"] [data-home-waiting-row="role"]', { timeout: 30000 })
+      const n = Number(await page.$eval('[data-home-role-requests]', (el) => el.getAttribute('data-home-role-requests')))
+      const line = await flat(page, '[data-home-waiting-row="role"]')
+      const counted = Number(await page.$eval('[data-home-waiting]', (el) => el.getAttribute('data-home-waiting')))
+      const pill = Number(await flat(page, '[data-home-block="registrations"] h2 .pill'))
+      const blocks = await page.$$eval('[data-home-block]', (els) => els.map((e) => e.getAttribute('data-home-block')))
+      n >= 3 && line.includes(`${n} role requests`) && line.includes('Grace Okoro') && (await fits(page)) ? ok(`President's Home (${theme}): "${line.replace(' ›', '')}" in the first block`) : bad(`President's Home (${theme}): ${n} — ${line.slice(0, 140)}`)
+      counted === registrationsWaiting + n && pill === counted ? ok(`counted with the registrations: ${registrationsWaiting} + ${n} = ${pill} waiting`) : bad(`the block counts ${counted} (pill ${pill}); ${registrationsWaiting} registrations + ${n} role requests`)
+      blocks.length <= 3 && blocks[0] === 'registrations' ? ok(`still ${blocks.length} blocks: ${blocks.join(', ')}`) : bad(`blocks: ${blocks.join(', ')}`)
       await shot(page, `home-president-${theme}`)
+      await page.$eval('[data-home-waiting-row="role"]', (el) => el.scrollIntoView({ block: 'center' }))
+      await page.click('[data-home-waiting-row="role"]')
+      await page.waitForSelector('[data-role-requests] [data-role-request-id]', { timeout: 30000 })
+      const rows = await page.$$eval('[data-role-requests] [data-role-request-id]', (els) => els.length)
+      const words = await flat(page, '[data-role-requests]')
+      new URL(page.url()).pathname === '/admin/requests' && rows === n && words.includes('Grace Okoro') && words.includes('waiting on WWCC') && (await page.$(`[data-approve-role-request="${reqCoach}"]`)) && (await fits(page))
+        ? ok(`one tap: Waiting on you lists the ${rows} with Approve / Decline, "waiting on WWCC" on the coach's`) : bad(`Waiting on you (${theme}): ${rows} rows at ${page.url()}; ${words.slice(0, 140)}`)
+      await shot(page, `waiting-president-${theme}`)
+      await page.goto(`${BASE}/more`, { waitUntil: 'networkidle2', timeout: 90000 })
+      await page.waitForSelector('[data-more-row="role_requests"]', { timeout: 30000 })
+      const row = await flat(page, '[data-more-row="role_requests"]')
+      const href = await page.$eval('[data-more-row="role_requests"]', (el) => el.getAttribute('href'))
+      row.startsWith('Role requests') && row.includes(String(n)) && href === '/admin/requests' && (await fits(page)) ? ok(`and More → CLUB has "Role requests" with ${n} beside it`) : bad(`More (${theme}): "${row}" → ${href}`)
+      await shot(page, `more-president-${theme}`)
     } catch (e) {
-      bad(`President's Home (${theme}): ${String(e.message).slice(0, 100)}`)
+      bad(`President's lean app (${theme}): ${String(e.message).slice(0, 100)}`)
+    }
+    await context.close()
+  }
+  for (const theme of ['light', 'dark']) {
+    const { page, context } = await open('coordinator', '/more', theme)
+    try {
+      await page.waitForSelector('[data-more-row="role_requests"]', { timeout: 30000 })
+      const row = await flat(page, '[data-more-row="role_requests"]')
+      row.startsWith('Role requests') && /\b1\b/.test(row) && (await fits(page)) ? ok(`the coordinator's More (${theme}): "Role requests" with the 1 that is theirs`) : bad(`coordinator's More (${theme}): "${row}"`)
+      await shot(page, `more-coordinator-${theme}`)
+      await page.click('[data-more-row="role_requests"]')
+      await page.waitForSelector('[data-role-requests] [data-role-request-id]', { timeout: 30000 })
+      const ids = await page.$$eval('[data-role-requests] [data-role-request-id]', (els) => els.map((e) => e.getAttribute('data-role-request-id')))
+      ids.length === 1 && ids[0] === reqVolunteer && (await fits(page)) ? ok('it opens the one that is theirs — the U10 Blue volunteer — and no other') : bad(`coordinator's list: ${ids.length} rows`)
+      await shot(page, `waiting-coordinator-${theme}`)
+    } catch (e) {
+      bad(`coordinator's More (${theme}): ${String(e.message).slice(0, 100)}`)
     }
     await context.close()
   }
   {
-    const { page, context } = await open('coordinator', '/')
-    try {
-      await page.waitForSelector('[data-role-requests][data-on-home]', { timeout: 30000 })
-      const n = await page.$$eval(`[data-on-home] [data-role-request-id]`, (els) => els.length)
-      n === 1 ? ok('the coordinator\'s Home shows the one that is theirs') : bad(`coordinator's Home: ${n} rows`)
-      await shot(page, 'home-coordinator-light')
-    } catch (e) {
-      const persona = await page.$eval('[data-persona]', (el) => el.getAttribute('data-persona')).catch(() => '?')
-      bad(`coordinator's Home (persona ${persona}): ${String(e.message).slice(0, 80)}`)
-    }
+    // Nobody else is told anything is waiting: a parent's More has no such row, nor the Home any such line.
+    const { page, context } = await open('parent', '/more')
+    await page.waitForSelector('[data-more-row="help"]', { timeout: 30000 }).catch(() => null)
+    await sleep(1500)
+    ;(await page.$('[data-more-row="help"]')) && !(await page.$('[data-more-row="role_requests"]')) ? ok('Grace, who asked, sees no "Role requests" row — it is the deciders\'') : bad('a parent\'s More shows Role requests')
     await context.close()
   }
 
@@ -239,6 +281,16 @@ try {
     const { data: log } = await c('president').from('activity_log').select('action').eq('academy_id', IW).eq('subject_kind', 'role_request').gt('at', mark)
     const n = (a) => (log ?? []).filter((r) => r.action === a).length
     n('role_request.made') === 3 && n('role_request.approved') === 2 && n('role_request.declined') === 1 ? ok('the log: three asked, two approved, one declined') : bad(`log: ${JSON.stringify(log?.map((r) => r.action))}`)
+    {
+      // All three decided: the President's Home stops counting them.
+      const { page: home, context: hc } = await open('president', '/')
+      await home.waitForSelector('[data-home-block="registrations"]', { timeout: 30000 }).catch(() => null)
+      await sleep(2000)
+      const left = await count('role_requests', (q) => q.eq('academy_id', IW).eq('status', 'pending'))
+      const shown = Number(await home.$eval('[data-home-role-requests]', (el) => el.getAttribute('data-home-role-requests')).catch(() => 0))
+      ;(await home.$('[data-home-block="registrations"]')) && shown === left ? ok(`decided, they leave the President's Home (${left} role requests on it)`) : bad(`the President's Home still counts ${shown} role requests; ${left} are pending`)
+      await hc.close()
+    }
     const { page, context } = await open('parent', '/settings/help', 'dark')
     await page.waitForSelector('[data-my-role-request]', { timeout: 30000 }).catch(() => {})
     const rows = await page.$$eval('[data-my-role-request]', (els) => els.map((e) => e.getAttribute('data-my-role-request')))

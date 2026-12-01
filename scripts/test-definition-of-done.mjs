@@ -11,7 +11,8 @@
 // nobody else; a parent sends no notice; MiniRoos keep no score unless the
 // club says so; the activity log records every admin change; a parent with
 // children in two streams sees both on one Home and an adult player their
-// own team; every Home fits a phone and every admin screen a laptop.
+// own team; every Home fits a phone and every admin screen a laptop. The
+// Homes are the lean app's (1 Dec 2026): each role's own tabs and blocks.
 // Everything it writes it takes back; the demo is left as it was found.
 // The 2,000-person message is scripts/scale/message-the-club.mjs, on the
 // local big dataset.
@@ -295,7 +296,46 @@ try {
 // --- the screens ---------------------------------------------------------------
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
 try {
-  head('8. Every Home at 375px, light and dark')
+  head('8. Every Home at 375px, light and dark — the lean Home: three blocks at most, each role its own')
+  // The lean app (Joey, 1 Dec 2026): each of the eleven is one of four people
+  // — who runs the club, who coaches, a family, (a league's organiser) — with
+  // that person's tabs and a Home of at most three blocks. What each role's
+  // Home must say is below, in the lean Home's own words; a heading is drawn
+  // in capitals, so words are matched whatever their case.
+  const RUNS = { kind: 'owner', tabs: 'Home|Fixtures|Teams|Chat' }
+  const COACHES = { kind: 'coach', tabs: 'Home|Fixtures|My team|Chat', blocks: ['next'] }
+  const FAMILY = { kind: 'parent', tabs: 'Home|Fixtures|Chat' }
+  const HOME = {
+    president:   { ...RUNS, word: 'Admin', blocks: ['registrations', 'teams', 'fixtures'], needs: ['registrations', 'teams'] },
+    secretary:   { ...RUNS, word: 'Admin', blocks: ['registrations', 'teams', 'fixtures'], needs: ['registrations', 'teams'] },
+    registrar:   { ...RUNS, word: 'Registrar', blocks: ['registrations', 'teams', 'fixtures'], needs: ['registrations', 'teams'] },
+    treasurer:   { ...RUNS, word: 'Treasurer', blocks: ['job', 'teams', 'fixtures'], needs: ['job', 'teams'], job: /who owes/i, says: /\$[\d,]+/ },
+    welfare:     { ...RUNS, word: 'Welfare officer', blocks: ['job', 'teams', 'fixtures'], needs: ['job', 'teams'], job: /reports/i },
+    volunteers:  { ...RUNS, word: 'Volunteer coordinator', blocks: ['job', 'teams', 'fixtures'], needs: ['job', 'teams'], job: /gaps/i },
+    coordinator: { ...COACHES, word: 'Coordinator', needs: ['next'] },
+    manager:     { ...COACHES, word: 'Team manager', needs: ['next'], says: /U12 Red/i },
+    coach:       { ...COACHES, word: 'Coach', needs: ['next'], says: /U10 Blue/i },
+    parent:      { ...FAMILY, word: 'Parent', blocks: ['next', 'todo'], needs: ['next'] },
+    player:      { ...FAMILY, word: 'Player', blocks: ['next', 'todo'], needs: ['next'], says: /Over-35 A/i },
+  }
+  const readHome = (page) => page.evaluate(() => {
+    const flat = (el) => (el?.innerText ?? '').replace(/\s+/g, ' ').trim()
+    return {
+      text: flat(document.body),
+      bar: flat(document.querySelector('[data-simple-home] header') ?? document.querySelector('header')),
+      kind: document.querySelector('[data-simple-home]')?.getAttribute('data-simple-home') ?? null,
+      layout: document.querySelector('[data-tabs]')?.getAttribute('data-tabs') ?? null,
+      tabs: [...document.querySelectorAll('[data-tabs] a')].map((a) => flat(a)).join('|'),
+      // A block's own words, without its heading: an empty block is a heading over nothing.
+      blocks: [...document.querySelectorAll('[data-home-block]')].map((b) => ({ id: b.getAttribute('data-home-block'), title: flat(b.querySelector('h2')), body: flat(b).slice(flat(b.querySelector('.sect')).length).trim() })),
+      banners: document.querySelectorAll('[data-home-banner]').length,
+      skeleton: Boolean(document.querySelector('[data-skeleton]')),
+      squads: [...document.querySelectorAll('[data-home-squad]')].map((x) => flat(x)),
+      kids: [...document.querySelectorAll('[data-home-kid]')].map((x) => ({ text: flat(x), answers: [...x.querySelectorAll('button[data-v]')].map((b) => flat(b)) })),
+      teams: document.querySelectorAll('[data-home-team]').length,
+      fits: document.scrollingElement.scrollWidth <= window.innerWidth + 1,
+    }
+  })
   for (const k of KEYS) {
     for (const theme of ['light', 'dark']) {
       const context = await browser.createBrowserContext()
@@ -306,19 +346,47 @@ try {
       await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, IW)
       try {
         await page.goto(`${BASE}/`, { waitUntil: 'networkidle2', timeout: 90000 })
-        await sleep(600)
-        let text = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))
         // A dev server mid-compile answers a near-empty page once; ask again
         // before calling it a fault.
-        if (text.length < 200) { await sleep(1500); await page.reload({ waitUntil: 'networkidle2', timeout: 90000 }); await sleep(800); text = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')) }
-        const fits = await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1)
+        if (!(await page.waitForSelector('[data-simple-home] [data-home-block]', { timeout: 30000 }).catch(() => null))) {
+          await page.reload({ waitUntil: 'networkidle2', timeout: 90000 })
+          await page.waitForSelector('[data-simple-home] [data-home-block]', { timeout: 30000 }).catch(() => null)
+        }
+        await sleep(600)
+        const want = HOME[k]
+        const r = await readHome(page)
+        const ids = r.blocks.map((b) => b.id)
         const faults = []
-        if (!text.includes('Inner West')) faults.push('does not name the club')
-        if (text.length < 200) faults.push('almost empty')
-        if (!fits) faults.push('wider than the phone')
-        if (k === 'parent') for (const w of ['Amara', 'Jonah']) if (!text.includes(w)) faults.push(`no ${w}`)
-        if (k === 'player') { if (!text.includes('Over-35 A')) faults.push('no Over-35 A'); if (/U8 Red|U13 Black/.test(text)) faults.push('shows a junior squad') }
-        faults.length ? bad(`${LABEL[k]} (${theme}): ${faults.join(', ')}`) : ok(`${LABEL[k]} (${theme})${k === 'parent' ? ': both children on one Home' : k === 'player' ? ': their own team, nothing else' : ''}`)
+        if (!r.bar.includes('Inner West')) faults.push('does not name the club')
+        if (!r.bar.includes(want.word)) faults.push(`the bar does not say ${want.word} ("${r.bar}")`)
+        if (r.kind !== want.kind) faults.push(`a ${r.kind ?? 'missing'} Home, not the ${want.kind}'s`)
+        if (r.layout !== 'lean' || r.tabs !== want.tabs) faults.push(`tabs ${r.tabs || 'none'} (${r.layout})`)
+        if (r.skeleton) faults.push('still loading')
+        if (ids.length < 1 || ids.length > 3) faults.push(`${ids.length} blocks`)
+        if (ids.some((id) => !want.blocks.includes(id))) faults.push(`a block that is not theirs: ${ids.join(', ')}`)
+        for (const id of want.needs) if (!ids.includes(id)) faults.push(`no ${id} block (${ids.join(', ') || 'none'})`)
+        const empty = r.blocks.filter((b) => b.body.length < 8).map((b) => b.id)
+        if (empty.length) faults.push(`almost empty: ${empty.join(', ')}`)
+        if (r.banners > 1) faults.push(`${r.banners} banners`)
+        if (!r.fits) faults.push('wider than the phone')
+        if (want.job && !want.job.test(r.blocks[0]?.title ?? '')) faults.push(`leads with "${r.blocks[0]?.title}", not their own job`)
+        if (want.says && !want.says.test(r.text)) faults.push(`no ${want.says.source}`)
+        // Each role its job and nothing more: only those who decide registrations see them waiting.
+        if (!want.blocks.includes('registrations') && /registrations/i.test(r.text)) faults.push('shows registrations')
+        if (want.kind === 'owner' && r.teams < 1) faults.push('names no squad')
+        if (k === 'coordinator') {
+          if (r.squads.length < 2) faults.push(`${r.squads.length} squads to pick from`)
+          const outside = r.squads.filter((n) => !/^U(9|10|11|12)\b/.test(n))
+          if (outside.length) faults.push(`squads outside U9–U12: ${outside.join(', ')}`)
+        }
+        if (k === 'parent') {
+          for (const w of ['Amara', 'Jonah']) if (!r.text.includes(w)) faults.push(`no ${w}`)
+          const unanswerable = r.kids.filter((kid) => !(kid.answers.includes('Going') && kid.answers.includes('Out'))).map((kid) => kid.text)
+          if (unanswerable.length) faults.push(`no Going / Out for ${unanswerable.join(', ')}`)
+        }
+        if (k === 'player' && /U8 Red|U13 Black/i.test(r.text)) faults.push('shows a junior squad')
+        const what = k === 'parent' ? ': both children on one Home, Going / Out beside each' : k === 'player' ? ': their own team, nothing else' : k === 'coordinator' ? `: ${r.squads.length} squads, all U9–U12` : want.job ? `: leads with ${r.blocks[0]?.title}` : ''
+        faults.length ? bad(`${LABEL[k]} (${theme}): ${faults.join(', ')}`) : ok(`${LABEL[k]} (${theme}) — ${ids.join(', ')}${what}`)
         if (SHOTS) await page.screenshot({ path: `.shots/dod-home-${k}-${theme}.png`, fullPage: true })
       } catch (e) {
         bad(`${LABEL[k]} (${theme}): ${String(e.message).slice(0, 80)}`)
@@ -339,15 +407,23 @@ try {
     try {
       const res = await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
       await sleep(500)
-      let text = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))
-      if (text.length < 80) { await sleep(1500); await page.reload({ waitUntil: 'networkidle2', timeout: 90000 }); await sleep(800); text = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')) }
+      // The screen's own words: the tab bar is on every screen and says nothing about this one.
+      const read = () => page.evaluate(() => {
+        const flat = (el) => (el?.innerText ?? '').replace(/\s+/g, ' ').trim()
+        return { text: flat(document.body), own: flat(document.body).length - flat(document.querySelector('[data-tabs]')).length, skeleton: Boolean(document.querySelector('[data-skeleton]')), groups: [...document.querySelectorAll('[data-more-group]')].map((g) => g.getAttribute('data-more-group')) }
+      })
+      let r = await read()
+      if (r.own < 45 || r.skeleton) { await sleep(1500); await page.reload({ waitUntil: 'networkidle2', timeout: 90000 }); await sleep(800); r = await read() }
       const fits = await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1)
       const faults = []
       if (res && res.status() >= 400) faults.push(`HTTP ${res.status()}`)
-      if (/Something went wrong|Application error|Unhandled Runtime Error|not yours|This page could not be found/i.test(text)) faults.push('an error on the page')
-      if (text.length < 80) faults.push('almost empty')
+      if (/Something went wrong|Application error|Unhandled Runtime Error|not yours|This page could not be found/i.test(r.text)) faults.push('an error on the page')
+      if (r.own < 45) faults.push('almost empty')
+      if (r.skeleton) faults.push('still loading')
       if (!fits) faults.push('wider than the laptop')
-      faults.length ? bad(`${path}: ${faults.join(', ')}`) : ok(`${path} (${text.length} chars)`)
+      // The old Admin address shows More in the lean app: the club's own group and safeguarding are on it.
+      if (!slug && !(r.groups.includes('CLUB') && r.groups.includes('SAFETY'))) faults.push(`not More with CLUB and SAFETY (${r.groups.join(', ') || 'no groups'})`)
+      faults.length ? bad(`${path}: ${faults.join(', ')}`) : ok(`${path} (${r.own} chars of its own${slug ? '' : '; More — ' + r.groups.join(', ')})`)
       if (SHOTS) await page.screenshot({ path: `.shots/dod-admin-${slug || 'hub'}.png`, fullPage: true })
     } catch (e) {
       bad(`${path}: ${String(e.message).slice(0, 80)}`)
