@@ -160,6 +160,14 @@ let game, nrifaEntry, ravensEntry, poolId, apptId
     await admin.from('fixtures').update({ home_entry_id: n, away_entry_id: r }).eq('id', any.id)
     game = (await nrifa.rpc('competition_run_sheet', { p_competition: comp.id, p_division: 'U8' })).data.find((f) => f.fixture_id === any.id)
   }
+  // The draw's rotation sometimes puts NRIFA v Ravens in round 2 (it follows the entries' ids). The game
+  // played here must not be in the round that section 6 washes out — a played game is not called off or
+  // moved, and its family hears nothing — so the washout takes round 3 then.
+  if (round2.some((f) => f.fixture_id === game.fixture_id)) {
+    const { data: again } = await nrifa.rpc('competition_run_sheet', { p_competition: comp.id, p_division: 'U8' })
+    round2 = again.filter((f) => f.round === 'Round 3')
+    console.log('  … NRIFA v Ravens fell in round 2: the washout below is round 3')
+  }
   nrifaEntry = game.home_name === 'NRIFA U8' ? game.home_entry_id : game.away_entry_id
   ravensEntry = game.home_name === 'NRIFA U8' ? game.away_entry_id : game.home_entry_id
   // Kick-off was half an hour ago, so check-in and the report are open.
