@@ -26,6 +26,7 @@ export type Database = {
           directory_visibility: Database["public"]["Enums"]["directory_visibility"]
           dm_policy: Database["public"]["Enums"]["dm_policy"]
           fee_reminders: boolean
+          founded_by_claim: boolean
           id: string
           logo_url: string | null
           miniroos_scores: boolean
@@ -61,6 +62,7 @@ export type Database = {
           directory_visibility?: Database["public"]["Enums"]["directory_visibility"]
           dm_policy?: Database["public"]["Enums"]["dm_policy"]
           fee_reminders?: boolean
+          founded_by_claim?: boolean
           id?: string
           logo_url?: string | null
           miniroos_scores?: boolean
@@ -96,6 +98,7 @@ export type Database = {
           directory_visibility?: Database["public"]["Enums"]["directory_visibility"]
           dm_policy?: Database["public"]["Enums"]["dm_policy"]
           fee_reminders?: boolean
+          founded_by_claim?: boolean
           id?: string
           logo_url?: string | null
           miniroos_scores?: boolean

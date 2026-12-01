@@ -5914,6 +5914,122 @@ begin
     insert into rls_results values (303,'only the organiser or a team''s coach keeps a game''s score, never by writing the tally; full time writes the fixture (0317)', r303);
   end;
 
+  -- 0324: a club founded by claiming one team is asked for two-step only once it has a second team or a second person running it.
+  declare
+    r320 text := 'FAIL (did not finish)'; r321 text := 'FAIL (did not finish)'; r322 text := 'FAIL (did not finish)'; r323 text := 'FAIL (did not finish)';
+    v_c uuid; v_e uuid; v_claim uuid; v_fin jsonb; v_club uuid; v_plain uuid; v_tm2 uuid; v_n int;
+    v_marked boolean; v_exempt_staff boolean; v_plain_staff boolean; v_plain_marked boolean; v_st jsonb; v_st_plain jsonb;
+    v_team_staff boolean; v_team_st jsonb; v_team_aal2 boolean; v_back_staff boolean;
+    v_admin_staff boolean; v_admin_st jsonb; v_second_staff boolean; v_admin_aal2 boolean;
+    v_forged boolean; v_forged_insert boolean;
+  begin
+    begin
+      insert into public.competitions (organiser_id, name, type, status, mode, visibility, public_slug, published_at, created_by)
+      values (ACAD_A, 'RLS Probe Claim Cup', 'tournament', 'active', 'managed', 'participants', 'rls-probe-claim-cup', now(), COACH) returning id into v_c;
+      insert into public.competition_entries (competition_id, display_name, division, group_label) values (v_c, 'RLS Probe Aardvarks', 'U10', 'A') returning id into v_e;
+
+      -- A parent who runs nothing claims the team, the organiser approves, and their return founds a one-team club.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated','aal','aal1')::text, true);
+      execute 'set local role authenticated';
+      perform public.claim_entry('rls-probe-claim-cup', v_e);
+      execute 'reset role';
+      select id into v_claim from public.entry_claims where entry_id = v_e and profile_id = PARENT and status = 'pending';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      perform public.decide_entry_claim(v_claim, true);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated','aal','aal1')::text, true);
+      execute 'set local role authenticated';
+      v_fin := public.finish_entry_claim(v_e);
+      v_club := (v_fin->>'academy_id')::uuid;
+      -- 320. One team, one owner, a password alone: the powers are there and the wall has nothing to ask about this club.
+      v_exempt_staff := coalesce(app_private.is_academy_staff(v_club), false);
+      v_st := public.two_step_status();
+      -- An ordinary new club, made the ordinary way by the same person: asked, as ever.
+      v_plain := public.create_academy('RLS Probe Plain FC', 'club');
+      v_plain_staff := coalesce(app_private.is_academy_staff(v_plain), false);
+      v_st_plain := public.two_step_status();
+      execute 'reset role';
+      select founded_by_claim into v_marked from public.academies where id = v_club;
+      select founded_by_claim into v_plain_marked from public.academies where id = v_plain;
+      select count(*) into v_n from public.teams where academy_id = v_club;
+
+      -- 323. Nobody writes the mark: an owner with both steps done cannot give it to their club, nor insert a club that has it.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      update public.academies set founded_by_claim = true where id = v_plain;
+      insert into public.academies (name, slug, type, primary_colour, created_by, founded_by_claim)
+      values ('RLS Probe Forged FC', 'rls-probe-forged-fc', 'club', '#333333', PARENT, true);
+      execute 'reset role';
+      select founded_by_claim into v_forged from public.academies where id = v_plain;
+      select founded_by_claim into v_forged_insert from public.academies where slug = 'rls-probe-forged-fc';
+
+      -- 321. A second team: asked, as at any club — no powers on a password alone, all of them with the second step.
+      insert into public.teams (academy_id, name, age_group, season, status, created_by)
+      values (v_club, 'RLS Probe Aardvarks U12', 'U12', '2026', 'active', PARENT) returning id into v_tm2;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated','aal','aal1')::text, true);
+      execute 'set local role authenticated';
+      v_team_staff := coalesce(app_private.is_academy_staff(v_club), false);
+      v_team_st := public.two_step_status();
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_team_aal2 := coalesce(app_private.is_academy_staff(v_club), false);
+      execute 'reset role';
+      -- That squad ended, it is a one-team club again.
+      update public.teams set status = 'ended' where id = v_tm2;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated','aal','aal1')::text, true);
+      execute 'set local role authenticated';
+      v_back_staff := coalesce(app_private.is_academy_staff(v_club), false);
+      execute 'reset role';
+
+      -- 322. A second person running it: asked — the founder and the new admin both.
+      insert into public.staff_clearances (academy_id, profile_id, kind, number, outcome, expires_on, verified_by)
+      values (v_club, MARCUS, 'wwcc', 'RLS322', 'cleared', current_date + 300, PARENT) on conflict do nothing;
+      insert into public.academy_members (academy_id, profile_id, role, status) values (v_club, MARCUS, 'admin', 'active');
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated','aal','aal1')::text, true);
+      execute 'set local role authenticated';
+      v_admin_staff := coalesce(app_private.is_academy_staff(v_club), false);
+      v_admin_st := public.two_step_status();
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated','aal','aal1')::text, true);
+      execute 'set local role authenticated';
+      v_second_staff := coalesce(app_private.is_academy_staff(v_club), false);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_admin_aal2 := coalesce(app_private.is_academy_staff(v_club), false);
+      execute 'reset role';
+
+      r320 := case when v_fin->>'state' = 'done' and v_marked and v_n = 1 and v_exempt_staff
+                    and v_st->>'where' is distinct from 'RLS Probe Aardvarks'
+                    and not v_plain_marked and not v_plain_staff and (v_st_plain->>'required')::boolean and v_st_plain->>'where' = 'RLS Probe Plain FC'
+                   then 'PASS'
+                   else 'FAIL (finished '||coalesce(v_fin::text,'null')||', marked '||coalesce(v_marked::text,'null')||', teams '||v_n||', the founder is staff on a password '||v_exempt_staff
+                        ||', status '||coalesce(v_st::text,'null')||'; an ordinary club marked '||coalesce(v_plain_marked::text,'null')||', its owner staff on a password '||v_plain_staff
+                        ||', status '||coalesce(v_st_plain::text,'null')||')' end;
+      r321 := case when not v_team_staff and (v_team_st->>'required')::boolean and v_team_st->>'where' = 'RLS Probe Aardvarks' and v_team_aal2 and v_back_staff then 'PASS'
+                   else 'FAIL (staff on a password with two teams '||v_team_staff||', status '||coalesce(v_team_st::text,'null')||', staff with the second step '||v_team_aal2
+                        ||', staff on a password once the second squad ended '||v_back_staff||')' end;
+      r322 := case when not v_admin_staff and not v_second_staff and (v_admin_st->>'required')::boolean and v_admin_st->>'where' = 'RLS Probe Aardvarks' and v_admin_aal2 then 'PASS'
+                   else 'FAIL (the founder staff on a password with a second admin '||v_admin_staff||', the second admin '||v_second_staff
+                        ||', status '||coalesce(v_admin_st::text,'null')||', the founder with the second step '||v_admin_aal2||')' end;
+      r323 := case when v_forged is false and v_forged_insert is false then 'PASS'
+                   else 'FAIL (an owner''s update left it '||coalesce(v_forged::text,'null')||', an insert left it '||coalesce(v_forged_insert::text,'null')||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r320 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (320,'a club founded by claiming one team is not asked for two-step while it has one team and one owner; an ordinary new club still is (0324)', r320);
+    insert into rls_results values (321,'the same club with a second team is asked, as any club — and not once that squad has ended (0324)', r321);
+    insert into rls_results values (322,'the same club with a second owner or admin is asked — both of them (0324)', r322);
+    insert into rls_results values (323,'nobody gives a club the claim-founded mark by writing it (0324)', r323);
+  end;
+
   -- 0313: a tournament in four steps — everything the wizard writes goes through one function.
   declare
     r290 text := 'FAIL (did not finish)'; r291 text := 'FAIL (did not finish)'; r292 text := 'FAIL (did not finish)';

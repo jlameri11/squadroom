@@ -720,7 +720,13 @@ one and is meant to reach hundreds of academies.
   `trusted_devices`, so a new sign-in on it is passed by
   `two_step_trust_this_session` with no code; unticked, twelve hours.
   `two-step-wall.tsx` is the screen; `two_step_status()` says whether to
-  ask. An authenticator app is optional (Settings; 0224's gate) and nobody
+  ask. **Whether it is asked at all is `app_private.two_step_applies(club)`**
+  (0324, Joey 1 Dec 2026), which both of those call — never read
+  `two_step_required` alone: a club founded by claiming one team
+  (`academies.founded_by_claim`, set only by `finish_entry_claim`; a
+  browser's write to it is ignored) is not asked while it has one active
+  team and one owner/admin, and is asked like any club from its second.
+  An authenticator app is optional (Settings; 0224's gate) and nobody
   is told to get one. Coaches keep their own choice; families are
   untouched. A test that signs a NEW owner up either passes them
   (`passTwoStep` in `_auth.mjs`, the server's word) or enrols an app

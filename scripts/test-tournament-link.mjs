@@ -28,7 +28,7 @@
 import { createClient } from '@supabase/supabase-js'
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
-import { signInBoth } from './_auth.mjs'
+import { signInBoth, passTwoStep } from './_auth.mjs'
 import { resolveBaseUrl } from './_base-url.mjs'
 import { createAccount, deleteAccount, forgetCodes } from './_account.mjs'
 import { placeDate, placeParts, zonedToUtc, kickOff } from '../lib/time.ts'
@@ -129,7 +129,7 @@ const shot = async (page, name, scheme) => { if (SHOTS) await page.screenshot({ 
 const until = async (fn, ms = 30000, every = 500) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) return null; await sleep(every) } }
 const followed = { 'squadroom.follow': JSON.stringify({ [SLUG]: E.Lions }) }
 
-let coach = null, other = null
+let coach = null, other = null, asCoach = null
 try {
   // ---------------------------------------------------------------- 1
   head('1. A parent with no account: follow, games, ladder, calendar')
@@ -310,8 +310,16 @@ try {
       check(mine.team_id === teamId && club?.name === `${TAG} Lions` && club?.type === 'club' && member?.role === 'owner' && squad?.age_group === 'U10', 'the entry is a real squad (U10) of a new one-team club the coach owns', JSON.stringify({ mine, club, member, squad }))
       const { data: cal } = await admin.from('events').select('id').eq('team_id', teamId).eq('competition_id', comp.id)
       check((cal ?? []).length === 2, "and its two games are in the squad's calendar", `events: ${cal?.length}`)
-      // A new club asks its owner for the second sign-in step (0231) before its admin pages; a suite has no inbox.
-      if (clubId) await admin.from('academies').update({ two_step_required: false }).eq('id', clubId)
+      // 0324 (Joey, 1 Dec 2026): a club founded by claiming one team is not asked for the second sign-in step
+      // while it has one team and one person running it. Nothing is switched off here: the club still requires it.
+      const coachSession = JSON.parse(Buffer.from(coach.cookies.map((c) => c.value).join('').replace(/^base64-/, ''), 'base64').toString('utf8'))
+      asCoach = createClient(URL_, PUB, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${coachSession.access_token}` } } })
+      const { data: origin } = await admin.from('academies').select('two_step_required, founded_by_claim').eq('id', clubId ?? SPL).single()
+      const { data: exempt } = await asCoach.rpc('two_step_status')
+      const { data: hub0, error: hub0Err } = await asCoach.from('academies').update({ suburb: null }).eq('id', clubId ?? SPL).select('id')
+      check(origin?.two_step_required === true && origin?.founded_by_claim === true, 'the club requires two-step like every new club, and is marked as founded by a claim', JSON.stringify(origin))
+      check(exempt?.required === false && exempt?.ok === false && (hub0 ?? []).length === 1, 'one team, one owner: the coach is not asked for a code, and has an owner\'s powers on a password alone', `status ${JSON.stringify(exempt)}; owner's write: ${hub0Err?.message ?? (hub0 ?? []).length}`)
+      check(!(await page.$('[data-two-step-wall]')), 'no code screen on the way to the team')
       if (SHOTS) {
         const d = await open(MINE, { scheme: 'dark', cookies: coach.browserCookies })
         await d.page.waitForSelector('[data-claim-done]', { timeout: 30000 }).catch(() => null)
@@ -326,6 +334,51 @@ try {
       await Promise.all([page.waitForFunction((t) => location.pathname === `/admin/teams/${t}`, { timeout: 40000 }, teamId), tap(page, '[data-invite-parents]')])
       const inv = await page.waitForSelector('[data-invite-parents-open]', { timeout: 30000 }).catch(() => null)
       check(Boolean(inv), '"Invite parents" opens the existing invite screen (contacts are picked there, never synced)', (await text(page)).slice(0, 200))
+
+      // An ordinary new club — the stranger's, made the ordinary way a moment ago — is asked, as ever.
+      const { data: ordinary } = await them.rpc('two_step_status')
+      const { data: sneaks } = await admin.from('academies').select('founded_by_claim').eq('id', ownClub).single()
+      check(ordinary?.required === true && ordinary?.where === `${TAG} Sneaks` && sneaks?.founded_by_claim === false, 'an ordinary new club with one owner and no team is still asked', `status ${JSON.stringify(ordinary)}; ${JSON.stringify(sneaks)}`)
+      // Nobody gives their own club the mark.
+      await passTwoStep(admin, otherSession)
+      await them.from('academies').update({ founded_by_claim: true }).eq('id', ownClub)
+      const { data: forged } = await admin.from('academies').select('founded_by_claim').eq('id', ownClub).single()
+      const { data: stillAsked } = await them.rpc('two_step_status')
+      check(forged?.founded_by_claim === false && stillAsked?.required === true, "and its owner, second step done, cannot mark it as founded by a claim", `${JSON.stringify(forged)}; ${JSON.stringify(stillAsked)}`)
+
+      // A second team: asked, as at any club — the screen and the database together.
+      const { data: second, error: secondErr } = await admin.from('teams').insert({ academy_id: clubId, name: `${TAG} Lions U12`, age_group: 'U12', season: today.slice(0, 4), status: 'active', created_by: coachId }).select('id').single()
+      const { data: grown } = await asCoach.rpc('two_step_status')
+      const { data: hub1 } = await asCoach.from('academies').update({ suburb: null }).eq('id', clubId).select('id')
+      check(!secondErr && grown?.required === true && grown?.where === `${TAG} Lions` && (hub1 ?? []).length === 0, 'with a second team the coach is asked, and has no owner\'s powers until the code', `${secondErr?.message ?? ''} status ${JSON.stringify(grown)}; owner's write touched ${(hub1 ?? []).length}`)
+      await page.goto(`${BASE}/admin/teams/${teamId}`, { waitUntil: 'networkidle2', timeout: 90000 })
+      const wall = await page.waitForSelector('[data-two-step-wall]', { timeout: 30000 }).catch(() => null)
+      check(Boolean(wall), 'and the next page they open asks for the six-digit code', (await text(page)).slice(0, 160))
+      // The normal flow from here: the code typed, the powers are back.
+      try {
+        await page.waitForSelector('[data-two-step-demo-code]', { timeout: 30000 })
+        const code = await page.$eval('[data-two-step-demo-code]', (el) => el.innerText.replace(/\s+/g, ''))
+        await page.type('[data-two-step-wall-code]', code)
+        await tap(page, '[data-two-step-wall-verify]')
+        await page.waitForFunction(() => !document.querySelector('[data-two-step-wall]'), { timeout: 30000 })
+        const { data: hub2 } = await asCoach.from('academies').update({ suburb: null }).eq('id', clubId).select('id')
+        check((hub2 ?? []).length === 1, 'asked once: the code typed, the wall goes and the powers are back')
+      } catch (e) {
+        bad(`typing the code: ${String(e.message).slice(0, 120)} — the page says: ${(await text(page)).slice(0, 200)}`)
+      }
+      await admin.from('two_step_passes').delete().eq('profile_id', coachId)
+      await admin.from('trusted_devices').delete().eq('profile_id', coachId)
+      await admin.from('teams').delete().eq('id', second?.id ?? SPL)
+      const { data: shrunk } = await asCoach.rpc('two_step_status')
+      check(shrunk?.required === false, 'back to one team (and the pass gone): not asked', JSON.stringify(shrunk))
+
+      // A second person running it.
+      const expires = new Date(Date.now() + 300 * 864e5).toISOString().slice(0, 10)
+      await admin.from('staff_clearances').insert({ academy_id: clubId, profile_id: otherSession.user.id, kind: 'wwcc', number: `${TAG}-2`, outcome: 'cleared', expires_on: expires, verified_by: coachId })
+      const { error: adminErr } = await admin.from('academy_members').insert({ academy_id: clubId, profile_id: otherSession.user.id, role: 'admin', status: 'active' })
+      const { data: two } = await asCoach.rpc('two_step_status')
+      const { data: hub3 } = await asCoach.from('academies').update({ suburb: null }).eq('id', clubId).select('id')
+      check(!adminErr && two?.required === true && two?.where === `${TAG} Lions` && (hub3 ?? []).length === 0, 'with a second admin the coach is asked, and has no owner\'s powers until the code', `${adminErr?.message ?? ''} status ${JSON.stringify(two)}; owner's write touched ${(hub3 ?? []).length}`)
     } catch (e) {
       bad(`the coach's return: ${String(e.message).slice(0, 140)} — the page says: ${(await text(page)).slice(0, 240)}`)
     }

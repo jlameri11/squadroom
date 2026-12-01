@@ -211,8 +211,12 @@ fewer.
    assert the five tabs are rewritten to the four.
 2. **A claimed team's organiser sees the claimer's name and email** — the one
    place a league reads an outside person's address. Name only, if preferred.
-3. **A coach who founds a one-team club by claiming meets the two-step code
-   once** (every new club requires two-step, 0231). Exempt one-team clubs?
+3. **DECIDED 1 Dec 2026, built (0324): a club founded by claiming one team
+   is not asked for the two-step code** while it has one active team and one
+   owner/admin; a second team or a second owner/admin and it is asked like
+   any club, once, at the next open. The origin is `academies.founded_by_claim`
+   (set only by the claim); the rule is `app_private.two_step_applies`, which
+   the lock and the wall both ask. Every other new club is unchanged.
 4. **Followers get no pushes.** "Get notifications" is a sign-in today; a
    follower who is not a member has no row to send to. A small table and a
    send would do it — say if wanted.
