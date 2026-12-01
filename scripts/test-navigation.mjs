@@ -68,6 +68,36 @@ function sources(dir, acc = []) {
   return acc
 }
 
+/**
+ * An old address kept alive: a page that is nothing but one unconditional
+ * `redirect('/somewhere')`. Nobody taps their way to it and nobody should —
+ * it is there for the bookmark, the old notification and the link in an old
+ * email (/settings/features, since 1 Dec 2026: the list of features is More →
+ * Add features, /more/features). So it is not asked to be linked. What it is
+ * asked instead is the thing that matters about a forwarding address: where
+ * it sends people must be a page, and a page people can reach by tapping.
+ *
+ * Strict on purpose: comments and imports aside, the file must be the one
+ * function and the one call. A page that reads a session, branches, or draws
+ * anything is a screen, and a screen has to be linked.
+ */
+function movedTo(route) {
+  const file = join(APP, ...route.split('/').filter(Boolean), 'page.tsx')
+  let src
+  try {
+    src = readFileSync(file, 'utf8')
+  } catch {
+    return null // behind a route group; not an address this check follows
+  }
+  const body = src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '')
+    .replace(/^\s*import\s.*$/gm, '')
+    .trim()
+  const m = body.match(/^export default (?:async )?function \w*\(\)\s*\{\s*redirect\((['"`])(\/[^'"`$]*)\1\)\s*\}$/)
+  return m ? m[2] : null
+}
+
 const all = pages(APP).sort()
 const text = [...sources(APP), ...EXTRA.flatMap((d) => sources(d))].join('\n')
 
@@ -110,6 +140,7 @@ function reachable(route) {
 console.log(`\n${all.length} pages\n`)
 
 const unreachable = []
+const moved = []
 for (const route of all) {
   // A page whose FIRST segment is dynamic is an entry point — a public
   // register link, a join token, a slug somebody is given. Nothing in the app
@@ -124,7 +155,22 @@ for (const route of all) {
     continue
   }
   if (reachable(route)) continue
+  const to = movedTo(route)
+  if (to) {
+    console.log(`  \x1b[2mmoved\x1b[0m     ${route} → ${to}`)
+    moved.push([route, to])
+    continue
+  }
   unreachable.push(route)
+}
+
+// A forwarding address must forward to somewhere real that people can tap to.
+for (const [route, to] of moved) {
+  const path = to.split(/[?#]/)[0]
+  if (!all.includes(path)) bad(`${route} sends people to ${to}, which is not a page`)
+  else if (movedTo(path)) bad(`${route} sends people to ${to}, which only sends them on again`)
+  else if (!reachable(path)) bad(`${route} sends people to ${to}, and nothing links to that either`)
+  else ok(`the old address ${route} sends people to ${to}, which is linked`)
 }
 
 if (unreachable.length === 0) {
