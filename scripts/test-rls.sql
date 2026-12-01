@@ -69,6 +69,32 @@ begin
     execute 'reset role';
     insert into rls_results values (310, 'a club that added nothing has nothing outside the core, in the database''s own gate; an old switch follows the lean feature it rides with (0321)', r310);
   end;
+  -- 0322: two-step, once required, is not switched off by the owner's own update.
+  declare r311 text; v_rows int; v_still boolean; v_on_ok boolean;
+  begin
+    begin
+      update public.academies set two_step_required = true where id = ACAD_A;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      update public.academies set two_step_required = false where id = ACAD_A;
+      get diagnostics v_rows = row_count;
+      execute 'reset role';
+      select two_step_required into v_still from public.academies where id = ACAD_A;
+      update public.academies set two_step_required = false where id = ACAD_B;
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      update public.academies set two_step_required = true where id = ACAD_B;
+      execute 'reset role';
+      select two_step_required into v_on_ok from public.academies where id = ACAD_B;
+      r311 := case when v_rows = 1 and v_still then 'PASS'
+                   else 'FAIL (the owner''s update reached '||v_rows||' row, still required '||coalesce(v_still::text,'null')||')' end;
+      raise exception 'rls-probe-rollback';
+    exception when others then
+      if sqlerrm <> 'rls-probe-rollback' then r311 := coalesce(r311, 'FAIL (stopped: '||sqlerrm||')'); end if;
+    end;
+    execute 'reset role';
+    insert into rls_results values (311, 'an owner''s own update cannot take the two-step requirement off their club (0322)', r311);
+  end;
   with lent as (
     insert into public.academy_extras (academy_id, feature)
     select a.id, k from public.academies a
