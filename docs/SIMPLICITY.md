@@ -80,8 +80,12 @@ Page heights at 375px, before → after (the same person, the same day):
 ### Tournament in four steps (replaces the old tournament setup in the lean app; a league season keeps its own)
 
 `/competitions/new` in the lean app (`app/competitions/new/wizard/`, one
-database function, `tournament_wizard`, 0313–0314). One question a screen,
-Back / Next, a progress bar, the draft saved on the phone as it is typed.
+database function, `tournament_wizard`, 0313–0314, 0330). One question a
+screen, Back / Next, a progress bar, the draft saved on the phone as it is
+typed.
+
+**The order (Joey, 1 Dec 2026): Dates → Teams → Venue → Preview → Publish →
+Share links. "No link goes out before the draw exists."**
 
 1. **Dates** — tap the day or days, start and finish, the name pre-filled.
 2. **Teams** — tap the age groups (U6–U16, Girls, Open); type or paste the
@@ -90,25 +94,55 @@ Back / Next, a progress bar, the draft saved on the phone as it is typed.
    tap; Groups then finals (default), Everyone plays everyone, Knockout; game
    length by age (U6–U7 15 min, U8–U9 20, U10–U12 and Girls 25, U13+ and
    Open 30), − / + to change.
-3. **Share** — a link per division and, per team, Joey's sentence ready to
-   send ("Rovers is in the U10s, Group A at NRIFA Gala Day, 14 Dec. Tap to see
-   your games and add your team: …") with Copy, Share and a QR code.
-4. **Venue** — a saved ground or a typed address, and the number of fields.
+3. **Venue** — a saved ground or a typed address, and the number of fields.
+4. **Preview** — the draw built by itself (the existing generator and
+   finals), shown by field and by team, with one sentence and three one-tap
+   fixes if it does not fit, and **one Publish button**.
 
-Then the draw is built by itself (the existing generator and finals), shown
-by field and by team, with one sentence and three one-tap fixes if it does not
-fit, and **one Publish button**. Referees, fees, rules and seeding are offered
-after publishing, never before.
+Then **Publish**, and only then the **Share links**: a link per division and,
+per team, Joey's sentence ready to send ("Rovers is in the U10s, Group A at
+NRIFA Gala Day, 14 Dec. Tap to see your games and add your team: …") with
+Copy, Share and a QR code — where Publish lands, and "Share links" on the
+tournament afterwards. Referees, fees, rules and seeding are offered after
+publishing, never before.
+
+**Nothing is public before Publish** (0330). A draft has no public address
+and is not published: the database first hears of it at Preview, the address
+is made by Publish in the statement that keeps the draw, and until then
+`/c/{slug}` says "Nothing here", the public functions answer nothing, the
+wizard shows no link and the links page says they come once the draw is
+published.
+
+**The youngest play first** (0330). The divisions are put in age order by
+the database — U6 before U7 … before U18, then names with no age in the order
+entered, then Open and the seniors — and drawn in that order; the draw is no
+longer rearranged to finish sooner. The organiser can ask for that instead
+with one tap on the preview: **Youngest first / Earliest finish**. Game
+lengths are as they were, and editable.
+
+**Drafts are tidied nightly** (0331–0332). A draft the wizard made, never
+published, with no game, untouched for 14 days (`wizard_touched_at`, set on
+every save, preview and publish) is removed with its teams by
+`app_private.sweep_wizard_drafts`, on pg_cron at 17:40 UTC (4:40 am in
+Sydney in summer). `select * from app_private.wizard_drafts_to_sweep()` is
+the dry run: the same list the job removes.
 
 **The proof case — U8 / U10 / U12 with 6, 8 and 10 teams on 4 fields, at
-375px:** 17 things for a person to do (a date, three chips, three pastes,
-four Nexts, an address, two taps for the extra fields, Publish) giving 39
-games from 9:00 am to 2:20 pm, no team or field in two places at once, two
-semi-finals and a final per division. The script does it in 4–14 seconds; **a
-person's time is an estimate, not a measurement: one to two minutes with the
-names ready to paste.** The old Setup tab needs roughly 110–125 actions over
-five screens for the same result (counted by reading it, not by doing it).
-`scripts/test-tournament-wizard.mjs`, 81 checks.
+375px:** 15 things for a person to do (a tap to the month, a date, three
+chips, three pastes, three Nexts, an address, two taps for the extra fields,
+Publish — one Next fewer than before; the count moves by one with how many
+months ahead the day is) giving 39 games, no team or field in two places at
+once, two semi-finals and a final per division. **With the youngest first the
+day runs 9:00 am to 3:25 pm — 25 minutes past a 3:00 finish**, and the
+preview says so before Publish (U8s 9:00–10:00 and their final at 11:00;
+U10s' final 12:30; U12s' final 3:00). Game lengths were not changed to hide
+it. "Earliest finish" brings the same 39 games back to 9:00 am – 2:20 pm (the
+U8s then play from noon); a fifth field ends youngest-first at 2:25 pm. The
+script does it in 15–22 seconds; **a person's time is an estimate, not a
+measurement: one to two minutes with the names ready to paste.** The old
+Setup tab needs roughly 110–125 actions over five screens for the same result
+(counted by reading it, not by doing it).
+`scripts/test-tournament-wizard.mjs`, 109 checks; test-rls 290–292, 340–345.
 
 **From the link** (`app/c/[slug]/team-link.tsx`, 0317–0318):
 
@@ -126,7 +160,8 @@ five screens for the same result (counted by reading it, not by doing it).
   themselves (they always did — `fixtures_resolve_finals`). A running score is
   kept beside the fixture (`fixture_tallies`), never on it.
 
-`scripts/test-tournament-link.mjs`, 70 checks.
+`scripts/test-tournament-link.mjs`, 87 checks (the first eight: no link
+resolves before Publish, and the same link opens on the team after it).
 
 ### Each role's top ten jobs: taps before and after
 
@@ -149,7 +184,7 @@ screens' code and not driven. Target: three or fewer.
 | 6 | Bring a squad's families in (join link) | 4 (read) | **2** — the squad, Create join link (read) |
 | 7 | Message the whole club | 2 (driven) | 2 — More, Message the club (read) |
 | 8 | Chase payments | 2 (driven) | 2 — More, Collect payments (read) |
-| 9 | Set up a tournament | 3 to start, then about 110–125 actions (read) | **2** to start (More, New tournament), then 17 (driven) |
+| 9 | Set up a tournament | 3 to start, then about 110–125 actions (read) | **2** to start (More, New tournament), then 15 (driven) |
 | 10 | Turn a feature on | 4 — Admin, Club set-up, Club settings, Features (read) | **3** — More, Add features, Add (driven) |
 
 **Coach or manager**
@@ -190,7 +225,7 @@ screens' code and not driven. Target: three or fewer.
 | 2 | Enter a result | 2 and two typed numbers (read) | **1** to the score, then Save (driven); in a tournament one tap a goal and Full time (driven) |
 | 3 | Enter a team | 2 — Admin, + Enter a team (read) | **1** — + Enter a team on Home (driven) |
 | 4 | See the teams entered | 2 (read) | **0** on Home by division; 1 for the names — Teams tab (driven) |
-| 5 | Set up a tournament | 2 to start, then about 110–125 actions (read) | **2** to start, then 17 (driven) |
+| 5 | Set up a tournament | 2 to start, then about 110–125 actions (read) | **2** to start, then 15 (driven) |
 | 6 | Share a division's link | not there as such (the match centre's address, copied by hand) | 2 from the tournament — Share links, Copy (driven) |
 | 7 | Approve a coach claiming a team | by typed invite only | **1** — Approve on the tournament (driven) |
 | 8 | Change the draw or call off a day | 2 (driven) | 2 — Fixtures, Change the draw (read) |
@@ -220,13 +255,18 @@ fewer.
 4. **Followers get no pushes.** "Get notifications" is a sign-in today; a
    follower who is not a member has no row to send to. A small table and a
    send would do it — say if wanted.
-5. **A tournament left at step 3 stays public and empty** (the link has to
-   exist to be shared) until "Start again" is tapped. A nightly sweep of
-   empty week-old drafts would tidy it.
-6. **U12 games default to 25 minutes, not 30** — at 30 the proof case does
-   not finish by 3:00 on four fields. And the youngest do not always play
-   first: the draw picks the order that finishes earliest (in the proof case
-   the U8s play from noon).
+5. **Decided 1 Dec 2026 — tournament order: Dates → Teams → Venue → Preview →
+   Publish → Share links; no link goes out before the draw exists; a nightly
+   tidy-up removes unpublished drafts untouched for 14 days.** Built
+   (0330–0332): a draft has no public address until Publish, the links are
+   shown only after it, and the sweep runs every night.
+6. **Decided 1 Dec 2026 — youngest age groups play first by default; game
+   lengths stay as they are, editable.** Built (0330): the draw is in age
+   order, with "Earliest finish" one tap away on the preview. U12 games are
+   still 25 minutes by default. What it costs: the proof case on four fields
+   now ends at 3:25 pm, 25 minutes past 3:00 (it was 2:20 pm when the draw
+   chose the order) — a fifth field, a 3:30 finish or "Earliest finish" each
+   fix it, and the preview offers them.
 7. **Program registrations are not approved in one tap on Home** — they need
    a squad or a place decided, so the row opens the registration.
 

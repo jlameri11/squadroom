@@ -3,14 +3,15 @@
 import { useState } from 'react'
 import { kickOff, gameDayShort, placeDate } from '@/lib/time'
 import { count } from '@/lib/plural'
-import { addMinutes, clock, sideLabel, type Draft, type Preview, type PreviewGame, type SavedDivision } from './lib'
+import { addMinutes, clock, sideLabel, type Draft, type DrawOrder, type Preview, type PreviewGame, type SavedDivision } from './lib'
 
 /**
  * The draw, before it is kept: built by tournament_wizard (0313) and undone
  * again, so what is on this screen is exactly what Publish will make. Two
  * ways to read it — by field, and one team's day — the draw check's findings
  * in plain words, and, when the games run past the finish, one sentence and
- * the three things that fix it.
+ * the three things that fix it. The youngest play first unless the organiser
+ * asks here for the earliest finish (Joey, 1 Dec 2026).
  */
 export function PreviewStep({ draft, preview, divisions, timezone, change }: {
   draft: Draft
@@ -80,6 +81,18 @@ export function PreviewStep({ draft, preview, divisions, timezone, change }: {
         <ul className="card flex flex-col gap-1.5 p-3.5 text-sm" data-preview-warnings>
           {warnings.map((w, i) => <li key={i}>{w}</li>)}
         </ul>
+      )}
+
+      {draft.divisions.length > 1 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Order of play" data-order={preview.order}>
+          {([['youngest', 'Youngest first'], ['earliest', 'Earliest finish']] as [DrawOrder, string][]).map(([value, label]) => (
+            <button key={value} type="button" onClick={() => preview.order !== value && change({ order: value })} aria-pressed={preview.order === value} data-order-chip={value}
+              className="min-h-11 min-w-fit flex-1 rounded-full border px-3.5 text-sm font-semibold"
+              style={preview.order === value ? { background: 'var(--surface-2)', borderColor: 'var(--brand)' } : { borderColor: 'var(--line)' }}>
+              {label}
+            </button>
+          ))}
+        </div>
       )}
 
       <div className="flex gap-2" role="group" aria-label="View">

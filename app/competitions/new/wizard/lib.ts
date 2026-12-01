@@ -3,9 +3,10 @@
  * simplicity rebuild, Part 2; Joey, 30 Nov 2026). No React here: the suite
  * and the screens agree on these because they are one file.
  *
- * The draft is what `tournament_wizard` (0313) takes whole. It lives in the
- * browser, keyed by organisation, and is written on every change; nothing
- * reaches the database until step 3 needs the public link.
+ * The draft is what `tournament_wizard` (0313, 0330) takes whole. It lives in
+ * the browser, keyed by organisation, and is written on every change; nothing
+ * reaches the database until Preview asks for the draw, and nothing is public
+ * until Publish (Joey, 1 Dec 2026: "No link goes out before the draw exists").
  */
 
 export type Format = 'groups_finals' | 'round_robin' | 'knockout'
@@ -37,13 +38,18 @@ export type Draft = {
   fields: number
   /** Fields were set by hand: picking a saved venue no longer changes them. */
   fieldsSet?: boolean
-  /** 0 dates · 1 divisions & teams · 2 share · 3 venue · 4 preview */
+  /** 0 dates · 1 divisions & teams · 2 venue · 3 preview (then Publish, then the links) */
   step: number
-  /** The public address, once step 3 has made the competition. */
-  slug?: string
+  /** Who plays first: the youngest (the default), or whichever order ends the day soonest. */
+  order?: DrawOrder
+  /** The shape of this draft: 2 since the links moved to after Publish. */
+  v?: number
 }
 
-export const STEPS = ['Dates', 'Teams', 'Share', 'Venue', 'Preview'] as const
+export type DrawOrder = 'youngest' | 'earliest'
+
+export const STEPS = ['Dates', 'Teams', 'Venue', 'Preview'] as const
+export const PREVIEW_STEP = 3
 
 /** The divisions offered, youngest first — also the order they are drawn in. */
 export const DIVISIONS = ['U6', 'U7', 'U8', 'U9', 'U10', 'U11', 'U12', 'U13', 'U14', 'U15', 'U16', 'Girls', 'Open'] as const
@@ -172,7 +178,7 @@ export function addMinutes(time: string, mins: number): string {
 }
 
 export function emptyDraft(organiserId: string): Draft {
-  return { organiser_id: organiserId, name: '', dates: [], start: '09:00', finish: '15:00', divisions: [], venue: {}, fields: 2, step: 0 }
+  return { organiser_id: organiserId, name: '', dates: [], start: '09:00', finish: '15:00', divisions: [], venue: {}, fields: 2, step: 0, v: 2 }
 }
 
 /** Has anything been put in it? An untouched draft is not worth offering to carry on. */
@@ -193,16 +199,27 @@ export function toPayload(d: Draft) {
     })),
     venue: d.venue,
     fields: d.fields,
+    order: d.order ?? 'youngest',
   }
 }
 
-/** Youngest first, whatever order they were tapped in. */
+/**
+ * Where a division sits in the order of play — the same rule as the
+ * database's `wizard_age_rank` (0330), which has the last word: its age when
+ * the name carries one ("U8", "Under 10s", "U10 Girls"), then the names with
+ * no age, then Open and the seniors.
+ */
+export function ageRank(name: string): number {
+  const n = name.trim().toLowerCase()
+  const aged = n.match(/(?:^|[^a-z])(?:u|under)[ -]?(\d{1,2})s?(?:[^0-9]|$)/) ?? n.match(/^(\d{1,2})s?$/)
+  if (aged) return Number(aged[1])
+  if (/(^|[^a-z])(open|opens|senior|seniors|adult|adults|men|mens|women|womens|masters|over ?\d{2}s?|o\d{2}s?|all age|all ages)([^a-z]|$)/.test(n)) return 2000
+  return 1000
+}
+
+/** Youngest first, whatever order they were tapped in; names without an age keep the order they were entered in. */
 export function sortDivisions<T extends { name: string }>(list: T[]): T[] {
-  const at = (n: string) => {
-    const i = (DIVISIONS as readonly string[]).indexOf(n)
-    return i < 0 ? DIVISIONS.length : i
-  }
-  return [...list].sort((a, b) => at(a.name) - at(b.name))
+  return list.map((d, i) => ({ d, i, r: ageRank(d.name) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.d)
 }
 
 const KEY = 'squadroom.tournament-draft.'
@@ -211,8 +228,14 @@ export function loadDraft(organiserId: string): Draft | null {
   try {
     const raw = localStorage.getItem(KEY + organiserId)
     if (!raw) return null
-    const d = JSON.parse(raw) as Draft
-    return d && d.organiser_id === organiserId && Array.isArray(d.dates) && Array.isArray(d.divisions) ? d : null
+    const d = JSON.parse(raw) as Draft & { slug?: string }
+    if (!(d && d.organiser_id === organiserId && Array.isArray(d.dates) && Array.isArray(d.divisions))) return null
+    if (d.v === 2) return d
+    // A draft from before 1 Dec 2026, when Share was step 3 of five: Share and Venue are both
+    // Venue now, Preview is the fourth, and the address it carried is no longer anybody's.
+    const rest = { ...d }
+    delete rest.slug
+    return { ...rest, step: d.step <= 1 ? d.step : d.step === 4 ? PREVIEW_STEP : 2, v: 2 }
   } catch {
     return null
   }
@@ -272,11 +295,13 @@ export type Preview = {
   fields: string[]
   venue: string
   grid_mins: number
+  order: DrawOrder
 }
 
 export type WizardResult = {
   competition_id: string
-  slug: string
+  /** The public address: null until the tournament is published. */
+  slug: string | null
   name: string
   timezone: string
   published: boolean

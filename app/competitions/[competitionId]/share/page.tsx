@@ -7,7 +7,7 @@ import { ShareScreen } from '../../new/wizard/share-screen'
  * A tournament's links, after the wizard: where Publish lands
  * (?published=1) and where "Share links" on the competition comes back to.
  * Thin — the screen reads the competition under the organiser's own
- * policies and draws the same cards as the wizard's step 3.
+ * policies and draws each division's and team's link. Nothing before Publish.
  */
 export default async function TournamentSharePage(props: {
   params: Promise<{ competitionId: string }>

@@ -11,7 +11,9 @@ import { datesLabel, sortDivisions, type SavedDivision } from './lib'
 type Loaded = { name: string; slug: string | null; when: string; divisions: SavedDivision[]; games: number }
 
 /**
- * Where Publish lands, and the share step again whenever it is wanted: a
+ * Where Publish lands, and the links again whenever they are wanted — the
+ * step after Publish, and the only place a link is shown. A tournament that
+ * is not published has no address (0330) and this says so. A
  * short "Published", each division's link and each team's text, and the way
  * on to the tournament itself — where referees, fees and rules wait as
  * things to add if and when the organiser wants them.
@@ -42,7 +44,7 @@ export function ShareScreen({ competitionId, justPublished }: { competitionId: s
 
   if (data === undefined) return <div className="p-4" data-skeleton><div className="card h-48 animate-pulse" /></div>
   if (data === null || !data.slug) {
-    return <p className="m-4 rounded-xl p-5 text-center text-sm text-ink-2" style={{ background: 'var(--surface-2)' }}>Nothing to share here yet.</p>
+    return <p className="m-4 rounded-xl p-5 text-center text-sm text-ink-2" style={{ background: 'var(--surface-2)' }} data-not-published>Nothing to share yet. The links come once the draw is published.</p>
   }
 
   return (

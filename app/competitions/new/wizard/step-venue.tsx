@@ -6,7 +6,7 @@ import type { Draft } from './lib'
 
 type Saved = { id: string; name: string; address: string | null; fields: number }
 
-/** Step 4: a saved venue, or the address typed; and how many fields. */
+/** Step 3: a saved venue, or the address typed; and how many fields. */
 export function StepVenue({ draft, change }: { draft: Draft; change: (patch: Partial<Draft>) => void }) {
   const [saved, setSaved] = useState<Saved[] | null>(null)
 

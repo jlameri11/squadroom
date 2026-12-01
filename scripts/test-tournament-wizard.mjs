@@ -8,21 +8,32 @@
 // 375×812, the real wizard, names pasted — as the league's organiser and
 // again as a club's owner, counting every tap, paste and typed field.
 //
-// What it proves: the four steps and the preview; the draft survives a
-// reload; a team moves between groups by dragging and without; the share
-// text is Joey's sentence to the letter and its link opens the public page
-// before there is a draw; a preview keeps no game; a draw that does not fit
-// says so and one tap fixes it; after Publish every team has games, no team
-// and no field is in two games at once, groups are within one team of each
-// other and each division has its finals.
+// The order is Joey's of 1 Dec 2026: Dates → Teams → Venue → Preview →
+// Publish → Share links. "No link goes out before the draw exists."
 //
-// It makes one tournament and one venue per person, named with TAG, and
-// removes exactly those.
+// What it proves: the four steps and the preview; the draft survives a
+// reload; a team moves between groups by dragging and without; BEFORE Publish
+// nothing is public — no address on the competition, nothing for a stranger
+// to read, "Nothing here" at the address it will have, no link in the wizard
+// and none on the links page; a preview keeps no game; a draw that does not
+// fit says so; the youngest play first by default (in the preview and in the
+// times that are kept), "Earliest finish" is one tap, game lengths are
+// untouched and the finish is reported as it is; AFTER Publish the address
+// exists, the links are shown for the first time, the share text is Joey's
+// sentence to the letter and its link opens the public page; every team has
+// games, no team and no field is in two games at once, groups are within one
+// team of each other and each division has its finals. And the nightly
+// tidy-up: of this suite's own drafts it removes the one untouched for 15
+// days, with its teams, and leaves the 13-day-old one and the published one.
+//
+// It makes one tournament and one venue per person and two drafts, named
+// with TAG, and removes exactly those.
 import { createClient } from '@supabase/supabase-js'
 import puppeteer from 'puppeteer-core'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { resolveBaseUrl } from './_base-url.mjs'
 import { signInBoth } from './_auth.mjs'
+import { runSql } from './_sql.mjs'
 
 const BASE = await resolveBaseUrl()
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -69,7 +80,11 @@ const day = (() => {
 
 const ref = URL_.split('//')[1].split('.')[0]
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
-if (SHOTS) mkdirSync('.shots/simple', { recursive: true })
+if (SHOTS) {
+  mkdirSync('.shots/simple', { recursive: true })
+  // The pictures are renumbered with the steps: yesterday's are not left beside today's.
+  for (const f of readdirSync('.shots/simple')) if (/^tournament-\d+-/.test(f)) rmSync(`.shots/simple/${f}`)
+}
 
 async function cleanup() {
   const { data: comps } = await admin.from('competitions').select('id').like('name', `%${TAG}%`)
@@ -141,11 +156,14 @@ async function run(person, index) {
   }
 
   let competitionId = null
+  let youngestSays = ''
+  let earliestSays = ''
   try {
     await page.goto(`${BASE}/competitions/new`, { waitUntil: 'networkidle2', timeout: 60000 })
     await page.waitForSelector('[data-tournament-wizard] [data-calendar]', { timeout: 45000 })
     const started = Date.now()
-    ok('the lean app opens the wizard on Dates, step 1 of 5')
+    const firstStep = await page.$eval('[data-step-name]', (el) => el.textContent)
+    check(/^1 of 4 · Dates$/i.test(firstStep), `the lean app opens the wizard on Dates: "${firstStep}"`, `the first step reads "${firstStep}"`)
 
     // ---------------------------------------------------------- 1. dates
     for (let i = 0; i < day.monthsAhead; i++) await tap('[aria-label="Later month"]')
@@ -231,19 +249,125 @@ async function run(person, index) {
     check(kept === '6/8/10', 'it carries on at step 2 with every team where it was', `after the reload the divisions hold ${kept}`)
     await next()
 
-    // ----------------------------------------------------------- 3. share
+    // After two steps nothing has reached the database: the draft is the phone's.
+    const { count: tooEarly } = await admin.from('competitions').select('id', { count: 'exact', head: true }).eq('name', name)
+    check(tooEarly === 0, 'after Dates and Teams nothing is in the database yet')
+
+    // ----------------------------------------------------------- 3. venue
     await stepIs(3)
-    await page.waitForSelector('[data-share-cards]', { timeout: 45000 })
-    const { data: comp } = await admin.from('competitions').select('id, public_slug, published_at, type, team_links').eq('name', name).maybeSingle()
+    await page.waitForSelector('[data-address]')
+    const third = await page.$eval('[data-step-name]', (el) => el.textContent)
+    check(/^3 of 4 · Venue$/i.test(third) && !(await page.$('[data-share-cards]')), `step 3 is the venue ("${third}") — no links before the draw`, `step 3 reads "${third}"`)
+    await page.focus('[data-address]')
+    await page.keyboard.type(`${venueName}, 1 Test Street`)
+    did()
+    await tap('[data-fields-more]')
+    const fieldsNow = await page.$eval('[data-fields]', (el) => el.textContent)
+    check(fieldsNow === '3', 'fields start at 2; one tap makes 3', `fields read ${fieldsNow}`)
+    await snap('venue')
+    await next()
+
+    // ---------------------------------------------------------- 4. preview
+    await stepIs(4)
+    await page.waitForSelector('[data-preview]', { timeout: 60000 })
+    const short = await page.$('[data-does-not-fit]')
+    const said = short ? await page.$eval('[data-does-not-fit] p', (el) => el.textContent) : ''
+    check(/^The games run \d+ minutes past 3:00 pm\.$/.test(said), `on three fields the day is too short, said in one sentence: "${said}"`, `the fit sentence reads "${said}"`)
+    await snap('does-not-fit')
+
+    // Nothing is public yet (Joey, 1 Dec 2026: "No link goes out before the draw exists").
+    const { data: comp } = await admin.from('competitions').select('id, public_slug, published_at, type, team_links, wizard_touched_at').eq('name', name).maybeSingle()
     competitionId = comp?.id ?? null
-    check(Boolean(comp?.public_slug && comp.published_at) && comp.type === 'tournament' && comp.team_links === true,
-      `the competition exists from step 3 with its public address /c/${comp?.public_slug} (a tournament, team links on)`, `the competition at step 3: ${JSON.stringify(comp)}`)
-    const { count: early } = await admin.from('fixtures').select('id', { count: 'exact', head: true }).eq('competition_id', competitionId)
-    check(early === 0, 'no game exists yet: the link is shared before the draw', `${early} fixtures exist at step 3`)
-    await tap('[data-share-division="U10"] button[aria-expanded]', true)
-    await page.waitForSelector('[data-share-division="U10"] [data-share-team]')
+    check(Boolean(comp) && comp.public_slug === null && comp.published_at === null && comp.type === 'tournament' && comp.team_links === true,
+      'the competition exists from the preview — a tournament with no public address, not published', `the competition at the preview: ${JSON.stringify(comp)}`)
+    check(Boolean(comp?.wizard_touched_at) && Date.now() - new Date(comp.wizard_touched_at).getTime() < 120000, 'and the wizard stamped when it last touched it')
+    // The address 0313 gave it at the first save, and Publish will give it now.
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
     const { data: rovers } = await admin.from('competition_entries').select('id, group_label').eq('competition_id', competitionId).eq('division', 'U10').eq('display_name', 'Rovers').single()
-    const link = `${BASE}/c/${comp.public_slug}?division=U10&team=${rovers.id}`
+    const link = `${BASE}/c/${slug}?division=U10&team=${rovers.id}`
+    const [{ data: centreBefore }, { data: linkBefore }, { data: rowsBefore }, { data: entriesBefore }] = await Promise.all([
+      anon.rpc('public_match_centre', { p_slug: slug }),
+      anon.rpc('public_team_link', { p_slug: slug }),
+      anon.from('competitions').select('id').eq('id', competitionId),
+      anon.from('competition_entries').select('id').eq('competition_id', competitionId),
+    ])
+    const pageBefore = await fetch(link, { cache: 'no-store' }).then((r) => r.text())
+    check(centreBefore === null && linkBefore === null && (rowsBefore ?? []).length === 0 && (entriesBefore ?? []).length === 0 && pageBefore.includes('Nothing here') && !pageBefore.includes(name),
+      'before Publish a stranger reaches nothing: no match centre, no team link, no row, and the address says "Nothing here"',
+      `before Publish — match centre ${JSON.stringify(centreBefore)?.slice(0, 60)}, team link ${JSON.stringify(linkBefore)?.slice(0, 60)}, rows ${rowsBefore?.length}, entries ${entriesBefore?.length}, page names it ${pageBefore.includes(name)}`)
+    const wizardText = await page.evaluate(() => document.body.innerText + [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).join(' '))
+    check(!(await page.$('[data-share-cards], [data-share-team], [data-qr]')) && !/\/c\/[a-z0-9-]+/.test(wizardText), 'and the wizard shows no link, no share text and no QR code before Publish')
+    {
+      // The links' own page, opened early by its address: nothing to share.
+      const early = await browser.newPage()
+      await early.setViewport({ width: 375, height: 812, deviceScaleFactor: 1 })
+      await early.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(signed.session)).toString('base64'), domain: 'localhost', path: '/' })
+      await early.goto(`${BASE}/competitions/${competitionId}/share`, { waitUntil: 'networkidle2', timeout: 60000 })
+      const none = await early.waitForSelector('[data-not-published]', { timeout: 30000 }).catch(() => null)
+      check(Boolean(none) && !(await early.$('[data-share-cards]')), 'the organiser opening the links page early is told they come once the draw is published')
+      await early.close()
+    }
+
+    // The fourth field, added from the sentence's own fix (a person who chose 4 at the venue taps the same once).
+    await tap('[data-fix="field"]')
+    await page.waitForFunction(() => document.querySelector('[data-preview-summary]')?.textContent.includes('4 fields'), { timeout: 60000 })
+    const summary = await page.$eval('[data-preview-summary]', (el) => el.textContent)
+    check(summary === '39 games · 4 fields', `one tap adds a field: ${summary}`, `after the fix: "${summary}"`)
+    const { count: previewed } = await admin.from('fixtures').select('id', { count: 'exact', head: true }).eq('competition_id', competitionId)
+    check(previewed === 0, 'a preview keeps no game', `${previewed} fixtures exist after a preview`)
+
+    // Youngest first is the default. What that costs on four fields is said, not hidden.
+    const orderNow = await page.$eval('[data-order]', (el) => el.dataset.order)
+    const firstRows = await page.evaluate(() => [...(document.querySelector('[data-slot]')?.querySelectorAll('[data-game]') ?? [])].map((e) => e.dataset.gameDivision))
+    const over = (await page.$('[data-does-not-fit]')) ? await page.$eval('[data-does-not-fit] p', (el) => el.textContent) : ''
+    const span4 = await page.$eval('[data-preview] section p.text-sm', (el) => el.textContent)
+    check(orderNow === 'youngest' && firstRows.includes('U8'), `the draw is youngest first by default — the U8s are in the 9:00 games (${firstRows.join(', ')})`, `order ${orderNow}, first games ${firstRows.join(', ')}`)
+    youngestSays = over || 'fits'
+    console.log(`  \x1b[2myoungest first on four fields: ${span4.trim()} — ${over || 'inside the finish'}\x1b[0m`)
+    const byField = await page.$$eval('[data-game]', (els) => els.length)
+    await snap('preview-by-field')
+
+    // The organiser's other choice: the order that ends the day soonest. One tap, and one back.
+    await tap('[data-order-chip="earliest"]', true)
+    await page.waitForFunction(() => document.querySelector('[data-order]')?.dataset.order === 'earliest', { timeout: 60000 })
+    const earliestSpan = await page.$eval('[data-preview] section p.text-sm', (el) => el.textContent)
+    check(!(await page.$('[data-does-not-fit]')) && (await page.$$eval('[data-game]', (els) => els.length)) === 39, `"Earliest finish" is one tap and the same 39 games fit: ${earliestSpan.trim()}`, `earliest finish: ${earliestSpan.trim()}, still too long ${Boolean(await page.$('[data-does-not-fit]'))}`)
+    earliestSays = earliestSpan.trim()
+    await snap('preview-earliest')
+    await tap('[data-order-chip="youngest"]', true)
+    await page.waitForFunction(() => document.querySelector('[data-order]')?.dataset.order === 'youngest', { timeout: 60000 })
+
+    await tap('[data-view="team"]', true)
+    await page.select('[data-team-pick]', rovers.id)
+    did(true)
+    await page.waitForFunction(() => document.querySelectorAll('[data-game]').length > 0 && document.querySelectorAll('[data-game]').length < 10)
+    const mine = await page.$$eval('[data-game]', (els) => els.map((e) => e.innerText.replace(/\n/g, ' ')))
+    check(byField === 39 && mine.length === 3 && mine.every((g) => g.includes('Rovers')), `the preview reads by field (39 games) and by team (Rovers: ${mine.length} group games)`, `by field ${byField}, Rovers ${JSON.stringify(mine)}`)
+    await snap('preview-by-team')
+    const publishButtons = await page.$$eval('button', (bs) => bs.filter((b) => /publish/i.test(b.textContent)).length)
+    check(publishButtons === 1, 'one Publish button')
+
+    // ------------------------------------------------------------ publish
+    await tap('[data-publish]')
+    await page.waitForSelector('[data-published]', { timeout: 60000 })
+    const elapsed = Date.now() - started
+    const landed = await page.evaluate(() => location.pathname + location.search)
+    await page.waitForSelector('[data-share-cards]', { timeout: 30000 })
+    check(landed === `/competitions/${competitionId}/share?published=1` && Boolean(await page.$('[data-open-tournament]')),
+      'Publish lands on "Published" with the links — the first time they are shown — and the way on', `landed on ${landed}`)
+    check((await page.evaluate((k) => localStorage.getItem(k), `squadroom.tournament-draft.${person.org}`)) === null, 'the draft is cleared once published')
+    console.log(`  \x1b[2m${person_actions} interactions a person makes (taps, pastes, one typed address); ${all_actions} with the suite's extra checks; the script took ${(elapsed / 1000).toFixed(1)} s\x1b[0m`)
+    check(person_actions <= 40, `${person_actions} interactions — comfortably under three minutes for a person`, `${person_actions} interactions is more than the 40 the brief allows`)
+    results.push({ who: person.who, person_actions, all_actions, seconds: elapsed / 1000 })
+
+    // ------------------------------------------------- the links, after Publish
+    const { data: live } = await admin.from('competitions').select('public_slug, published_at').eq('id', competitionId).single()
+    check(live.public_slug === slug && Boolean(live.published_at), `Publish made the public address /c/${live.public_slug}`, `after Publish: ${JSON.stringify(live)}`)
+    const divisionOrder = await page.$$eval('[data-share-division]', (els) => els.map((e) => e.dataset.shareDivision))
+    check(divisionOrder.join(', ') === 'U8, U10, U12', 'a card per division, youngest first', `share cards: ${divisionOrder.join(', ')}`)
+    await snap('published')
+    await page.evaluate(() => { const b = document.querySelector('[data-share-division="U10"] button[aria-expanded="false"]'); if (b) b.click() })
+    await page.waitForSelector('[data-share-division="U10"] [data-share-team]')
     // Joey's sentence, written out here rather than built by the app's own helper.
     const expected = `Rovers is in the U10s, Group ${rovers.group_label} at ${name}, ${day.label}. Tap to see your games and add your team: ${link}`
     const shown = await page.$eval('[data-share-division="U10"] [data-share-team="Rovers"]', (el) => el.dataset.shareText)
@@ -266,61 +390,7 @@ async function run(person, index) {
     await snap('share-qr')
     await page.keyboard.press('Escape')
     await page.waitForSelector('[data-qr-code]', { hidden: true })
-    const opened = await fetch(link)
-    const html = opened.status === 200 ? await opened.text() : ''
-    check(opened.status === 200 && html.includes('U10') && html.includes(name), 'the link opens the public page (200) with the tournament and its U10s, before any draw', `the link answered ${opened.status}`)
-    await next()
-
-    // ----------------------------------------------------------- 4. venue
-    await stepIs(4)
-    await page.waitForSelector('[data-address]')
-    await page.focus('[data-address]')
-    await page.keyboard.type(`${venueName}, 1 Test Street`)
-    did()
-    await tap('[data-fields-more]')
-    const fieldsNow = await page.$eval('[data-fields]', (el) => el.textContent)
-    check(fieldsNow === '3', 'fields start at 2; one tap makes 3', `fields read ${fieldsNow}`)
-    await snap('venue')
-    await next()
-
-    // --------------------------------------------------- preview, publish
-    await stepIs(5)
-    await page.waitForSelector('[data-preview]', { timeout: 60000 })
-    const short = await page.$('[data-does-not-fit]')
-    const said = short ? await page.$eval('[data-does-not-fit] p', (el) => el.textContent) : ''
-    check(/^The games run \d+ minutes past 3:00 pm\.$/.test(said), `on three fields the day is too short, said in one sentence: "${said}"`, `the fit sentence reads "${said}"`)
-    await snap('does-not-fit')
-    // The fourth field, added from the sentence's own fix (a person who chose 4 at the venue taps the same once).
-    await tap('[data-fix="field"]')
-    await page.waitForFunction(() => document.querySelector('[data-preview-summary]')?.textContent.includes('4 fields'), { timeout: 60000 })
-    const summary = await page.$eval('[data-preview-summary]', (el) => el.textContent)
-    check(summary === '39 games · 4 fields' && !(await page.$('[data-does-not-fit]')), `one tap adds a field and the draw fits: ${summary}`, `after the fix: "${summary}", still too long: ${Boolean(await page.$('[data-does-not-fit]'))}`)
-    const { count: previewed } = await admin.from('fixtures').select('id', { count: 'exact', head: true }).eq('competition_id', competitionId)
-    check(previewed === 0, 'a preview keeps no game', `${previewed} fixtures exist after a preview`)
-    const byField = await page.$$eval('[data-game]', (els) => els.length)
-    await snap('preview-by-field')
-    await tap('[data-view="team"]', true)
-    await page.select('[data-team-pick]', rovers.id)
-    did(true)
-    await page.waitForFunction(() => document.querySelectorAll('[data-game]').length > 0 && document.querySelectorAll('[data-game]').length < 10)
-    const mine = await page.$$eval('[data-game]', (els) => els.map((e) => e.innerText.replace(/\n/g, ' ')))
-    check(byField === 39 && mine.length === 3 && mine.every((g) => g.includes('Rovers')), `the preview reads by field (39 games) and by team (Rovers: ${mine.length} group games)`, `by field ${byField}, Rovers ${JSON.stringify(mine)}`)
-    await snap('preview-by-team')
-    const publishButtons = await page.$$eval('button', (bs) => bs.filter((b) => /publish/i.test(b.textContent)).length)
-    check(publishButtons === 1, 'one Publish button')
-    await tap('[data-publish]')
-    await page.waitForSelector('[data-published]', { timeout: 60000 })
-    const elapsed = Date.now() - started
-    const landed = await page.evaluate(() => location.pathname + location.search)
-    check(landed === `/competitions/${competitionId}/share?published=1` && Boolean(await page.$('[data-share-cards]')) && Boolean(await page.$('[data-open-tournament]')),
-      'Publish lands on the tournament\'s "Published" with the links again and the way on', `landed on ${landed}`)
-    await snap('published')
-    check((await page.evaluate((k) => localStorage.getItem(k), `squadroom.tournament-draft.${person.org}`)) === null, 'the draft is cleared once published')
     check(errors.length === 0, 'no script error on any step', `page errors: ${errors.join(' | ')}`)
-
-    console.log(`  \x1b[2m${person_actions} interactions a person makes (taps, pastes, one typed address); ${all_actions} with the suite's extra checks; the script took ${(elapsed / 1000).toFixed(1)} s\x1b[0m`)
-    check(person_actions <= 40, `${person_actions} interactions — comfortably under three minutes for a person`, `${person_actions} interactions is more than the 40 the brief allows`)
-    results.push({ who: person.who, person_actions, all_actions, seconds: elapsed / 1000 })
 
     // ------------------------------------------------- what was published
     const { data: entries } = await admin.from('competition_entries').select('id, display_name, division, group_label').eq('competition_id', competitionId)
@@ -354,16 +424,46 @@ async function run(person, index) {
         `${division}: groups of ${n.join('/')}, then two semi-finals and a final`, `${division}: groups ${n.join('/')}, finals "${rounds}"`)
     }
     const local = (iso) => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: '2-digit', minute: '2-digit', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso)).reduce((o, p) => ({ ...o, [p.type]: p.value }), {})
+    const hm = (ms) => { const p = local(new Date(ms).toISOString()); return `${p.hour}:${p.minute}` }
     const firstAt = local(games.map((g) => g.starts_at).sort()[0])
-    const lastEnd = local(new Date(Math.max(...games.map((g) => span(g)[1]))).toISOString())
-    check(`${firstAt.year}-${firstAt.month}-${firstAt.day} ${firstAt.hour}:${firstAt.minute}` === `${day.key} 09:00` && `${lastEnd.hour}:${lastEnd.minute}` <= '15:00',
-      `the first kick-off is 9:00 on the day and the last whistle ${lastEnd.hour}:${lastEnd.minute}, inside the finish`, `first ${JSON.stringify(firstAt)}, last end ${lastEnd.hour}:${lastEnd.minute}`)
+    const lastEnd = hm(Math.max(...games.map((g) => span(g)[1])))
+    check(`${firstAt.year}-${firstAt.month}-${firstAt.day} ${firstAt.hour}:${firstAt.minute}` === `${day.key} 09:00`, 'the first kick-off is 9:00 on the day', `first ${JSON.stringify(firstAt)}`)
+
+    // Youngest first, in the times that were kept: each age group kicks off, finishes its
+    // groups and plays its final no later than the next one up — and the U8s have the 9:00.
+    const when = (division, pick) => pick(games.filter((g) => g.division === division))
+    const firstKick = (d) => when(d, (gs) => Math.min(...gs.map((g) => span(g)[0])))
+    const lastGroup = (d) => when(d, (gs) => Math.max(...gs.filter((g) => g.stage === 'group').map((g) => span(g)[0])))
+    const finalAt = (d) => when(d, (gs) => span(gs.find((g) => g.round === 'Final'))[0])
+    const ages = Object.keys(TEAMS)
+    const rising = (f, strict) => ages.every((d, i) => i === 0 || (strict ? f(ages[i - 1]) < f(d) : f(ages[i - 1]) <= f(d)))
+    const told = ages.map((d) => `${d} ${hm(firstKick(d))}–${hm(lastGroup(d))}, final ${hm(finalAt(d))}`).join(' · ')
+    check(hm(firstKick('U8')) === '09:00' && rising(firstKick, false) && rising(lastGroup, true) && rising(finalAt, true),
+      `youngest first in the drawn times — ${told}`, `not youngest first: ${told}`)
+    // Game lengths are as they were, and what the day costs with the youngest first is said as it is.
+    const lengths = ages.map((d) => `${d} ${[...new Set(games.filter((g) => g.division === d).map((g) => g.duration_mins))].join('/')}`).join(', ')
+    check(lengths === 'U8 20, U10 25, U12 25', `game lengths are unchanged: ${lengths} minutes`, `game lengths: ${lengths}`)
+    const overBy = Math.max(0, (Math.max(...games.map((g) => span(g)[1])) - new Date(games.map((g) => g.starts_at).sort()[0]).getTime()) / 60000 - 360)
+    check(youngestSays === (overBy > 0 ? `The games run ${overBy} minutes past 3:00 pm.` : 'fits'),
+      `the last whistle is ${lastEnd}${overBy > 0 ? ` — ${overBy} minutes past the 3:00 finish, exactly as the preview said before Publish` : ', inside the finish'}`,
+      `the last whistle is ${lastEnd} but the preview said "${youngestSays}"`)
+    finish.push({ who: person.who, lastEnd, overBy, earliest: earliestSays })
     const { data: venue } = await admin.from('venues').select('id, address').eq('academy_id', person.org).eq('name', venueName).maybeSingle()
     const { count: pitches } = await admin.from('pitches').select('id', { count: 'exact', head: true }).eq('venue_id', venue?.id ?? '00000000-0000-0000-0000-000000000000')
     check(Boolean(venue) && pitches === 4, 'the venue is saved for next time with its four fields', `venue ${JSON.stringify(venue)}, ${pitches} pitches`)
-    const { data: centre } = await anon.rpc('public_match_centre', { p_slug: comp.public_slug })
-    const after = await fetch(link)
-    check(after.status === 200 && JSON.stringify(centre ?? '').includes('Semi-final 1'), 'the public page now carries the draw, finals included', `public page ${after.status}`)
+    const { data: centre } = await anon.rpc('public_match_centre', { p_slug: slug })
+    const { data: teamLink } = await anon.rpc('public_team_link', { p_slug: slug })
+    check(JSON.stringify(centre ?? '').includes('Semi-final 1') && teamLink?.team_links === true, 'after Publish the public read carries the draw, finals included, and the team links')
+    // The page is cached for a minute outside dev, and this suite asked for the address before it existed.
+    let after = 0
+    let html = ''
+    for (const end = Date.now() + 80000; Date.now() < end; await sleep(4000)) {
+      const res = await fetch(link, { cache: 'no-store' })
+      after = res.status
+      html = await res.text()
+      if (html.includes(name)) break
+    }
+    check(after === 200 && html.includes('U10') && html.includes(name), 'and the shared link opens the public page with the tournament and its U10s', `the link answered ${after}, names it ${html.includes(name)}`)
     const { error: again } = await signed.client.rpc('tournament_wizard', { p_draft: { competition_id: competitionId, organiser_id: person.org, name, days: [{ date: day.key, start: '09:00', finish: '15:00' }], divisions: [] }, p_action: 'save' })
     check(Boolean(again) && /published/i.test(again.message), 'a published tournament is not rewritten by the wizard', `a save after publishing: ${again?.message ?? 'allowed'}`)
   } catch (e) {
@@ -375,6 +475,7 @@ async function run(person, index) {
 }
 
 const results = []
+const finish = []
 try {
   // The classic form is what everyone else still gets.
   head('with the switch off')
@@ -399,6 +500,51 @@ try {
   }
 
   for (const [i, person] of PEOPLE.entries()) await run(person, i)
+
+  // ------------------------------------------------------- the nightly tidy-up
+  head('the nightly tidy-up (0331): unpublished drafts untouched for 14 days')
+  {
+    const organiser = await signInBoth(admin, PEOPLE[0].email)
+    const draft = (label) => ({ organiser_id: PEOPLE[0].org, name: `${TAG} ${label}`, days: [{ date: day.key, start: '09:00', finish: '15:00' }],
+      divisions: [{ name: 'U9', format: 'round_robin', game_mins: 20, groups: [['Reds', 'Blues', 'Greens']] }], venue: { name: `${TAG} Sweep Park` }, fields: 1 })
+    const make = async (label, action) => {
+      const { data, error } = await organiser.client.rpc('tournament_wizard', { p_draft: draft(label), p_action: action })
+      if (error) bad(`could not make "${label}": ${error.message}`)
+      return data?.competition_id ?? null
+    }
+    const old = await make('Draft 15 Days', 'save')
+    const young = await make('Draft 13 Days', 'preview')
+    const { data: published } = await admin.from('competitions').select('id').like('name', `${TAG} % Gala Day`).not('published_at', 'is', null)
+    const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString()
+    if (old && young) {
+      await admin.from('competitions').update({ wizard_touched_at: daysAgo(15) }).eq('id', old)
+      await admin.from('competitions').update({ wizard_touched_at: daysAgo(13) }).eq('id', young)
+      // A published tournament is never a draft, however long ago the wizard touched it.
+      for (const p of published ?? []) await admin.from('competitions').update({ wizard_touched_at: daysAgo(60) }).eq('id', p.id)
+      if (!process.env.SUPABASE_ACCESS_TOKEN) {
+        console.log('  no SUPABASE_ACCESS_TOKEN: the tidy-up cannot be asked from here (test-rls 343 proves it in the database)')
+      } else {
+        // The dry run first: exactly what tonight's run would remove. Anything in it that this suite did
+        // not make is somebody's real draft — say so and remove nothing.
+        const would = await runSql('select id, name from app_private.wizard_drafts_to_sweep()')
+        const strangers = would.filter((r) => !r.name.includes(TAG))
+        check(would.some((r) => r.id === old) && !would.some((r) => r.id === young) && !(published ?? []).some((p) => would.some((r) => r.id === p.id)),
+          'the dry run lists the 15-day-old draft, and neither the 13-day-old one nor a published tournament', `the dry run: ${JSON.stringify(would)}`)
+        if (strangers.length > 0) {
+          bad(`the tidy-up would also remove ${strangers.length} draft(s) this suite did not make (${strangers.map((r) => r.name).join(', ')}) — not run`)
+        } else {
+          const [{ removed }] = await runSql('select app_private.sweep_wizard_drafts() as removed')
+          const { data: left } = await admin.from('competitions').select('id').in('id', [old, young, ...(published ?? []).map((p) => p.id)])
+          const { count: orphans } = await admin.from('competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', old)
+          const { count: kept } = await admin.from('competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', young)
+          const here = new Set((left ?? []).map((r) => r.id))
+          check(removed === 1 && !here.has(old) && orphans === 0, 'the tidy-up removes the 15-day-old unpublished draft, its teams with it', `removed ${removed}; the old draft is ${here.has(old) ? 'still there' : 'gone'}, ${orphans} of its teams left`)
+          check(here.has(young) && kept === 3, 'it leaves the 13-day-old draft and its three teams', `the 13-day-old draft is ${here.has(young) ? 'there' : 'GONE'} with ${kept} teams`)
+          check((published ?? []).length === PEOPLE.length && (published ?? []).every((p) => here.has(p.id)), `and both published tournaments, though the wizard last touched them 60 days ago`, `published left: ${(published ?? []).filter((p) => here.has(p.id)).length} of ${(published ?? []).length}`)
+        }
+      }
+    }
+  }
 } finally {
   await browser.close()
   head('leaving the demo as it was')
@@ -410,4 +556,5 @@ try {
 
 console.log('')
 for (const r of results) console.log(`  ${r.who}: ${r.person_actions} interactions for a person (${r.all_actions} driven), ${r.seconds.toFixed(1)} s by script`)
+for (const f of finish) console.log(`  ${f.who}: youngest first on four fields the last whistle is ${f.lastEnd}${f.overBy > 0 ? ` (${f.overBy} minutes past 3:00)` : ''}; with "Earliest finish" the day reads ${f.earliest}`)
 console.log(process.exitCode ? `\n\x1b[31m  failed\x1b[0m (${passed} passed)` : `\n\x1b[32m  all ${passed} checks pass\x1b[0m`)

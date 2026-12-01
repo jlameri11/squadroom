@@ -23,6 +23,12 @@
 //      network cut is kept and sent when the signal returns; after the last
 //      group game the Final shows the two real teams.
 //
+//   0. first, the order Joey set on 1 Dec 2026 — "No link goes out before
+//      the draw exists": a tournament the wizard has saved and previewed has
+//      no public address, its team link opens "Nothing here" for a stranger
+//      and the database answers nothing; after Publish the same link opens on
+//      the team.
+//
 // Everything made here is removed: the tournament, the coach's club and
 // squad, the two accounts, the organiser's notifications.
 import { createClient } from '@supabase/supabase-js'
@@ -131,6 +137,52 @@ const followed = { 'squadroom.follow': JSON.stringify({ [SLUG]: E.Lions }) }
 
 let coach = null, other = null, asCoach = null
 try {
+  // ---------------------------------------------------------------- 0
+  head('0. No link before the draw exists (Joey, 1 Dec 2026): a wizard\'s tournament before and after Publish')
+  {
+    const DRAFT_SLUG = 'tournlink-draft'
+    const draft = { organiser_id: SPL, name: `${TAG} Draft`, days: [{ date: today, start: '09:00', finish: '15:00' }],
+      divisions: [{ name: 'U10', format: 'round_robin', game_mins: 20, groups: [[`${TAG} Reds`, `${TAG} Blues`, `${TAG} Greens`]] }], venue: { name: `${TAG} Park` }, fields: 1 }
+    const { data: saved, error: saveErr } = await organiser.client.rpc('tournament_wizard', { p_draft: draft, p_action: 'preview' })
+    if (saveErr) bad(`the wizard would not save: ${saveErr.message}`)
+    else {
+      const id = saved.competition_id
+      const reds = saved.divisions[0].entries.find((e) => e.name === `${TAG} Reds`).id
+      const teamLink = `/c/${DRAFT_SLUG}?division=U10&team=${reds}`
+      const { data: row } = await admin.from('competitions').select('public_slug, published_at').eq('id', id).single()
+      check(saved.slug === null && row.public_slug === null && row.published_at === null && saved.preview.games.length === 3, 'saved and previewed (three games drawn, none kept): no public address, not published', JSON.stringify({ slug: saved.slug, row }))
+      const [{ data: c0 }, { data: l0 }, { data: h0 }] = await Promise.all([
+        anon.rpc('public_match_centre', { p_slug: DRAFT_SLUG }), anon.rpc('public_team_link', { p_slug: DRAFT_SLUG }),
+        anon.from('competition_entries').select('id').eq('id', reds),
+      ])
+      check(c0 === null && l0 === null && (h0 ?? []).length === 0, 'a stranger asking the database by the address it will have gets nothing — no match centre, no team link, no team')
+      const before = await open(teamLink)
+      const says = await text(before.page)
+      check(/Nothing here/.test(says) && !says.includes(TAG) && !(await before.page.$('[data-team-header], [data-follow], [data-claim], [data-public-fixture]')), 'and the team\'s link, typed in before Publish, opens "Nothing here" — no Follow, no "This is my team"', says.slice(0, 160))
+      await before.context.close()
+      const ics = await fetch(`${BASE}/c/${DRAFT_SLUG}/calendar/${reds}.ics`)
+      check(ics.status === 404, 'nor is there a calendar file', `calendar answered ${ics.status}`)
+
+      const { data: pub, error: pubErr } = await organiser.client.rpc('tournament_wizard', { p_draft: { ...draft, competition_id: id }, p_action: 'publish' })
+      if (pubErr) bad(`the wizard would not publish: ${pubErr.message}`)
+      else {
+        check(pub.slug === DRAFT_SLUG && pub.published === true, `Publish makes the address: /c/${pub.slug}`, JSON.stringify({ slug: pub.slug }))
+        const { data: c1 } = await anon.rpc('public_match_centre', { p_slug: DRAFT_SLUG })
+        check(Boolean(c1) && JSON.stringify(c1).includes(`${TAG} Reds`), 'the public read now answers, with the draw on it')
+        // The page is cached for a minute outside dev, and it was asked for before the address existed.
+        const shown = await until(async () => {
+          const after = await open(teamLink)
+          const there = Boolean(await after.page.$(`[data-team-header="${reds}"]`)) && Boolean(await after.page.$(`[data-follow="${reds}"]`))
+          await after.context.close()
+          return there || null
+        }, 80000, 5000)
+        check(Boolean(shown), 'and the same link opens on the team, with Follow')
+      }
+      await admin.from('competitions').delete().eq('id', id)
+      await admin.from('venues').delete().eq('academy_id', SPL).eq('name', `${TAG} Park`)
+    }
+  }
+
   // ---------------------------------------------------------------- 1
   head('1. A parent with no account: follow, games, ladder, calendar')
   {

@@ -7,26 +7,27 @@ import { createClient } from '@/lib/supabase/client'
 import { useCurrentOrg, type CurrentOrg } from '@/lib/use-current-org'
 import { count } from '@/lib/plural'
 import {
-  STEPS, clearDraft, datesLabel, draftStarted, emptyDraft, loadDraft, saveDraft, suggestName, teamCount, toPayload,
+  PREVIEW_STEP, STEPS, clearDraft, datesLabel, draftStarted, emptyDraft, loadDraft, saveDraft, suggestName, teamCount, toPayload,
   type Draft, type WizardResult,
 } from './lib'
 import { StepDates } from './step-dates'
 import { StepDivisions } from './step-divisions'
 import { StepVenue } from './step-venue'
-import { ShareCards } from './share-cards'
 import { PreviewStep } from './preview'
 
 /**
  * A tournament in four steps (the simplicity rebuild, Part 2; Joey, 30 Nov
- * 2026): dates → divisions & teams → share → venue, then the draw built by
- * itself, a preview and one Publish. One question a screen, Back and Next
- * along the bottom, a bar that says how far along.
+ * 2026; reordered 1 Dec 2026): dates → divisions & teams → venue → the draw
+ * built by itself and previewed, then one Publish, and only then the links.
+ * "No link goes out before the draw exists." One question a screen, Back and
+ * Next along the bottom, a bar that says how far along.
  *
  * The draft is the browser's (lib.ts), written on every change. The
- * database hears of it twice: at Share, which needs the public link
- * (tournament_wizard 'save' makes the competition, its divisions and its
- * teams), and at Preview ('preview' builds the whole draw and keeps none of
- * it). Publish is the first time a game is kept.
+ * database first hears of it at Preview (tournament_wizard 'preview' makes
+ * the competition, its divisions and its teams, builds the whole draw and
+ * keeps none of it). Publish is the first time a game is kept and the first
+ * time anything is public: the address is made there (0330), and the links
+ * are where Publish lands (share-screen.tsx).
  */
 export function TournamentWizard({ onLeague }: { onLeague: () => void }) {
   const org = useCurrentOrg()
@@ -44,7 +45,6 @@ function WizardFor({ org, onLeague }: { org: CurrentOrg; onLeague: () => void })
   const [found] = useState(() => loadDraft(org.id))
   const [asking, setAsking] = useState(() => Boolean(found && draftStarted(found)))
   const [draft, setDraft] = useState<Draft>(() => (found && draftStarted(found) ? found : { ...emptyDraft(org.id), name: suggestName(org.name, []) }))
-  const [saved, setSaved] = useState<WizardResult | null>(null)
   const [previewed, setPreviewed] = useState<WizardResult | null>(null)
   const [publishing, setPublishing] = useState(false)
   // Published and on the way to the next page: the draft is gone and must not be written back.
@@ -61,7 +61,6 @@ function WizardFor({ org, onLeague }: { org: CurrentOrg; onLeague: () => void })
   /** A change to what the tournament IS: what the database last heard is stale. */
   const change = useCallback((patch: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...patch }))
-    setSaved(null)
     setPreviewed(null)
     setError(null)
   }, [])
@@ -82,8 +81,7 @@ function WizardFor({ org, onLeague }: { org: CurrentOrg; onLeague: () => void })
     }
     const result = out.result
     // The competition exists from here on: the draft remembers which one.
-    setDraft((now) => ({ ...now, competition_id: result.competition_id, slug: result.slug }))
-    setSaved(result)
+    setDraft((now) => ({ ...now, competition_id: result.competition_id }))
     if (action === 'preview') setPreviewed(result)
     if (action === 'publish') {
       clearDraft(d.organiser_id)
@@ -100,28 +98,25 @@ function WizardFor({ org, onLeague }: { org: CurrentOrg; onLeague: () => void })
     taken('publish', draft, await ask('publish', draft))
   }
 
-  // Share needs the link and each team's id; Preview needs the draw. Asked
-  // for on arriving at the step — after Next, after a reload, after a fix.
-  // Guarded by what is being fetched (running), never by a flag a cleanup
-  // flips: in development React runs an effect twice, and the first save
-  // must not be made twice or thrown away.
-  const step = draft.step
-  const waiting = !asking && !error && ((step === 2 && !saved) || (step === 4 && !previewed))
+  // Preview needs the draw. Asked for on arriving at the step — after Next,
+  // after a reload, after a fix. Guarded by what is being fetched (running),
+  // never by a flag a cleanup flips: in development React runs an effect
+  // twice, and the first save must not be made twice or thrown away.
+  const step = Math.min(draft.step, PREVIEW_STEP)
+  const waiting = !asking && !error && step === PREVIEW_STEP && !previewed
   useEffect(() => {
     if (!waiting || leaving || running.current) return
     running.current = true
-    const action: Action = step === 2 ? 'save' : 'preview'
     ;(async () => {
-      const out = await ask(action, draft)
-      taken(action, draft, out)
+      const out = await ask('preview', draft)
+      taken('preview', draft, out)
     })()
-  }, [waiting, leaving, step, draft, taken])
+  }, [waiting, leaving, draft, taken])
 
   async function startAgain() {
-    // A draft that reached Share made a competition nobody has published: it goes with the draft.
+    // A draft that reached Preview made a competition nobody has published (and nobody else can see): it goes with the draft.
     if (draft.competition_id) await createClient().from('competitions').delete().eq('id', draft.competition_id)
     clearDraft(org.id)
-    setSaved(null)
     setPreviewed(null)
     setError(null)
     setDraft({ ...emptyDraft(org.id), name: suggestName(org.name, []) })
@@ -147,17 +142,15 @@ function WizardFor({ org, onLeague }: { org: CurrentOrg; onLeague: () => void })
   const ready = [
     draft.dates.length > 0 && draft.name.trim().length >= 2 && draft.finish > draft.start,
     draft.divisions.length > 0 && draft.divisions.every((d) => teamCount(d) >= 2),
-    Boolean(saved),
     Boolean(draft.venue.id || (draft.venue.name ?? '').length >= 2),
     Boolean(previewed?.preview),
   ][step]
   const hint = [
     draft.dates.length === 0 ? 'Tap a day' : draft.finish <= draft.start ? 'Finish is after start' : '',
     draft.divisions.length === 0 ? 'Tap an age group' : draft.divisions.some((d) => teamCount(d) < 2) ? `${draft.divisions.find((d) => teamCount(d) < 2)?.name} needs two teams` : '',
-    '', draft.venue.id || (draft.venue.name ?? '').length >= 2 ? '' : 'Pick a venue', '',
+    draft.venue.id || (draft.venue.name ?? '').length >= 2 ? '' : 'Pick a venue', '',
   ][step]
-  const titles = ['When is it?', 'Who is playing?', 'Send the links', 'Where is it?', 'The draw']
-  const when = datesLabel(draft.dates)
+  const titles = ['When is it?', 'Who is playing?', 'Where is it?', 'The draw']
 
   return (
     <>
@@ -172,11 +165,8 @@ function WizardFor({ org, onLeague }: { org: CurrentOrg; onLeague: () => void })
 
         {step === 0 && <StepDates draft={draft} orgName={org.name} change={change} />}
         {step === 1 && <StepDivisions draft={draft} change={change} />}
-        {step === 2 && (saved && draft.slug
-          ? <ShareCards name={draft.name.trim()} when={when} slug={draft.slug} divisions={saved.divisions} />
-          : !error && <Working label="Making the links…" />)}
-        {step === 3 && <StepVenue draft={draft} change={change} />}
-        {step === 4 && (previewed?.preview
+        {step === 2 && <StepVenue draft={draft} change={change} />}
+        {step === PREVIEW_STEP && (previewed?.preview
           ? <PreviewStep draft={draft} preview={previewed.preview} divisions={previewed.divisions} timezone={previewed.timezone} change={change} />
           : !error && <Working label="Building the draw…" />)}
 
@@ -197,7 +187,7 @@ function WizardFor({ org, onLeague }: { org: CurrentOrg; onLeague: () => void })
           {step > 0 && (
             <button type="button" onClick={() => go(step - 1)} disabled={waiting || publishing} className="min-h-13 flex-none rounded-xl border px-5 py-3.5 text-base font-semibold disabled:opacity-50" style={{ borderColor: 'var(--line)' }} data-back>Back</button>
           )}
-          {step < 4 ? (
+          {step < PREVIEW_STEP ? (
             <button type="button" onClick={() => go(step + 1)} disabled={!ready || waiting} className="min-h-13 flex-1 rounded-xl px-5 py-3.5 text-base font-semibold text-brand-ink disabled:opacity-40" style={{ background: 'var(--brand)' }} data-next>
               {!ready && hint ? hint : 'Next'}
             </button>
@@ -212,10 +202,10 @@ function WizardFor({ org, onLeague }: { org: CurrentOrg; onLeague: () => void })
   )
 }
 
-type Action = 'save' | 'preview' | 'publish'
+type Action = 'preview' | 'publish'
 type Answer = { result?: WizardResult; error?: string }
 
-/** One request for the whole draft: tournament_wizard (0313). */
+/** One request for the whole draft: tournament_wizard (0313, 0330). */
 async function ask(action: Action, d: Draft): Promise<Answer> {
   const { data, error } = await createClient().rpc('tournament_wizard', { p_draft: toPayload(d), p_action: action })
   if (error || !data) return { error: error?.message }

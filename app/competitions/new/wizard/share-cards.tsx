@@ -9,8 +9,9 @@ import { tournamentWords, type SavedDivision } from './lib'
 type Sharing = { title: string; text: string; link: string }
 
 /**
- * Step 3, and the same cards again after publishing: each division's link,
- * and for each team the text ready to send — "[Team] is in the U10s, Group A
+ * The links, shown only once the tournament is published (Joey, 1 Dec 2026:
+ * "No link goes out before the draw exists"): each division's link, and for
+ * each team the text ready to send — "[Team] is in the U10s, Group A
  * at [Tournament], [date]. Tap to see your games and add your team: [link]"
  * (lib/share/tournament-link.ts, the one shape the public page reads).
  * Copy, Share (the phone's own sheet where there is one, else WhatsApp, a
