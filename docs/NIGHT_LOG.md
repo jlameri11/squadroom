@@ -6,6 +6,105 @@ every item on it is something no amount of building can get past.
 
 ---
 
+**Session log.** 1 Dec 2026 (Tue) evening into 2 Dec (Wed), Sydney — **the
+lean app is on for everyone, and deployed.** Joey answered the open questions
+of the simplicity rebuild (`docs/SIMPLICITY.md`, "What Joey decided") and said:
+"Run the full suite until green, deploy, check-live, log it, commit and push."
+
+What was decided and built:
+
+1. **Lean on for everyone** (0321). Every phone shows the lean app with no
+   choice made; `?simple=off` on any page is the per-phone hatch back to the
+   old layout (`?simple=on` returns). **One list of features now**: a feature
+   outside the core is on once a club added it, on the screen and in the
+   database's own gate (`app_private.feature_on`) alike — it was screen-only
+   before. The old names (`features_off`, `set_feature`) answer from the same
+   list, so a phone still running last week's screens agrees. Settings →
+   Features is now More → Add features. NRIFA and the SPL have added nothing.
+2. **Claims**: the organiser keeps seeing the claimer's name and email. No change.
+3. **Two-step** (0324): a club founded by claiming one team is not asked for
+   a code while it has one active team and one owner or admin; a second of
+   either and it is asked like any club. Counted live, so a club that shrinks
+   back is exempt again. Also closed on the way (0322): an owner could switch
+   a club's two-step requirement off by updating the club's row directly.
+4. **Followers get phone pushes with no account** (0327–0328): "Get
+   notifications" on a team's link subscribes the browser; a new time, a new
+   field, called off, back on, and full time each send one line with team
+   names only. The members' sender sends them. Sign-in stays as a small link.
+5. **The tournament is Dates → Teams → Venue → Preview → Publish → Share
+   links** (0330–0332). Nothing public exists before Publish — no slug, no
+   page, no link. Unpublished drafts untouched for 14 days are removed at
+   4:40 am (pg_cron `sweep-wizard-drafts`); its dry run on dev was empty.
+6. **The youngest play first** by default; game lengths untouched. **With
+   that, the proof case (U8/U10/U12, 6/8/10 teams, four fields) ends at
+   3:25 pm, not 2:20 pm** — the preview says "25 minutes past 3:00 pm" before
+   Publish and offers an "Earliest finish" chip, which gives 2:20 pm back. The
+   proof case is 15 things to do (was 17).
+7. **Program registrations on Home** (left to Claude): unchanged — the row
+   opens the registration, where a squad or place is chosen. Nothing built.
+
+The older suites: the first full run against the lean default had twelve
+suites reading the old layout (the Admin hub's rows, the old Home's tiles and
+"Needs you", the features screen). Each is rewritten to prove the same thing
+in the lean app, none by flipping to the hatch. Rewriting them found things
+the lean app had lost, all fixed before the deploy:
+
+- More → Discipline and More → Referees opened the wrong tab (the tab was
+  chosen before the club's features had arrived).
+- Waiting **role requests** were on no lean screen: now a line in the owner
+  Home's Registrations block and a row under More while one waits.
+- The **two-step reminder** for a club from before the rule went with the
+  Admin hub: now one line at the top of More, for the owner.
+- A **coach** had no route to the families waiting on them or to Programs: now
+  rows under More (Registrations only while someone waits).
+- A **President or Treasurer by club role** (not a staff membership) had no
+  route to the money: More now offers Collect payments and Message the club
+  to the seat that runs that area.
+- A league's More rows pointed at the competitions list for a moment before
+  they knew the competition: the list waits.
+
+How the suites see features now: the demo clubs have added none, so `npm run
+test:all` lends every feature to every organisation for the run and takes
+back exactly what it lent (it did: 0 rows after the run); the lean suites
+clear the list for themselves (`scripts/_extras.mjs`). To run one suite on
+its own with the features there: `npm run test:all -- <name>`.
+
+The full suite, three runs:
+- Run 1 (to find the stale suites, with three agents building beside it):
+  20 not passing — twelve stale suites, the rest noise from the parallel work.
+- Run 2, alone: 184 suites, 3 not passing, each a test fault — `features`
+  closed its page before the tap's request left; `league-season` fails when
+  the draw's rotation puts its played game in the round it washes out (it
+  follows random ids; the washout takes round 3 then); `screens` one page
+  timeout, passes alone.
+- **Run 3: 184 suites, 4,668 assertions, all passing.** test-rls: 280 checks.
+  Auth limits back to strict (30/30/150).
+
+Not exercised, plainly:
+- **No real phone and no real push service** for the follower pushes: what
+  is sent is proven on the queue and through the sender with a recording
+  stand-in. Whether an iPhone's Add to Home Screen opens the team (not
+  sign-in) is unverified.
+- The nightly sweep firing by itself (only the function it calls was run).
+- Nobody timed a person through the wizard; drag with a finger; the phone's
+  share sheet — as before.
+
+For Joey to know:
+- **Two older suites used to sign in as joeylameri@outlook.com** (to read
+  NRIFA as its owner; one added a membership and removed it). One of them was
+  run once tonight in that old form before it was rewritten — read-only,
+  nothing enrolled, nothing pressed. All now use the demo owner.
+- Things the lean app does differently that someone may miss: a squad's
+  division table is on its games (Fixtures → a game), no longer on the squad
+  page; More does not name the organisation it acts on (Home's bar does);
+  switching hat or organisation is two taps, not one.
+- The two-step exemption is live-counted; say if a club that grew should stay
+  asked forever. Settings → Club still reads "Required" for an exempt club.
+
+Stopped 2 Dec, about 1:30 am: finished and deployed.
+
+---
+
 **Session log.** 30 Nov 2026 (Mon), Sydney, afternoon and evening — **the
 simplicity rebuild** (Joey, 30 Nov: "ease and simplicity is the product's main
 goal… too busy, even for parents"). **Built behind a switch, NOT deployed —
@@ -1215,6 +1314,7 @@ Exact steps are in NEEDS JOEY below.
 
 | Date | What | Outcome |
 |---|---|---|
+| 2 Dec 2026 (Wed), about 1:25 am Sydney | **The lean app, on for everyone** (Joey, 1 Dec: "Lean app ON for everyone now… deploy"): the simplicity rebuild of 30 Nov (four tabs, three-block Home, More, Add features, the tournament wizard, team links, claims, one-tap scores) plus 1 Dec's decisions — one list of features in the database (0321), two-step not switched off by a direct write (0322), the claimed-club two-step exemption (0324), follower pushes with no account (0327–0328), the wizard reordered with nothing public before Publish, youngest first and the nightly sweep (0330–0332), and the routes the lean app had lost (role requests, the two-step reminder, a coach's registrations and Programs, a committee seat's money) | **DEPLOYED** — `npm run deploy:prod` at `ef8d4a9`. Full suite first: 184 suites, 4,668 assertions, all passing (third run; the two before had test faults only). `check-live` green: Home, sign-in, probe, the match centre, the stylesheet, the President's Home at 375px (the lean Home, 421 characters). |
 | 30 Nov 2026 (Mon), about 12:40 pm Sydney | Everything since 26 Nov: **the security pass** (0293 → 0297 were already on the database; this puts out the route fixes — the team-join takeover, two-step codes shown only to a demo sign-in, code guessing counted once, the two-step wall on contacts, payouts, refunds and entry fees, the link-preview and export hardening, the retired sign-in-link route, the baseline CSP; `docs/SECURITY_REVIEW.md`) and **the usability pass** (0298 → 0300, 0304 → 0306: the league organiser's Home, Fixtures and Admin, Owner Admin and "Waiting on you", the Settings menu, "Going to all training", money and plain words, chat order, the Team tab opening on your own squads). Joey said "deploy" on Monday morning | **DEPLOYED** — `npm run deploy:prod` at `6929022`. Full suite first: 179 suites, 4,121 assertions, one not passing — `push-wake` "woke -1 times", the test counting a rolling ten-minute list by length; it now counts new call ids and passes alone (three runs). `check-live` green: Home, sign-in, probe, the match centre, the stylesheet, the President's Home at 375px. Checked on the live site: `/api/auth/send-link` answers 410, the CSP header is sent. The suite was not run a second time in full after the test fix. |
 | 26 Nov 2026 (Thu), 10:55 pm Sydney | The security fix and what followed the 25 Nov deploy: **Next.js 16.4.3 → 16.4.6** (seven moderate advisories), **Home seeds its layout from a cached answer** (the regression the 25 Nov deploy carried: only the two default sections showed when the layout was cached), 0291 (no answer to a called-off game) and 0292 (a new season keeps who runs it) were already on the database | **Deployed** — commit e2ecbb1 by `npm run deploy:prod` at Joey's word, after a full suite of 178 suites, 4,045 assertions, all passing. Bundle scan clean. check-live: / and /signin 200, the public match centre renders from the database, styled, the President's Home fits 375px. Joey's standing OK from this date: deploy after any fix once the suite is green (never at weekends). The upgrade's telemetry report and config flag were skipped, as told. |
 | 25 Nov 2026 (Wed), 2:24 pm Sydney | Everything since 11 Nov: 0257 → 0290 — the two-week simulation campaign and what it fixed (0276–0286: the draw, results, finals, the rollover, past seasons and head to head, one answer a child, off means off, a squad is not deleted, squad chat photos), PlayFootball first (0284), NRIFA and the SPL as separate organisations, league setup in thirty minutes (0287), the Treasurer's money routes (0288), a manager's past seasons (0289), scripts may delete squads (0290), the game page follows fresh answers, lint clean; the demo's SPL Season 4 | **Deployed** — commit c3af2e6 by `npm run deploy:prod` (Joey's call, 24 Nov: the simulation clean at seed 8; a few test-housekeeping items open). Bundle scan clean. check-live: / and /signin 200, probe round trips ≈ 680 ms (us-east-2), the public match centre renders SPL Season 4, the President's Home fits 375px. |
