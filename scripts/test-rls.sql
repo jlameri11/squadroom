@@ -5919,6 +5919,7 @@ begin
     r290 text := 'FAIL (did not finish)'; r291 text := 'FAIL (did not finish)'; r292 text := 'FAIL (did not finish)';
     v_parent_refused boolean := false; v_out_refused boolean := false; v_other_refused boolean := false; v_foreign_refused boolean := false;
     v_made jsonb; v_pre jsonb; v_wz uuid; v_not_wizard uuid; v_entries int; v_kept int; v_public boolean;
+    v_probe_slug text := 'rls-probe-cup';
     v_draft jsonb := jsonb_build_object('organiser_id', ACAD_A, 'name', 'RLS Probe Cup',
       'days', jsonb_build_array(jsonb_build_object('date', to_char(current_date + 40, 'YYYY-MM-DD'), 'start', '09:00', 'finish', '15:00')),
       'divisions', jsonb_build_array(jsonb_build_object('name', 'U8', 'format', 'groups_finals', 'game_mins', 20,
@@ -5963,12 +5964,17 @@ begin
       execute 'reset role';
       perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
       execute 'set local role anon';
-      v_public := public.public_match_centre(v_made->>'slug') is not null;
+      -- 0330: nothing of a draft is public — no address in the answer, none on the row, and the
+      -- address it would have had (0313 gave it one at the first save) opens nothing.
+      v_public := (v_made->>'slug') is not null
+               or public.public_match_centre(v_probe_slug) is not null
+               or public.public_team_link(v_probe_slug) is not null;
       execute 'reset role';
+      v_public := v_public or exists (select 1 from public.competitions where id = v_wz and (public_slug is not null or published_at is not null));
       r290 := case when v_parent_refused and v_out_refused and v_other_refused then 'PASS'
                    else 'FAIL (a parent refused '||v_parent_refused||', another club refused '||v_out_refused||', another club changing it refused '||v_other_refused||')' end;
       r291 := case when v_foreign_refused then 'PASS' else 'FAIL (the wizard changed a competition it did not make)' end;
-      r292 := case when v_entries = 6 and v_kept = 0 and jsonb_array_length(v_pre->'preview'->'games') = 9 and v_public then 'PASS'
+      r292 := case when v_entries = 6 and v_kept = 0 and jsonb_array_length(v_pre->'preview'->'games') = 9 and not v_public then 'PASS'
                    else 'FAIL ('||v_entries||' teams, '||v_kept||' games kept after a preview, '
                         ||coalesce(jsonb_array_length(v_pre->'preview'->'games')::text,'no')||' previewed, public page '||coalesce(v_public::text,'null')||')' end;
       raise exception 'rolled back on purpose' using errcode = 'P0001';
@@ -5981,7 +5987,148 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
     insert into rls_results values (290,'only the people who run an organisation set up or change a tournament through the wizard (0313)', r290);
     insert into rls_results values (291,'the wizard never touches a competition it did not make (0313)', r291);
-    insert into rls_results values (292,'a wizard''s tournament has its public page from the first save, and a preview keeps no game (0313)', r292);
+    insert into rls_results values (292,'a wizard''s draft is not public — no address, no page — and a preview keeps no game (0313, 0330)', r292);
+  end;
+
+  -- 0330–0332: nothing public before Publish, the youngest play first, and the nightly tidy-up of drafts.
+  declare
+    r340 text := 'FAIL (did not finish)'; r341 text := 'FAIL (did not finish)'; r342 text := 'FAIL (did not finish)';
+    r343 text := 'FAIL (did not finish)'; r344 text := 'FAIL (did not finish)'; r345 text := 'FAIL (did not finish)';
+    v_day text := to_char(current_date + 41, 'YYYY-MM-DD');
+    v_div jsonb; v_draft jsonb; v_made jsonb; v_pre jsonb; v_early jsonb; v_pub jsonb;
+    v_wz uuid; v_old uuid; v_young uuid; v_live uuid; v_other uuid;
+    v_before boolean; v_after boolean; v_names text; v_ranks text; v_in_order boolean; v_first_is_u8 boolean;
+    v_touched_old boolean; v_touched_now boolean; v_listed uuid[]; v_removed int; v_left text;
+    v_slug text; v_centre jsonb;
+  begin
+    -- Sent oldest first and muddled, as a client might: the database puts them in age order.
+    select jsonb_agg(jsonb_build_object('name', t.dname, 'format', 'round_robin', 'game_mins', t.dmins,
+             'groups', jsonb_build_array(jsonb_build_array(t.dname||' One', t.dname||' Two', t.dname||' Three', t.dname||' Four'))) order by t.dord)
+      into v_div
+      from (values ('Open', 30, 1), ('U12', 25, 2), ('Mixed', 25, 3), ('U8', 20, 4), ('Under 10s', 25, 5)) t(dname, dmins, dord);
+    v_draft := jsonb_build_object('organiser_id', ACAD_A, 'name', 'RLS Probe Youngest Cup',
+      'days', jsonb_build_array(jsonb_build_object('date', v_day, 'start', '09:00', 'finish', '15:00')),
+      'divisions', v_div, 'venue', jsonb_build_object('name', 'RLS Probe Park'), 'fields', 2);
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_made := public.tournament_wizard(v_draft, 'save');
+      v_wz := (v_made->>'competition_id')::uuid;
+      v_draft := v_draft || jsonb_build_object('competition_id', v_wz);
+      v_pre := public.tournament_wizard(v_draft, 'preview');
+      v_early := public.tournament_wizard(v_draft || jsonb_build_object('order', 'earliest'), 'preview');
+      execute 'reset role';
+      -- Before Publish: no address anywhere, and a stranger opens nothing.
+      v_slug := app_private.wizard_slug('RLS Probe Youngest Cup', v_wz);
+      perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
+      execute 'set local role anon';
+      v_before := (v_made->>'slug') is null and (v_pre->>'slug') is null
+              and public.public_match_centre(v_slug) is null and public.public_team_link(v_slug) is null;
+      execute 'reset role';
+      v_before := v_before and exists (select 1 from public.competitions where id = v_wz and public_slug is null and published_at is null);
+      -- The tidy-up's clock: every call of the wizard sets it.
+      update public.competitions set wizard_touched_at = now() - interval '20 days' where id = v_wz;
+      select wizard_touched_at < now() - interval '19 days' into v_touched_old from public.competitions where id = v_wz;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      perform public.tournament_wizard(v_draft, 'save');
+      execute 'reset role';
+      select wizard_touched_at = now() into v_touched_now from public.competitions where id = v_wz;
+
+      -- Three more of the wizard's: one to be 15 days old, one 13, one published and old.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_old := (public.tournament_wizard((v_draft - 'competition_id') || jsonb_build_object('name', 'RLS Probe Old Draft'), 'save')->>'competition_id')::uuid;
+      v_young := (public.tournament_wizard((v_draft - 'competition_id') || jsonb_build_object('name', 'RLS Probe Young Draft'), 'preview')->>'competition_id')::uuid;
+      v_pub := public.tournament_wizard(v_draft, 'publish');
+      execute 'reset role';
+      v_live := v_wz;
+      update public.competitions set wizard_touched_at = now() - interval '15 days' where id = v_old;
+      update public.competitions set wizard_touched_at = now() - interval '13 days' where id = v_young;
+      update public.competitions set wizard_touched_at = now() - interval '60 days' where id = v_live;
+      -- And one the wizard did not make, as old as can be: never the tidy-up's business.
+      insert into public.competitions (organiser_id, name, type, season, created_by, created_at)
+      values (ACAD_A, 'RLS Probe Not A Wizard', 'tournament', '2026', COACH, now() - interval '90 days') returning id into v_other;
+
+      -- After Publish: the address exists and the page carries the draw.
+      perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
+      execute 'set local role anon';
+      v_centre := public.public_match_centre(v_pub->>'slug');
+      execute 'reset role';
+      v_after := (v_pub->>'slug') is not null and v_centre is not null
+             and exists (select 1 from public.competitions where id = v_live and public_slug = v_pub->>'slug' and published_at is not null)
+             and exists (select 1 from public.fixtures where competition_id = v_live);
+      r340 := case when v_before and v_after then 'PASS'
+                   else 'FAIL (nothing public before Publish '||coalesce(v_before::text,'null')||', public with its draw after '||coalesce(v_after::text,'null')||')' end;
+
+      -- Youngest first: the order of the divisions, and of the kick-offs.
+      select string_agg(x.value->>'name', ', ' order by x.ordinality) into v_names from jsonb_array_elements(v_pub->'divisions') with ordinality x;
+      select string_agg(cd.division, ', ' order by cd.rank) into v_ranks from public.competition_divisions cd where cd.competition_id = v_live;
+      select bool_and(coalesce(q.last_before, '-infinity') <= q.first_at) into v_in_order
+        from (select d.rank, min(f.starts_at) as first_at,
+                     (select max(f2.starts_at) from public.fixtures f2
+                        join public.competition_divisions d2 on d2.competition_id = f2.competition_id and d2.division = f2.division
+                       where f2.competition_id = v_live and f2.stage = 'group' and d2.rank < d.rank) as last_before
+                from public.fixtures f
+                join public.competition_divisions d on d.competition_id = f.competition_id and d.division = f.division
+               where f.competition_id = v_live and f.stage = 'group'
+               group by d.rank) q;
+      select (select min(starts_at) from public.fixtures where competition_id = v_live and division = 'U8')
+           = (select min(starts_at) from public.fixtures where competition_id = v_live) into v_first_is_u8;
+      r341 := case when v_names = 'U8, Under 10s, U12, Mixed, Open' and v_ranks = v_names and v_in_order and v_first_is_u8
+                    and app_private.wizard_age_rank('U6') < app_private.wizard_age_rank('u-7')
+                    and app_private.wizard_age_rank('U18') < app_private.wizard_age_rank('Girls')
+                    and app_private.wizard_age_rank('Girls') < app_private.wizard_age_rank('Seniors')
+                    and app_private.wizard_age_rank('U10 Girls') = 10 and app_private.wizard_age_rank('Unders') = 1000
+                   then 'PASS'
+                   else 'FAIL (divisions "'||coalesce(v_names,'none')||'", ranks "'||coalesce(v_ranks,'none')||'", each age group''s games after the younger one''s '
+                        ||coalesce(v_in_order::text,'null')||', the U8s kick off first '||coalesce(v_first_is_u8::text,'null')||')' end;
+      r342 := case when v_pre->'preview'->>'order' = 'youngest' and v_early->'preview'->>'order' = 'earliest'
+                    and (v_early->'preview'->>'ends_at')::timestamptz <= (v_pre->'preview'->>'ends_at')::timestamptz
+                    and jsonb_array_length(v_early->'preview'->'games') = jsonb_array_length(v_pre->'preview'->'games')
+                   then 'PASS'
+                   else 'FAIL (order '||coalesce(v_pre->'preview'->>'order','none')||' / '||coalesce(v_early->'preview'->>'order','none')
+                        ||', ends '||coalesce(v_pre->'preview'->>'ends_at','?')||' / '||coalesce(v_early->'preview'->>'ends_at','?')||')' end;
+      r344 := case when v_touched_old and v_touched_now then 'PASS'
+                   else 'FAIL (a save did not move wizard_touched_at: '||coalesce(v_touched_now::text,'null')||')' end;
+
+      -- The tidy-up: what it lists is what it removes, and only the 15-day-old draft of ours.
+      select array_agg(s.id) into v_listed from app_private.wizard_drafts_to_sweep() s;
+      v_removed := app_private.sweep_wizard_drafts();
+      select concat_ws(', ',
+               case when exists (select 1 from public.competitions where id = v_old) then 'the 15-day-old draft is still there' end,
+               case when exists (select 1 from public.competition_entries where competition_id = v_old) then 'its teams are still there' end,
+               case when exists (select 1 from public.competition_divisions where competition_id = v_old) then 'its divisions are still there' end,
+               case when not exists (select 1 from public.competitions where id = v_young) then 'the 13-day-old draft was removed' end,
+               case when not exists (select 1 from public.competition_entries where competition_id = v_young) then 'the 13-day-old draft lost its teams' end,
+               case when not exists (select 1 from public.competitions where id = v_live) then 'the published tournament was removed' end,
+               case when not exists (select 1 from public.fixtures where competition_id = v_live) then 'the published tournament lost its games' end,
+               case when not exists (select 1 from public.competitions where id = v_other) then 'a competition the wizard did not make was removed' end,
+               case when not (v_old = any (coalesce(v_listed, '{}'))) then 'the dry run did not list the old draft' end,
+               case when v_young = any (coalesce(v_listed, '{}')) or v_live = any (coalesce(v_listed, '{}')) or v_other = any (coalesce(v_listed, '{}')) then 'the dry run listed one it must keep' end,
+               case when v_removed is distinct from coalesce(array_length(v_listed, 1), 0) then 'removed '||v_removed||', listed '||coalesce(array_length(v_listed, 1), 0) end)
+        into v_left;
+      r343 := case when coalesce(v_left, '') = '' then 'PASS' else 'FAIL ('||v_left||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r340 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    r345 := case when not has_function_privilege('authenticated', 'app_private.sweep_wizard_drafts()', 'execute')
+                  and not has_function_privilege('anon', 'app_private.sweep_wizard_drafts()', 'execute')
+                  and not has_function_privilege('authenticated', 'app_private.wizard_drafts_to_sweep(timestamptz)', 'execute')
+                  and not has_function_privilege('anon', 'app_private.wizard_drafts_to_sweep(timestamptz)', 'execute')
+                  and (select count(*) from cron.job where jobname = 'sweep-wizard-drafts' and command like '%app_private.sweep_wizard_drafts()%') = 1
+                 then 'PASS' else 'FAIL (a member may call the tidy-up, or it is not scheduled exactly once)' end;
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (340,'nothing of a wizard''s tournament is public before Publish; after it the address exists with its draw (0330)', r340);
+    insert into rls_results values (341,'the divisions are put youngest first by the database and drawn in that order (0330)', r341);
+    insert into rls_results values (342,'the earliest-finish order is the organiser''s choice and never ends later (0330)', r342);
+    insert into rls_results values (343,'the tidy-up removes a 15-day-old unpublished draft with its teams, and keeps a 13-day-old one, a published one and every other competition (0331)', r343);
+    insert into rls_results values (344,'every save by the wizard moves the tidy-up''s clock (0330)', r344);
+    insert into rls_results values (345,'nobody but the nightly job may run the tidy-up, and it is scheduled once (0331, 0332)', r345);
   end;
 
   if v_lent_spl then

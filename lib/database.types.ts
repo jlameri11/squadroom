@@ -1599,6 +1599,7 @@ export type Database = {
           updated_at: string
           visibility: string
           wizard_draft: Json | null
+          wizard_touched_at: string | null
         }
         Insert: {
           club_allocate_hours?: number
@@ -1631,6 +1632,7 @@ export type Database = {
           updated_at?: string
           visibility?: string
           wizard_draft?: Json | null
+          wizard_touched_at?: string | null
         }
         Update: {
           club_allocate_hours?: number
@@ -1663,6 +1665,7 @@ export type Database = {
           updated_at?: string
           visibility?: string
           wizard_draft?: Json | null
+          wizard_touched_at?: string | null
         }
         Relationships: [
           {
