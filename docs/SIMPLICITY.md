@@ -1,9 +1,9 @@
 # Simplicity — every feature, its switch, who sees it, the taps
 
 Kept because Joey asked for it (10 Nov 2026) and because "simplicity beats
-features every time" (Big Club Mode). After the Season 4 simulation and real
-testing, Joey decides which switches default OFF. Until then **every switch
-is ON in the demo** so everything can be tested.
+features every time" (Big Club Mode). Since 1 Dec 2026 every feature outside the core is
+OFF until a club adds it (More → Add features), the demo clubs included; the
+suites lend themselves the features they test (`scripts/_extras.mjs`).
 
 ## The simplicity rebuild (Joey, 30 Nov 2026) — the lean app
 
@@ -12,12 +12,13 @@ screens were hard to navigate, and the whole app was too busy, even for
 parents. **The core is Registrations, Teams, Upcoming fixtures and Chat;
 everything else gets out of the way.** Built on the usability pass of 29 Nov.
 
-**It is behind a switch and it is not deployed.** The lean app shows only on a
-phone that has opened any page with `?simple=on` (`?simple=off` turns it off;
-`lib/simple.ts`). With the switch off the app is exactly the one that is live,
-and the 179 older suites run against that. `NEXT_PUBLIC_SIMPLE=on` makes lean
-the default for a whole deployment — the one line that changes the day Joey
-says so. Screenshots, before and after side by side: `.shots/simple/pair-*.png`.
+**It is the app, for everyone, since 1 Dec 2026** (Joey: "Lean app ON for
+everyone now… Keep ?simple=off as a per-phone escape hatch for a while").
+A phone that opens any page with `?simple=off` gets the five tabs and the long
+Home back until it opens one with `?simple=on` (`lib/simple.ts`). The hatch
+changes the layout only: what a club has is one list — a feature outside the
+core is there once added — on the screen and in the database's own gates
+(0321). Screenshots, before and after side by side: `.shots/simple/pair-*.png`.
 
 ### What the lean app is
 
@@ -238,14 +239,14 @@ needs the feature added first; calling off a day is still 3 for a club
 (Fixtures, Add or call off, Call off a day). Everything else is three or
 fewer.
 
-### For Joey to decide (the lean app)
+### What Joey decided (1 Dec 2026) on the lean app's open questions
 
-1. **Turn it on for everyone?** Until then it is per phone (`?simple=on`).
-   The day it becomes the app: `NEXT_PUBLIC_SIMPLE=on`, one migration so the
-   database's own switches follow the lean list, and the older suites that
-   assert the five tabs are rewritten to the four.
-2. **A claimed team's organiser sees the claimer's name and email** — the one
-   place a league reads an outside person's address. Name only, if preferred.
+1. **Turn it on for everyone?** Decided 1 Dec 2026: yes. Lean is the default
+   on every phone, `?simple=off` is a per-phone hatch "for a while", the
+   database's gates follow the one list (0321), and the suites run against
+   the lean app.
+2. **A claimed team's organiser sees the claimer's name and email.** Decided
+   1 Dec 2026: keep both visible.
 3. **DECIDED 1 Dec 2026, built (0324): a club founded by claiming one team
    is not asked for the two-step code** while it has one active team and one
    owner/admin; a second team or a second owner/admin and it is asked like
@@ -283,8 +284,11 @@ fewer.
    now ends at 3:25 pm, 25 minutes past 3:00 (it was 2:20 pm when the draw
    chose the order) — a fifth field, a 3:30 finish or "Earliest finish" each
    fix it, and the preview offers them.
-7. **Program registrations are not approved in one tap on Home** — they need
-   a squad or a place decided, so the row opens the registration.
+7. **Program registrations are not approved in one tap on Home.** Left to
+   Claude ("answer the 7th yourself with the simplest option", 1 Dec 2026):
+   it stays as it is. A program registration needs a squad or a place chosen,
+   so one tap could only guess; the row opens the registration, where
+   approving is the next tap. Nothing new was built.
 
 ---
 

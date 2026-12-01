@@ -660,24 +660,31 @@ one and is meant to reach hundreds of academies.
 
 - Migrations are SQL files in `supabase/migrations`, never dashboard changes.
 - Run `scripts/test-rls.sql` after every migration. It is idempotent.
-- **The lean app is behind a per-phone switch and is not the default**
-  (the simplicity rebuild, Joey 30 Nov 2026; `docs/SIMPLICITY.md`). A phone
-  shows it after opening any page with `?simple=on` (`lib/simple.ts`:
-  `useSimple()`; `NEXT_PUBLIC_SIMPLE=on` makes it the default, which is
-  Joey's decision and not made). Anything new is built for both until then:
-  the full app must not change with the switch off (the older suites assert
-  it), and the lean app has four tabs at most by role (`lib/lean.ts`,
+- **The lean app is the app** (the simplicity rebuild, Joey 30 Nov 2026; on
+  for everyone since 1 Dec 2026; `docs/SIMPLICITY.md`). `?simple=off` on any
+  page is a per-phone hatch back to the five tabs and the long Home, kept
+  "for a while" (`lib/simple.ts`: `useSimple()`); it changes the layout only.
+  Build for the lean app: four tabs at most by role (`lib/lean.ts`,
   `leanRoleOf`), a Home of three blocks (`app/simple/home/`, `simple_home`),
   More (`app/more/`) for everything that is not a tab, and **every feature
-  outside the core off until added** — `useFeatures().on(key)` answers for
-  whichever app is showing (0242's `features_off` in the full app; 0307's
-  `academy_extras` through `extras_on` / `set_extra` in the lean one), so a
-  new non-core screen is wrapped in `WhenOn` / `on()` with a key in `EXTRAS`.
-  The database's `feature_on` still reads 0242's list. Safeguarding is never
+  outside the core off until added** — one list, `academy_extras` (0307),
+  read by the screens (`useFeatures().on(key)`, `extras_on` / `set_extra`)
+  and by the database's own gate (`app_private.feature_on`, 0321; the old
+  switches ride with a lean feature through `app_private.lean_feature`, kept
+  in step with `RIDES_WITH` in `lib/features.ts`). A new non-core screen is
+  wrapped in `WhenOn` / `on()` with a key in `EXTRAS`. The demo clubs have
+  added nothing, so a suite about a feature needs it there: `npm run
+  test:all` lends every feature for the run, a suite on its own uses
+  `scripts/_extras.mjs` (`lendAll`, or `bare` for the lean defaults).
+  Safeguarding is never
   a switch. A server-drawn screen uses `FullOnly` / `LeanOnly` / `LeanFold`
   (`components/lean.tsx`). A tournament in the lean app is the four-step
-  wizard (`tournament_wizard`, 0313–0314; it refuses any competition it did
-  not make); its shared link is `lib/share/tournament-link.ts`; **a claim
+  wizard (`tournament_wizard`, 0313–0314, reordered 1 Dec 2026 in 0330–0332:
+  Dates · Teams · Venue · Preview, then Publish, then the share links —
+  **nothing public exists before Publish**; the youngest play first unless
+  the organiser picks Earliest finish; unpublished drafts untouched for 14
+  days are swept nightly; it refuses any competition it did not make); its
+  shared link is `lib/share/tournament-link.ts`; **a claim
   from a public link waits for the organiser** (`entry_claims`, 0317) and **a
   running score lives in `fixture_tallies`, never on the fixture** (a
   half-time score on a semi-final would send the wrong team through).

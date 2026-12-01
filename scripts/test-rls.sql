@@ -40,6 +40,46 @@ begin
     values ('00000000-0000-0000-0000-0000000a0003', COACH, 'owner', array['owner']::public.academy_role[], 'active', null);
     v_lent_spl := true;
   end if;
+  -- 1 Dec 2026 (0321): a feature outside the core is on only once added, in the
+  -- database's own gates too. The checks below were written when every feature
+  -- was on, so for this run the demo organisations are lent every feature, and
+  -- give back what they were lent at the end. 310 looks first, at the bare club.
+  create temp table if not exists rls_extras_lent(academy_id uuid, feature text);
+  truncate rls_extras_lent;
+  declare r310 text; v_bare boolean; v_core boolean; v_ride_off boolean; v_ride_on boolean; v_listed boolean;
+  begin
+    begin
+      delete from public.academy_extras where academy_id = ACAD_A;
+      v_bare := app_private.feature_on(ACAD_A, 'sponsors') or app_private.feature_on(ACAD_A, 'polls') or app_private.feature_on(ACAD_A, 'team_creator');
+      v_core := app_private.feature_on(ACAD_A, 'registrations_csv');
+      v_ride_off := app_private.feature_on(ACAD_A, 'blue_cards') or app_private.feature_on(ACAD_A, 'helpers');
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'discipline'), (ACAD_A, 'rosters');
+      v_ride_on := app_private.feature_on(ACAD_A, 'blue_cards') and app_private.feature_on(ACAD_A, 'bans')
+               and app_private.feature_on(ACAD_A, 'helpers') and app_private.feature_on(ACAD_A, 'duty_roster');
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_listed := 'sponsors' = any (public.features_off(ACAD_A)) and not ('blue_cards' = any (public.features_off(ACAD_A)));
+      execute 'reset role';
+      r310 := case when not v_bare and v_core and not v_ride_off and v_ride_on and v_listed then 'PASS'
+                   else 'FAIL (bare club on '||v_bare||', core on '||v_core||', rides off '||(not v_ride_off)||', rides on '||v_ride_on||', old list '||v_listed||')' end;
+      raise exception 'rls-probe-rollback';
+    exception when others then
+      if sqlerrm <> 'rls-probe-rollback' then r310 := coalesce(r310, 'FAIL (stopped: '||sqlerrm||')'); end if;
+    end;
+    execute 'reset role';
+    insert into rls_results values (310, 'a club that added nothing has nothing outside the core, in the database''s own gate; an old switch follows the lean feature it rides with (0321)', r310);
+  end;
+  with lent as (
+    insert into public.academy_extras (academy_id, feature)
+    select a.id, k from public.academies a
+     cross join unnest(array['kit','sponsors','rosters','programs','club_health','activity','discipline','referees','referee_pay',
+       'past_seasons','head_to_head','venues','imports','game_day','match_photos','match_video','player_of_match','development',
+       'polls','scheduled_messages','scan','active_kids','card_fee_passthrough','find_a_club','role_requests','accreditations',
+       'team_creator','fixture_flowing','ladder_breakdown','respect_marks']) k
+     where a.id in (ACAD_A, ACAD_B, '00000000-0000-0000-0000-0000000a0003')
+    on conflict do nothing
+    returning academy_id, feature)
+  insert into rls_extras_lent select academy_id, feature from lent;
   select id into v_u8 from public.channels where team_id = '00000000-0000-0000-0000-0000000d0008' and type='team';
   select id into v_rv from public.channels where team_id = '00000000-0000-0000-0000-0000000d0099' and type='team';
 
@@ -3427,7 +3467,7 @@ begin
     r193 text;
   begin
     begin
-      select count(*) into l_before from public.activity_log where academy_id = ACAD_A and action in ('feature.off', 'feature.on') and subject_name = 'sponsors';
+      select count(*) into l_before from public.activity_log where academy_id = ACAD_A and action in ('feature.added', 'feature.removed') and subject_name = 'sponsors';
       f_default := app_private.feature_on(ACAD_A, 'sponsors');
       perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
       execute 'set local role authenticated';
@@ -3442,7 +3482,7 @@ begin
       perform public.set_feature(ACAD_A, 'sponsors', true);
       f_back := app_private.feature_on(ACAD_A, 'sponsors');
       execute 'reset role';
-      select count(*) - l_before into l_rows from public.activity_log where academy_id = ACAD_A and action in ('feature.off', 'feature.on') and subject_name = 'sponsors';
+      select count(*) - l_before into l_rows from public.activity_log where academy_id = ACAD_A and action in ('feature.added', 'feature.removed') and subject_name = 'sponsors';
       r193 := case when f_default and p_refused and not f_off and 'sponsors' = any (f_list) and f_back and l_rows = 2 then 'PASS'
                    else 'FAIL (on by default '||f_default||', parent refused '||p_refused||', off '||(not f_off)||', listed '||coalesce(f_list::text,'null')||', back on '||f_back||', logged '||l_rows||')' end;
       raise exception 'rls-probe-rollback';
@@ -3450,7 +3490,7 @@ begin
       if sqlerrm <> 'rls-probe-rollback' then r193 := coalesce(r193, 'FAIL (stopped: '||sqlerrm||')'); end if;
     end;
     execute 'reset role';
-    insert into rls_results values (193, 'a feature is on until the club''s runners switch it off; a parent cannot; the list and the log say so', r193);
+    insert into rls_results values (193, 'an added feature is on until the club''s runners remove it; a parent cannot; the list and the log say so (0242, 0321)', r193);
   end;
 
   -- 0243. Message the club. Rolled back: MARCUS (cleared for the test) is
@@ -4360,8 +4400,7 @@ begin
       v_view := public.match_sheet_view(v_fx);
       execute 'reset role';
       -- The organiser's switch off: no blue cards anywhere in its leagues.
-      insert into public.academy_features (academy_id, feature, enabled) values (ACAD_A, 'blue_cards', false)
-      on conflict (academy_id, feature) do update set enabled = false;
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'discipline';
       perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
       execute 'set local role authenticated';
       begin
@@ -4485,8 +4524,7 @@ begin
       v_public := public.public_ladder_breakdown('rls-ladder-gala', v_home);
       v_switch := public.public_switches('rls-ladder-gala');
       execute 'reset role';
-      insert into public.academy_features (academy_id, feature, enabled) values (ACAD_A, 'ladder_breakdown', false)
-      on conflict (academy_id, feature) do update set enabled = false;
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'ladder_breakdown';
       perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
       execute 'set local role authenticated';
       v_off := public.competition_ladder_breakdown(v_comp, 'U8', v_home);
@@ -4576,8 +4614,7 @@ begin
       select count(*) into v_manager from public.club_roles r where r.academy_id = ACAD_A and r.profile_id = PARENT and r.role = 'team_manager' and r.team_id = v_team;
       select pr.amount_cents, pr.per_player, pr.team_id into v_fee from public.payment_requests pr where pr.competition_id = v_comp and pr.team_id = v_team;
       -- The switch off: no captain's request.
-      insert into public.academy_features (academy_id, feature, enabled) values (ACAD_A, 'team_creator', false)
-      on conflict (academy_id, feature) do update set enabled = false;
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'team_creator';
       begin
         perform public.request_competition_entry('rls-summer-sixes', '', 'RLS Second Team', 'Open', 'Someone', null, 'someone@squadroom.invalid', null, 'rls-ip', true, 6, 'captain');
       exception when others then v_off := true;
@@ -4737,9 +4774,9 @@ begin
       v_off := public.public_programs(v_slug)->'academy'->>'active_kids';
       update public.academies set active_kids_provider = true where id = ACAD_A;
       v_on := public.public_programs(v_slug)->'academy'->>'active_kids';
-      insert into public.academy_features (academy_id, feature, enabled) values (ACAD_A, 'active_kids', false);
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'active_kids';
       v_feature_off := public.public_programs(v_slug)->'academy'->>'active_kids';
-      delete from public.academy_features where academy_id = ACAD_A and feature = 'active_kids';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'active_kids');
       insert into public.payment_requests (academy_id, title, amount_cents, currency, per_player, team_id, created_by)
       values (ACAD_A, 'RLS AK fee', 12000, 'aud', true, U8, COACH) returning id into v_fee;
       -- The family.
@@ -4912,11 +4949,11 @@ begin
       v_by_suburb := public.public_find_clubs('rlsvil');
       v_none := public.public_find_clubs('zzzz-no-such-club');
       execute 'reset role';
-      insert into public.academy_features (academy_id, feature, enabled) values (ACAD_A, 'find_a_club', false);
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'find_a_club';
       execute 'set local role anon';
       v_off := public.public_find_clubs(v_slug);
       execute 'reset role';
-      delete from public.academy_features where academy_id = ACAD_A and feature = 'find_a_club';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'find_a_club');
       -- A league with an open program is still not a club.
       insert into public.academies (name, slug, type, created_by) values ('RLS League', 'rls-find-league', 'league', COACH) returning id into v_league;
       insert into public.programs (academy_id, name, kind, status, season, created_by)
@@ -5133,9 +5170,9 @@ begin
       v_off := app_private.card_fee_cents(ACAD_A, 12000);
       update public.academies set card_fee_passthrough = true where id = ACAD_A;
       v_on := app_private.card_fee_cents(ACAD_A, 12000);
-      insert into public.academy_features (academy_id, feature, enabled) values (ACAD_A, 'card_fee_passthrough', false);
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'card_fee_passthrough';
       v_feature_off := app_private.card_fee_cents(ACAD_A, 12000);
-      delete from public.academy_features where academy_id = ACAD_A and feature = 'card_fee_passthrough';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'card_fee_passthrough');
       perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
       execute 'set local role authenticated';
       v_quote := public.quote_payment(v_fee, LEO);
@@ -6446,6 +6483,7 @@ begin
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;
+  delete from public.academy_extras x using rls_extras_lent l where x.academy_id = l.academy_id and x.feature = l.feature;
   delete from public.registration_requests where child_name in ('RLS Probe Child', 'Direct');
   delete from public.staff_clearances where number in ('RLSPROBE', 'SELF');
   delete from public.message_reports where note in ('rls probe', 'direct insert');
