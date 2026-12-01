@@ -144,7 +144,7 @@ export function AcademySettings({
       <section data-features-link>
         <h2 className="font-semibold">Features</h2>
         <p className="mt-1 text-sm text-ink-2">Every feature that is not core, with a switch. Off means it appears nowhere.</p>
-        <Link href="/settings/features" className="mt-2 inline-block rounded-lg border px-3 py-2 text-sm font-semibold" style={{ borderColor: 'var(--brand)', color: 'var(--brand-text)' }} data-features-open>
+        <Link href="/more/features" className="mt-2 inline-block rounded-lg border px-3 py-2 text-sm font-semibold" style={{ borderColor: 'var(--brand)', color: 'var(--brand-text)' }} data-features-open>
           Features
         </Link>
       </section>

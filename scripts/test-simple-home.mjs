@@ -22,12 +22,15 @@ import { createClient } from '@supabase/supabase-js'
 import puppeteer from 'puppeteer-core'
 import { resolveBaseUrl } from './_base-url.mjs'
 import { signInBoth } from './_auth.mjs'
+import { bare } from './_extras.mjs'
 
 const BASE = await resolveBaseUrl()
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL
 const admin = createClient(URL_, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
 const ref = new URL(URL_).hostname.split('.')[0]
+// The lean defaults are what this suite looks at: the bare club, nothing added.
+const putBack = await bare(admin)
 
 const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => {
@@ -315,6 +318,7 @@ try {
   console.log(`  ${Object.entries(heights).map(([k, v]) => `${k} ${v}px`).join(' · ')} (a screen is ${SCREEN}px)`)
 } finally {
   // The demo, as it was found.
+  await putBack()
   if (madeJoin) await admin.from('join_requests').delete().eq('id', madeJoin)
   await admin.from('join_requests').delete().like('full_name', `${TAG}%`)
   if (rsvpKey) {

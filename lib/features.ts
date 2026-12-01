@@ -116,16 +116,16 @@ const CACHE = new Map<string, Set<string>>()
 const WAITERS = new Map<string, Set<(off: Set<string>) => void>>()
 
 /**
- * The switches of an organisation. In the app that is live today a feature
- * is on unless the organisation turned it off (`off`, 0242). In the lean app
- * (lib/simple.ts) it is the other way round: a feature is on only once the
- * organisation added it (0307), and until the answer arrives nothing outside
- * the core is shown — an extra never flashes onto a lean screen.
+ * What an organisation has. A feature outside the core is on only once the
+ * organisation added it (0307; the database's own gates agree since 0321),
+ * and until the answer arrives nothing outside the core is shown — an extra
+ * never flashes onto a screen. The same list on the lean app and behind the
+ * `?simple=off` hatch: the hatch changes the layout, not what a club has.
  */
 export function useFeatures(orgId?: string | null): { off: Set<string>; on: (key: FeatureKey) => boolean; loaded: boolean; lean: boolean } {
   const org = orgId ?? getOrg()
   const lean = useSimple()
-  const cacheKey = org ? `${lean ? 'lean' : 'full'}:${org}` : null
+  const cacheKey = org ?? null
   const [known, setKnown] = useState<{ key: string; set: Set<string> } | null>(() => {
     const c = cacheKey ? CACHE.get(cacheKey) : undefined
     return cacheKey && c ? { key: cacheKey, set: c } : null
@@ -147,7 +147,7 @@ export function useFeatures(orgId?: string | null): { off: Set<string>; on: (key
     waiters.add(take)
     WAITERS.set(cacheKey, waiters)
     if (waiters.size === 1) {
-      createClient().rpc(lean ? 'extras_on' : 'features_off', { p_academy: org }).then(({ data }) => {
+      createClient().rpc('extras_on', { p_academy: org }).then(({ data }) => {
         const set = new Set<string>((data as string[] | null) ?? [])
         CACHE.set(cacheKey, set)
         for (const w of WAITERS.get(cacheKey) ?? []) w(set)
@@ -157,23 +157,18 @@ export function useFeatures(orgId?: string | null): { off: Set<string>; on: (key
     return () => {
       live = false
     }
-  }, [org, cacheKey, lean])
+  }, [org, cacheKey])
   const set = known && known.key === cacheKey ? known.set : null
-  if (lean) {
-    const added = set ?? new Set<string>()
-    const isOn = (key: FeatureKey) => LEAN_CORE.has(key) || added.has(key) || (RIDES_WITH[key] ? added.has(RIDES_WITH[key]!) : false)
-    // `off` keeps its meaning for the callers that read it: everything not on.
-    const off = new Set<string>([...EXTRAS.map((e) => e.key), ...FEATURES.map((f) => f.key)].filter((k) => !isOn(k)))
-    return { off, on: isOn, loaded: set !== null, lean }
-  }
-  const off = set ?? new Set<string>()
-  return { off, on: (key) => !off.has(key), loaded: set !== null, lean }
+  const added = set ?? new Set<string>()
+  const isOn = (key: FeatureKey) => LEAN_CORE.has(key) || added.has(key) || (RIDES_WITH[key] ? added.has(RIDES_WITH[key]!) : false)
+  // `off` keeps its meaning for the callers that read it: everything not on.
+  const off = new Set<string>([...EXTRAS.map((e) => e.key), ...FEATURES.map((f) => f.key)].filter((k) => !isOn(k)))
+  return { off, on: isOn, loaded: set !== null, lean }
 }
 
 /** After a switch is flipped, so every open screen re-reads. */
 export function forgetFeatures(orgId?: string | null) {
   const org = orgId ?? getOrg()
   if (!org) return
-  CACHE.delete(`lean:${org}`)
-  CACHE.delete(`full:${org}`)
+  CACHE.delete(org)
 }

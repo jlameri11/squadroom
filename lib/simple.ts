@@ -6,21 +6,20 @@ import { useSyncExternalStore } from 'react'
  * The switch for the simplicity rebuild (Joey, 30 Nov 2026).
  *
  * The lean app — four tabs at most, a Home of three blocks, every feature
- * outside the core added from More — is built beside the app that is live,
- * and this decides which one a phone shows. It is per device, so Joey can
- * look at the lean app on his own phone while every club still sees the app
- * they know:
+ * outside the core added from More — is the app (Joey, 1 Dec 2026: "Lean
+ * app ON for everyone now… Keep ?simple=off as a per-phone escape hatch for
+ * a while"). A phone that wants the five tabs and the long Home back:
  *
- *   /?simple=on   turn it on here        /?simple=off   turn it off here
+ *   /?simple=off   the old layout here        /?simple=on   the lean app again
  *
- * (also Settings → Help). With no choice made, NEXT_PUBLIC_SIMPLE=on makes it
- * the default for a whole deployment — the day Joey says so, that is the one
- * line that changes.
+ * The hatch changes the layout only. What an organisation has is one list
+ * either way: a feature outside the core is there once it is added (0321).
+ * NEXT_PUBLIC_SIMPLE=off would make the old layout a deployment's default.
  */
 const KEY = 'squadroom.simple'
 const EVENT = 'squadroom:simple'
 
-const byDefault = () => process.env.NEXT_PUBLIC_SIMPLE === 'on'
+const byDefault = () => process.env.NEXT_PUBLIC_SIMPLE !== 'off'
 
 export function isSimple(): boolean {
   if (typeof window === 'undefined') return byDefault()

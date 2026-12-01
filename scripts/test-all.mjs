@@ -18,6 +18,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import { difference, snapshot } from './_demo-snapshot.mjs'
+import { lendAll } from './_extras.mjs'
 
 const PAUSE_MS = Number(process.env.TEST_PAUSE_MS ?? 1500)
 const only = process.argv.slice(2)
@@ -75,7 +76,18 @@ const raise = process.env.AUTH_LIMITS !== '0' && (only.length === 0 || only.leng
 if (raise) console.log(dim(limits() ? '  auth limits raised for the run' : '  could not raise the auth limits (the run may be rate limited)'))
 let lowered = false
 const lower = () => { if (raise && !lowered) { lowered = true; console.log(dim(limits('--strict') ? '  auth limits back to strict' : red('  COULD NOT put the auth limits back — run: node --env-file=.env.local scripts/configure-auth-limits.mjs --strict'))) } }
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { lower(); process.exit(130) })
+// The features (1 Dec 2026; 0321): a feature outside the core is on only once
+// a club added it, and the demo clubs have added none. The suites about Kit,
+// Polls, the Referees tab and the rest need theirs there, so every
+// organisation is lent every feature for the run and gives back exactly what
+// it was lent — finished, failed or interrupted. The suites about the lean
+// defaults clear the list for themselves (scripts/_extras.mjs). LEND_EXTRAS=0
+// leaves the list alone.
+const lender = process.env.LEND_EXTRAS !== '0' ? createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }) : null
+let giveBack = lender ? await lendAll(lender) : null
+if (giveBack) console.log(dim('  every feature lent to the demo for the run'))
+const unlend = async () => { const g = giveBack; giveBack = null; if (g) { await g(); console.log(dim('  the lent features taken back')) } }
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { lower(); await unlend().catch(() => {}); process.exit(130) })
 
 const results = []
 // The demo between suites (5 Nov 2026): a suite that passes its own checks
@@ -167,6 +179,7 @@ for (const file of suites) {
   await new Promise((r) => setTimeout(r, PAUSE_MS))
 }
 
+await unlend()
 const bad = results.filter((r) => r.verdict !== 'pass' && r.verdict !== 'by hand')
 const assertions = results.reduce((n, r) => n + r.passed, 0)
 const limited = results.filter((r) => r.verdict === 'auth rate limited')

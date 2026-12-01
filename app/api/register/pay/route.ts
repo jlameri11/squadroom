@@ -130,8 +130,9 @@ export async function POST(request: Request) {
     } else if (items.length === 1 && voucher?.number?.trim()) {
       const number = voucher.number.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
       if (number.length < 10 || number.length > 24) return NextResponse.json({ error: 'That does not look like a voucher number.' }, { status: 400 })
-      const { data: switched } = await admin.from('academy_features').select('enabled').eq('academy_id', req.academy_id).eq('feature', 'active_kids').maybeSingle()
-      if (!club?.active_kids_provider || switched?.enabled === false) {
+      // A feature is on once the club added it (0321).
+      const { data: added } = await admin.from('academy_extras').select('feature').eq('academy_id', req.academy_id).eq('feature', 'active_kids').maybeSingle()
+      if (!club?.active_kids_provider || !added) {
         return NextResponse.json({ error: 'This club does not take Active & Creative Kids vouchers.' }, { status: 409 })
       }
       const { data: used } = await admin.from('vouchers').select('id').eq('voucher_number', number).maybeSingle()

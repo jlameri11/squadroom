@@ -17,6 +17,7 @@ import { createClient } from '@supabase/supabase-js'
 import puppeteer from 'puppeteer-core'
 import { resolveBaseUrl } from './_base-url.mjs'
 import { signInBoth } from './_auth.mjs'
+import { bare } from './_extras.mjs'
 
 const BASE = await resolveBaseUrl()
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -43,6 +44,9 @@ const PEOPLE = {
   parent: { email: 'iw.parent@squadroom-demo.test', tabs: ['Home', 'Fixtures', 'Chat'] },
   organiser: { email: 'organiser@squadroom-demo.test', tabs: ['Home', 'Fixtures', 'Teams', 'Chat'] },
 }
+
+// The lean defaults are what this suite looks at: the bare club, nothing added.
+const putBack = await bare(admin)
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
 
@@ -71,27 +75,35 @@ const waitTabs = async (page, want) => {
 }
 
 try {
-  head('1. With the switch off, the app that is live is as it was')
+  head('1. The hatch (?simple=off): the old layout for this phone, and only the layout')
   {
     const { ctx, page } = await pageFor(PEOPLE.owner.email)
     await go(page, '/')
+    const first = await page.$eval('nav[data-tabs]', (n) => n.dataset.tabs).catch(() => null)
+    check(first === 'lean', 'with no choice made, a phone shows the lean app', `a fresh phone shows: ${first}`)
+    await go(page, '/signin?simple=off')
+    await go(page, '/')
     const mode = await page.$eval('nav[data-tabs]', (n) => n.dataset.tabs).catch(() => null)
     const tabs = await tabLabels(page)
-    check(mode === 'full' && tabs.join('|') === 'Home|Chat|Fixtures|Team|Admin', `five tabs for an owner: ${tabs.join(' · ')}`, `the full app's tabs changed: ${mode} ${tabs.join(' · ')}`)
+    check(mode === 'full' && tabs.join('|') === 'Home|Chat|Fixtures|Team|Admin', `?simple=off: five tabs for an owner: ${tabs.join(' · ')}`, `the hatch's tabs: ${mode} ${tabs.join(' · ')}`)
     check(!(await page.$('[data-more]')), 'no More button in the top corner')
     await go(page, '/admin')
-    check(!(await page.$('[data-more-group]')), 'Admin is still the Admin hub')
+    check(!(await page.$('[data-more-group]')), 'Admin is the Admin hub there')
+    await page.waitForSelector('[data-org]', { timeout: 20000 }).catch(() => null)
+    await sleep(800)
+    const kit = await page.$$eval('a[href="/admin/kit"]', (as) => as.length)
+    check(kit === 0, 'and the hub has no Kit list either: what a club has is one list, whichever layout', `the old hub shows a feature nobody added (kit rows: ${kit})`)
     await ctx.close()
   }
 
-  head('2. Switched on (?simple=on): four tabs at most, by role, and More in the top corner')
+  head('2. The lean app: four tabs at most, by role, and More in the top corner')
   const pages = {}
   for (const [role, who] of Object.entries(PEOPLE)) {
     const { ctx, page } = await pageFor(who.email)
     pages[role] = { ctx, page }
     await go(page, '/signin?simple=on')
     const stored = await page.evaluate(() => localStorage.getItem('squadroom.simple'))
-    if (role === 'owner') check(stored === 'on' && !page.url().includes('simple='), 'the link turns it on for this phone and takes the word out of the address', `stored ${stored}, address ${page.url()}`)
+    if (role === 'owner') check(stored === 'on' && !page.url().includes('simple='), '?simple=on is remembered by this phone and the word leaves the address', `stored ${stored}, address ${page.url()}`)
     await go(page, '/')
     const tabs = await waitTabs(page, who.tabs)
     check(JSON.stringify(tabs) === JSON.stringify(who.tabs), `${role}: ${tabs.join(' · ')}`, `${role}: wanted ${who.tabs.join(' · ')}, got ${tabs.join(' · ')}`)
@@ -227,6 +239,7 @@ try {
   }
 } finally {
   await browser.close()
+  await putBack()
 }
 
 console.log(process.exitCode ? '\n\x1b[31msome checks failed\x1b[0m' : '\n\x1b[32mall checks pass\x1b[0m')
