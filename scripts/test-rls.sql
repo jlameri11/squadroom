@@ -6247,6 +6247,202 @@ begin
     insert into rls_results values (345,'nobody but the nightly job may run the tidy-up, and it is scheduled once (0331, 0332)', r345);
   end;
 
+  -- 0327: a follower's phone, with no account — who may touch the table, when
+  -- the function refuses, the caps, what is queued and for whom.
+  declare
+    r330 text := 'FAIL (did not finish)'; r331 text := 'FAIL (did not finish)'; r332 text := 'FAIL (did not finish)';
+    r333 text := 'FAIL (did not finish)'; r334 text := 'FAIL (did not finish)';
+    v_c uuid; v_e1 uuid; v_e2 uuid; v_e3 uuid; v_e4 uuid; v_fx uuid; v_fx2 uuid; v_other uuid;
+    v_ep  constant text := 'https://rls-probe.push.invalid/sub/one-0123456789';
+    v_ep2 constant text := 'https://rls-probe.push.invalid/sub/two-0123456789';
+    v_k   constant text := repeat('k', 87);
+    v_a   constant text := repeat('a', 22);
+    v_on jsonb; v_twice int := -1;
+    v_anon_read boolean := false; v_anon_write boolean := false; v_anon_queue boolean := false;
+    v_mem_read boolean := false; v_mem_write boolean := false; v_org_read boolean := false;
+    v_claim_refused boolean := false; v_done_refused boolean := false;
+    v_unpub boolean := false; v_links_off boolean := false; v_http boolean := false; v_host boolean := false; v_userinfo boolean := false;
+    v_wrong_team boolean := false; v_cap_team boolean := false; v_cap_phone boolean := false; v_at_cap jsonb;
+    v_q int := -1; v_q_other int := -1; v_words text; v_url text; v_left int := -1; v_left_q int := -1;
+  begin
+    begin
+      insert into public.competitions (organiser_id, name, type, status, mode, visibility, public_slug, published_at, team_links, created_by)
+      values (ACAD_A, 'RLS Probe Follow Cup', 'tournament', 'active', 'managed', 'participants', 'rls-probe-follow', now(), true, COACH) returning id into v_c;
+      insert into public.competition_entries (competition_id, display_name, division, group_label) values (v_c, 'RLS Probe Lions', 'U10', 'A') returning id into v_e1;
+      insert into public.competition_entries (competition_id, display_name, division, group_label) values (v_c, 'RLS Probe Tigers', 'U10', 'A') returning id into v_e2;
+      insert into public.competition_entries (competition_id, display_name, division, group_label) values (v_c, 'RLS Probe Hawks', 'U10', 'A') returning id into v_e3;
+      insert into public.competition_entries (competition_id, display_name, division, group_label) values (v_c, 'RLS Probe Bears', 'U10', 'A') returning id into v_e4;
+      insert into public.fixtures (competition_id, division, group_label, round, home_entry_id, away_entry_id, starts_at, field_label)
+      values (v_c, 'U10', 'A', 'Round 1', v_e1, v_e2, now() + interval '1 day', 'Field 1') returning id into v_fx;
+      insert into public.fixtures (competition_id, division, group_label, round, home_entry_id, away_entry_id, starts_at, field_label)
+      values (v_c, 'U10', 'A', 'Round 1', v_e3, v_e4, now() + interval '1 day', 'Field 2') returning id into v_fx2;
+      select e.id into v_other from public.competition_entries e where e.competition_id <> v_c limit 1;
+
+      -- A stranger with no account: asks twice (one row), then tries the tables and the sender's doors.
+      perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
+      execute 'set local role anon';
+      v_on := public.follow_team_push('rls-probe-follow', v_e1, v_ep, v_k, v_a);
+      perform public.follow_team_push('rls-probe-follow', v_e1, v_ep, v_k, v_a);
+      perform public.follow_team_push('rls-probe-follow', v_e1, v_ep2, v_k, v_a);
+      begin perform 1 from public.team_followers limit 1; exception when insufficient_privilege then v_anon_read := true; end;
+      begin insert into public.team_followers (competition_id, entry_id, endpoint, p256dh, auth) values (v_c, v_e2, v_ep, v_k, v_a);
+      exception when insufficient_privilege then v_anon_write := true; end;
+      begin perform 1 from public.follower_pushes limit 1; exception when insufficient_privilege then v_anon_queue := true; end;
+      begin perform public.claim_follower_pushes(10); exception when insufficient_privilege then v_claim_refused := true; end;
+      begin perform public.follower_pushes_done('{}', '{}', '{}'); exception when insufficient_privilege then v_done_refused := true; end;
+      -- What it refuses: not https, not a push service, a push service's name used as a login, a team of another competition.
+      begin perform public.follow_team_push('rls-probe-follow', v_e1, 'http://rls-probe.push.invalid/sub/plain-0123456789', v_k, v_a);
+      exception when others then v_http := true; end;
+      begin perform public.follow_team_push('rls-probe-follow', v_e1, 'https://example.com/push/anything-0123456789', v_k, v_a);
+      exception when others then v_host := true; end;
+      begin perform public.follow_team_push('rls-probe-follow', v_e1, 'https://fcm.googleapis.com@example.com/fcm/send/0123456789', v_k, v_a);
+      exception when others then v_userinfo := true; end;
+      if v_other is not null then
+        begin perform public.follow_team_push('rls-probe-follow', v_other, v_ep, v_k, v_a);
+        exception when others then v_wrong_team := true; end;
+      else
+        v_wrong_team := true;
+      end if;
+      execute 'reset role';
+      select count(*) into v_twice from public.team_followers where entry_id = v_e1 and endpoint = v_ep;
+
+      -- A member, and the organiser's own owner: the table is nobody's to read or write.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.team_followers limit 1; exception when insufficient_privilege then v_mem_read := true; end;
+      begin delete from public.team_followers where entry_id = v_e1; exception when insufficient_privilege then v_mem_write := true; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.team_followers limit 1; exception when insufficient_privilege then v_org_read := true; end;
+      execute 'reset role';
+
+      -- A followed team's game moves: one line per browser, the team's link, never the game's notes.
+      update public.fixtures set starts_at = starts_at + interval '30 minutes', notes = 'RLS Probe Child is injured' where id = v_fx;
+      update public.fixtures set starts_at = starts_at + interval '30 minutes' where id = v_fx2;
+      select count(*), min(q.title || ' | ' || q.body), min(q.url) into v_q, v_words, v_url from public.follower_pushes q where q.fixture_id = v_fx;
+      select count(*) into v_q_other from public.follower_pushes q where q.fixture_id = v_fx2;
+
+      -- Stop, as the same browser: its row and its queued line go; the other browser's stay.
+      perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
+      execute 'set local role anon';
+      perform public.unfollow_team_push(v_e1, v_ep);
+      execute 'reset role';
+      select count(*) into v_left from public.team_followers where entry_id = v_e1;
+      select count(*) into v_left_q from public.follower_pushes q where q.fixture_id = v_fx;
+
+      -- Not published, or team links off: refused, and the same answer as a wrong address.
+      update public.competitions set published_at = null where id = v_c;
+      perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
+      execute 'set local role anon';
+      begin perform public.follow_team_push('rls-probe-follow', v_e1, v_ep, v_k, v_a);
+      exception when others then v_unpub := sqlerrm = 'no such team'; end;
+      execute 'reset role';
+      update public.competitions set published_at = now(), team_links = false where id = v_c;
+      execute 'set local role anon';
+      begin perform public.follow_team_push('rls-probe-follow', v_e1, v_ep, v_k, v_a);
+      exception when others then v_links_off := sqlerrm = 'no such team'; end;
+      execute 'reset role';
+      update public.competitions set team_links = true where id = v_c;
+
+      -- The caps: 500 browsers a team (the one already there may still ask again), 20 teams a browser.
+      insert into public.team_followers (competition_id, entry_id, endpoint, p256dh, auth)
+      select v_c, v_e1, 'https://rls-probe.push.invalid/sub/fill-' || lpad(g::text, 10, '0'), v_k, v_a from generate_series(1, 499) g;
+      with made as (
+        insert into public.competition_entries (competition_id, display_name, division, group_label)
+        select v_c, 'RLS Probe Extra ' || g, 'U12', 'A' from generate_series(1, 20) g returning id
+      )
+      insert into public.team_followers (competition_id, entry_id, endpoint, p256dh, auth)
+      select v_c, made.id, v_ep, v_k, v_a from made;
+      execute 'set local role anon';
+      begin perform public.follow_team_push('rls-probe-follow', v_e1, 'https://rls-probe.push.invalid/sub/one-too-many-0123', v_k, v_a);
+      exception when others then v_cap_team := sqlerrm like 'too many phones%'; end;
+      v_at_cap := public.follow_team_push('rls-probe-follow', v_e1, v_ep2, v_k, v_a);
+      begin perform public.follow_team_push('rls-probe-follow', v_e2, v_ep, v_k, v_a);
+      exception when others then v_cap_phone := sqlerrm like 'this phone already follows%'; end;
+      execute 'reset role';
+
+      r330 := case when v_anon_read and v_anon_write and v_anon_queue and v_mem_read and v_mem_write and v_org_read and v_claim_refused and v_done_refused then 'PASS'
+                   else 'FAIL (a stranger''s read refused '||v_anon_read||', write '||v_anon_write||', the queue '||v_anon_queue
+                        ||'; a member''s read '||v_mem_read||', write '||v_mem_write||'; the organiser''s read '||v_org_read
+                        ||'; the sender''s claim '||v_claim_refused||', done '||v_done_refused||')' end;
+      r331 := case when v_unpub and v_links_off and v_http and v_host and v_userinfo and v_wrong_team then 'PASS'
+                   else 'FAIL (unpublished refused '||v_unpub||', team links off '||v_links_off||', http '||v_http||', not a push service '||v_host
+                        ||', a push service as a login '||v_userinfo||', another competition''s team '||v_wrong_team||')' end;
+      r332 := case when v_on->>'state' = 'on' and v_twice = 1 and v_cap_team and v_at_cap->>'state' = 'on' and v_cap_phone then 'PASS'
+                   else 'FAIL (first '||coalesce(v_on::text,'null')||', rows after asking twice '||v_twice||', the 501st refused '||v_cap_team
+                        ||', one already there asking again '||coalesce(v_at_cap::text,'null')||', a 21st team refused '||v_cap_phone||')' end;
+      r333 := case when v_q = 2 and v_q_other = 0 and v_words like 'RLS Probe Lions v RLS Probe Tigers | New time: %' and v_words not like '%Child%'
+                    and v_url = '/c/rls-probe-follow?team=' || v_e1 then 'PASS'
+                   else 'FAIL ('||v_q||' lines for two browsers, '||v_q_other||' for a game nobody follows, "'||coalesce(v_words,'none')||'", '||coalesce(v_url,'no url')||')' end;
+      r334 := case when v_left = 1 and v_left_q = 1 then 'PASS'
+                   else 'FAIL ('||v_left||' browsers left on the team, '||v_left_q||' lines left for the game — one each expected, the other browser''s)' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r330 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (330,'a follower''s push subscription is nobody''s to read or write: not a stranger, a member or the organiser; the sender''s two functions are the service''s only (0327)', r330);
+    insert into rls_results values (331,'following by push is refused for an unpublished competition, one with team links off, another competition''s team, and any address that is not https on a push service (0327)', r331);
+    insert into rls_results values (332,'asked twice it is one row; a team holds 500 browsers and a browser 20 teams (0327)', r332);
+    insert into rls_results values (333,'a followed team''s game moving queues one line per browser — team names, the team''s link, never the game''s notes; a game nobody follows queues none (0327)', r333);
+    insert into rls_results values (334,'"Stop notifications" from the same browser removes its row and its queued line, and nobody else''s (0327)', r334);
+  end;
+
+  -- 0327: not twice to one phone. A browser that follows a team AND is a
+  -- signed-in member's push device is told by the members' queue (the game's
+  -- mirrored event, events_notify_change); the follower's line for it is
+  -- marked done unsent. A browser that is only a follower is handed its line.
+  declare
+    r335 text := 'FAIL (did not finish)';
+    v_c uuid; v_e1 uuid; v_e2 uuid; v_fx uuid;
+    v_member constant text := 'https://rls-probe.push.invalid/sub/member-0123456789';
+    v_plain  constant text := 'https://rls-probe.push.invalid/sub/plain-0123456789';
+    v_k constant text := repeat('k', 87); v_a constant text := repeat('a', 22);
+    v_told int := -1; v_queued int := -1; v_handed_member int := -1; v_handed_plain int := -1; v_skipped int := -1;
+  begin
+    begin
+      insert into public.competitions (organiser_id, name, type, status, mode, visibility, public_slug, published_at, team_links, created_by)
+      values (ACAD_A, 'RLS Probe Follow Twice', 'tournament', 'active', 'managed', 'participants', 'rls-probe-follow-twice', now(), true, COACH) returning id into v_c;
+      insert into public.competition_clubs (competition_id, academy_id, status, joined_at) values (v_c, ACAD_A, 'active', now())
+      on conflict (competition_id, academy_id) do nothing;
+      insert into public.competition_entries (competition_id, display_name, division, group_label, academy_id, team_id)
+      values (v_c, 'RLS Probe Ours', 'U8', 'A', ACAD_A, '00000000-0000-0000-0000-0000000d0008') returning id into v_e1; -- the U8s, PARENT's child's squad
+      insert into public.competition_entries (competition_id, display_name, division, group_label) values (v_c, 'RLS Probe Theirs', 'U8', 'A') returning id into v_e2;
+      insert into public.fixtures (competition_id, division, group_label, round, home_entry_id, away_entry_id, starts_at, field_label)
+      values (v_c, 'U8', 'A', 'Round 1', v_e1, v_e2, now() + interval '3 days', 'Field 1') returning id into v_fx;
+      insert into public.team_followers (competition_id, entry_id, endpoint, p256dh, auth)
+      values (v_c, v_e1, v_member, v_k, v_a), (v_c, v_e1, v_plain, v_k, v_a);
+      insert into public.push_subscriptions (profile_id, platform, endpoint, p256dh, auth) values (PARENT, 'web', v_member, v_k, v_a);
+
+      update public.fixtures set starts_at = starts_at + interval '45 minutes' where id = v_fx;
+
+      select count(*) into v_told
+        from public.notification_queue n join public.events ev on ev.id::text = n.payload->>'event_id'
+       where ev.fixture_id = v_fx and n.profile_id = PARENT and n.kind = 'event_changed';
+      select count(*) into v_queued from public.follower_pushes q where q.fixture_id = v_fx;
+      select count(*) filter (where c.endpoint = v_member), count(*) filter (where c.endpoint = v_plain)
+        into v_handed_member, v_handed_plain
+        from public.claim_follower_pushes(100000) c;
+      select count(*) into v_skipped from public.follower_pushes q where q.fixture_id = v_fx and q.skipped and q.sent_at is not null;
+
+      r335 := case when v_told >= 1 and v_queued = 2 and v_handed_member = 0 and v_handed_plain = 1 and v_skipped = 1 then 'PASS'
+                   else 'FAIL (the member was told '||v_told||' times by the members'' queue; '||v_queued||' follower lines queued; handed to send: the member''s phone '
+                        ||v_handed_member||', the plain follower '||v_handed_plain||'; marked done unsent '||v_skipped||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r335 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (335,'a phone that is both a signed-in member''s and a follower''s is told of a moved game once, by the members'' queue; a follower-only phone is handed its line (0327)', r335);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

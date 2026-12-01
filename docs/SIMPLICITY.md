@@ -252,9 +252,25 @@ fewer.
    any club, once, at the next open. The origin is `academies.founded_by_claim`
    (set only by the claim); the rule is `app_private.two_step_applies`, which
    the lock and the wall both ask. Every other new club is unchanged.
-4. **Followers get no pushes.** "Get notifications" is a sign-in today; a
-   follower who is not a member has no row to send to. A small table and a
-   send would do it — say if wanted.
+4. **Decided 1 Dec 2026 — followers get phone pushes with no account: game
+   time or field changes, called off, results. Account sign-in stays
+   optional.** Built (0327–0328): "Get notifications" on a followed team asks
+   the browser for permission and keeps that browser's push address against
+   the TEAM (`team_followers` — no person, no name; read by nobody) through
+   two functions a stranger may call (`follow_team_push`,
+   `unfollow_team_push`), only for a published competition with team links
+   on, only an https address at a real push service, 500 browsers a team, 20
+   teams a browser. A change to a followed team's game queues one short line
+   per browser (`follower_pushes`; team names only, never the game's notes; a
+   day called off is one line, not one a game); the existing sender drains it
+   (`lib/push/followers.ts`, same wake-up, same web push) and removes a
+   browser the push service says is gone. A phone that is also a signed-in
+   member's is told once. "Stop notifications", or un-following, removes it;
+   so does the competition ending or being deleted. An iPhone in Safari is
+   told "Add to Home Screen first" (and that then opens on the team); the
+   sign-in link stays, small. `scripts/test-follower-push.mjs`, test-rls
+   330–335. Not yet seen on a real phone, and it reaches phones only after
+   the next deploy (the sender is Netlify's).
 5. **Decided 1 Dec 2026 — tournament order: Dates → Teams → Venue → Preview →
    Publish → Share links; no link goes out before the draw exists; a nightly
    tidy-up removes unpublished drafts untouched for 14 days.** Built

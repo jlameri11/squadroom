@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { gameDayShort, kickOff, placeDate } from '@/lib/time'
 import type { Centre, Fixture, LadderRow } from './match-centre'
 import type { TeamLinkData, TeamLinkEntry } from './load'
+import { FollowPush, stopTeamPush } from './follow-push'
 
 /**
  * A team, from the link somebody was sent (the simplicity rebuild, Joey,
@@ -200,7 +201,7 @@ export function TeamLink({
           <h2 className="display mt-0.5 text-[1.625rem] leading-tight">{team.name}</h2>
         </div>
         <button
-          onClick={() => { writeMap(FOLLOW, slug, null); choose(team.id) }}
+          onClick={() => { void stopTeamPush(team.id); writeMap(FOLLOW, slug, null); choose(team.id) }}
           className="mt-1 flex-none rounded-full px-3 py-1.5 text-xs font-semibold"
           style={{ background: 'var(--yes-bg)', color: 'var(--yes)' }}
           aria-label={`Following ${team.name}. Tap to stop.`}
@@ -310,9 +311,11 @@ export function TeamLink({
         {whole ? 'Hide the draw' : 'Whole draw'}
       </button>
 
-      {/* Small, last, optional: an account is only for notifications and for a coach. */}
+      {/* 0327: pushes to this phone with no account; the account sign-in stays, small, inside it. */}
+      <FollowPush slug={slug} team={team} signInHref={`/signin?next=${encodeURIComponent(here)}`} />
+
+      {/* Small, last: for a coach. */}
       <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 px-1 text-sm">
-        <a href={`/signin?next=${encodeURIComponent(here)}`} className="tap text-ink-2 underline underline-offset-4" data-get-notifications>Get notifications</a>
         {mine === team.id ? (
           <a href={claimHref} className="tap text-ink-2 underline underline-offset-4" data-my-team>My team ›</a>
         ) : team.claimed ? (
@@ -321,7 +324,6 @@ export function TeamLink({
           <a href={claimHref} className="tap text-ink-2 underline underline-offset-4" data-claim={team.id}>This is my team</a>
         )}
       </div>
-      <p className="mt-2 text-center text-xs text-ink-3">Kept on this phone only.</p>
     </section>
   )
 }

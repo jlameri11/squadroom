@@ -3,6 +3,7 @@ import webpush from 'web-push'
 import { apnsConfigFromEnv, sendApns } from './apns.js'
 import { fcmConfigFromEnv, sendFcm } from './fcm.js'
 import { sendSmsEscalations } from './sms.js'
+import { drainFollowerPushes } from './followers.js'
 
 /**
  * Draining the notification queue, extracted so two callers can share it:
@@ -30,6 +31,8 @@ export type DrainResult = {
   retired: number
   skipped: number
   sms: number
+  /** 0327: pushes to browsers that follow a team with no account. */
+  followers: number
 }
 
 type Due = {
@@ -105,7 +108,22 @@ export async function drainNotificationQueue(): Promise<DrainResult> {
     totals.skipped += batch.skipped
     if (rows.length < 200) break
   }
-  return { ...totals, sms: sms.sent }
+
+  // 0327: the browsers that follow a team from a public link, with no
+  // account. The same web push, another queue (lib/push/followers.ts). Its
+  // failure must not undo what the members were just sent.
+  let followers = 0
+  if (webPushReady) {
+    const result = await drainFollowerPushes(supabase, (subscription, body) =>
+      webpush.sendNotification(subscription, body)
+    ).catch((err) => {
+      console.error('follower pushes failed', err instanceof Error ? err.message : err)
+      return null
+    })
+    followers = result?.sent ?? 0
+  }
+
+  return { ...totals, sms: sms.sent, followers }
 
   async function sendBatch(rows: Due[]): Promise<{ sent: number; retired: number; skipped: number }> {
     const sent: string[] = []

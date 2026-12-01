@@ -191,7 +191,7 @@ export async function disablePush(): Promise<void> {
  * the DOM types require a buffer that is definitely an ArrayBuffer, not
  * possibly a SharedArrayBuffer.
  */
-function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
+export function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64.length % 4)) % 4)
   const normalised = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/')
   const raw = atob(normalised)

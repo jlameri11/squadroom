@@ -681,7 +681,7 @@ one and is meant to reach hundreds of academies.
   from a public link waits for the organiser** (`entry_claims`, 0317) and **a
   running score lives in `fixture_tallies`, never on the fixture** (a
   half-time score on a semi-final would send the wrong team through).
-- **A stranger can call only the listed functions** (0185; five then, 17 on 30 Nov 2026, `public_team_link` of 0317 the newest): the ones in
+- **A stranger can call only the listed functions** (0185; five then, 17 on 30 Nov 2026, 19 on 1 Dec 2026 — `follow_team_push` and `unfollow_team_push` of 0327, a follower's phone with no account, the newest): the ones in
   `app_private.anon_callable`, each with a reason. Everything else in
   `public` has no anon grant, and test-rls 92 fails the day one appears.
   A new public-facing function is added to that table in the same
