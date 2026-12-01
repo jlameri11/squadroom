@@ -1,8 +1,10 @@
 // Run: node --env-file=.env.local scripts/test-competitions-list.mjs
 //   (needs the app running — npm run dev, or serve:test)
 //
-// The competitions a person can see are listed — on /competitions and on
-// Home's Competitions card — with the league's name beside each. Found on
+// The competitions a person can see are listed, with the league's name
+// beside each: on /competitions, which the lean app (the app since 1 Dec
+// 2026) reaches from More → All competitions, and by the query the old
+// Home's Competitions card made (the lean Home has no such card). Found on
 // 9 Nov 2026: both joined the organiser through a foreign-key hint that did
 // not exist (`academies!competitions_organiser_id_fkey`), so PostgREST
 // answered 400 and both screens quietly showed nothing, for everyone, and
@@ -76,12 +78,42 @@ try {
     await context.close()
   }
 
-  head("3. Home's Competitions card, for the league's owner")
+  head("3. The league's owner, in the lean app: Home → More → All competitions")
   {
-    const { context, page } = await open(league, '/', SPL_ORG, '[data-home-competitions]')
-    const card = await page.$eval('[data-home-competitions]', (e) => e.innerText.replace(/\s+/g, ' ')).catch(() => '')
-    card.includes('SPL Season 4') ? ok('the card names SPL Season 4') : bad(`card: ${card.slice(0, 160) || 'missing'} — ${await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 160))}`)
-    ;/Sydney Premier League/.test(card) ? ok('and who runs it') : bad(`no organiser in: ${card.slice(0, 160)}`)
+    // The old Home's Competitions card is not on the lean Home (three blocks:
+    // This weekend, Results to enter, Teams entered). The query it made still
+    // answers — the hatch's Home (?simple=off) draws it — and must keep the
+    // organiser beside each competition.
+    const { data: rows, error } = await league.client.rpc('home_competitions', { p_academy: SPL_ORG })
+    const spl = (rows ?? []).find((c) => c.name === 'SPL Season 4')
+    !error && spl ? ok("the card's query names SPL Season 4") : bad(`home_competitions: ${error?.message ?? JSON.stringify((rows ?? []).map((c) => c.name))}`)
+    ;/Sydney Premier League/.test(spl?.organiser ?? '') ? ok('and who runs it') : bad(`no organiser in: ${JSON.stringify(spl ?? null)}`)
+
+    // On the screen the list is two taps from Home: More, then All competitions.
+    const { context, page } = await open(league, '/', SPL_ORG, '[data-simple-home]')
+    await page.waitForSelector('[data-more]', { timeout: 20000 }).catch(() => null)
+    const home = await page.evaluate(() => ({
+      tabs: document.querySelector('nav[data-tabs]')?.getAttribute('data-tabs') ?? null,
+      kind: document.querySelector('[data-simple-home]')?.getAttribute('data-simple-home') ?? null,
+      card: Boolean(document.querySelector('[data-home-competitions]')),
+      more: document.querySelector('[data-more]')?.getAttribute('href') ?? null,
+    }))
+    home.tabs === 'lean' && home.kind === 'organiser' && !home.card ? ok("the organiser's lean Home, with no Competitions card on it") : bad(`Home: ${JSON.stringify(home)}`)
+    home.more === '/more' ? ok('More is in the top corner') : bad(`More: ${home.more}`)
+    await page.$eval('[data-more]', (a) => a.click()).catch(() => null)
+    // More draws a club's list until it knows the organisation is a league: wait for the league's.
+    await page.waitForSelector('[data-more-group="LEAGUE"] [data-more-row="competitions"]', { timeout: 30000 }).catch(() => null)
+    const row = await page.$eval('[data-more-group="LEAGUE"] [data-more-row="competitions"]', (a) => ({ href: a.getAttribute('href'), text: a.innerText.replace(/\s+/g, ' ').trim() })).catch(() => null)
+    row?.href === '/competitions' && /All competitions/.test(row.text) ? ok('More → LEAGUE has "All competitions"') : bad(`the More row: ${JSON.stringify(row)} — ${await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 160))}`)
+    await page.$eval('[data-more-row="competitions"]', (a) => { a.scrollIntoView({ block: 'center' }); a.click() }).catch(() => null)
+    await page.waitForFunction(() => location.pathname === '/competitions' && document.querySelector('a[href^="/competitions/"]'), { timeout: 30000 }).catch(() => null)
+    await page.waitForFunction(() => [...document.querySelectorAll('a[href^="/competitions/"]')].some((a) => a.textContent?.includes('SPL Season 4')), { timeout: 20000 }).catch(() => null)
+    const links = await page.$$eval('a[href^="/competitions/"]', (as) => as.map((a) => a.textContent?.replace(/\s+/g, ' ').trim() ?? ''))
+    const listed = links.find((t) => t.includes('SPL Season 4'))
+    new URL(page.url()).pathname === '/competitions' && listed ? ok('which lists SPL Season 4') : bad(`the list (${page.url()}): ${JSON.stringify(links).slice(0, 200)}`)
+    ;/Sydney Premier League/.test(listed ?? '') ? ok('and who runs it') : bad(`no organiser in: ${listed ?? 'missing'}`)
+    const fits = await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1)
+    fits ? ok('fits 375px') : bad('wider than the phone')
     await context.close()
   }
 } finally {

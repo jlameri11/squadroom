@@ -5,13 +5,19 @@
 // F-05's last piece, the division table from a league's file (0228). The
 // other clubs' games in an export were left out as "neither team is yours";
 // kept, they make the table — the teams around our squad, 3/1/0, goal
-// difference then goals for — on the squad's page and a game's Preview.
+// difference then goals for — on a game's Preview. (The lean app, the app
+// since 1 Dec 2026, keeps the squad page to who is in the squad and how to
+// bring them in: "form, the table and stats are the game page's". So the
+// table is read where a family and a coach now meet it — Fixtures → the game
+// — and the importer is reached from More → Import a file, a feature the
+// club adds.)
 //
 // Three parts. The importer is driven end to end NOW with a real file and
 // every write stood in (the screen's own teams, the preview, the import,
 // the results, the table) — so the demo is untouched and what the importer
-// SENDS for the table is asserted exactly. The two screens are checked now
-// with the table's answer stood in. The real thing — the coach stores a
+// SENDS for the table is asserted exactly. The game's Preview is checked now
+// with the table's answer stood in, for the owner and for a parent who taps
+// through from Fixtures. The real thing — the coach stores a
 // file's games, the table adds up, the squad's family sees it, another
 // club does not — runs against squadroom-dev once 0228 is applied, and
 // says it is waiting until then; test-rls 161–163 prove it locally.
@@ -20,6 +26,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { signInBoth } from './_auth.mjs'
 import { resolveBaseUrl } from './_base-url.mjs'
+import { lendAll } from './_extras.mjs'
 
 const BASE = await resolveBaseUrl()
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -35,17 +42,20 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const NRIFA = '00000000-0000-0000-0000-0000000a0001'
-const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'TESTDIV'
 
-const owner = await signInBoth(admin, 'joeylameri@outlook.com')
+const owner = await signInBoth(admin, 'head@squadroom-demo.test') // NRIFA's demo owner — never Joey's own account
 const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid')
 const ravens = await signInBoth(admin, 'p61400000091@squadroom.invalid')
 if (!owner || !sam || !ravens) {
   console.log("  could not sign in — the project's auth rate limit, not a failure")
   process.exit(2)
 }
+const OWNER = owner.session.user.id
+// Import a file is a feature a club adds (More → Add features). Lent for the
+// run where NRIFA has not added it, and exactly what was lent is taken back.
+const takeBack = await lendAll(admin, [NRIFA])
 const { error: no0228 } = await admin.from('imported_games').select('id').limit(1)
 const has0228 = !no0228
 if (SHOTS) mkdirSync('.shots', { recursive: true })
@@ -135,6 +145,13 @@ try {
     ].join('\n')
     const file = '.cache/test-division.csv'
     writeFileSync(file, csv)
+    {
+      const m = await open(owner, '/more')
+      await m.page.waitForSelector('[data-more-row="imports"]', { timeout: 30000 }).catch(() => null)
+      const row = await m.page.$eval('[data-more-row="imports"]', (a) => ({ href: a.getAttribute('href'), group: a.closest('[data-more-group]')?.getAttribute('data-more-group') ?? null })).catch(() => null)
+      row?.href === '/admin/import' && row.group === 'FEATURES' ? ok('the importer is under More → FEATURES → Import a file') : bad(`More's row for the importer: ${JSON.stringify(row)}`)
+      await m.context.close()
+    }
     const { context, page, calls } = await open(owner, '/admin/import', {
       import_screen: { academy: { id: NRIFA, name: 'NRIFA Football Academy', timezone: 'Australia/Sydney' }, teams: [{ id: U8, name: 'U8 SPL', external_ref: `${TAG} NRFA U8`, skip_import: false, season: '2026' }] },
       preview_imported_events: (b) => ({ rows: b.p_events.map((e) => ({ verdict: 'new', event_id: null, title: e.title, round: e.round, venue: e.venue, was_at: null, now_at: new Date().toISOString(), was_venue: null })), missing: [], covers: null }),
@@ -174,22 +191,44 @@ try {
   }
 
   // ---------------------------------------------------------------------------
-  head("2. The table on the squad's page and a game's Preview (stood in)")
+  head("2. The table on a game's Preview (stood in)")
   {
-    const { context, page } = await open(owner, `/admin/teams/${U8}`, { division_table: table })
-    await page.waitForSelector('[data-division-table]', { timeout: 20000 }).catch(() => null)
+    // The owner, on the game itself.
+    const { context, page } = await open(owner, `/calendar/${game.id}`, { division_table: table })
+    await page.waitForSelector('[data-division-table]', { timeout: 30000 }).catch(() => null)
+    const shell = await page.$eval('nav[data-tabs]', (n) => n.dataset.tabs).catch(() => null)
+    shell === 'lean' ? ok('the lean app') : bad(`the layout: ${shell}`)
     const t = await page.$eval('[data-division-table]', (e) => e.textContent ?? '').catch(() => '')
-    t.includes('Division table') && t.includes('U8 Premier') ? ok('"Division table · U8 Premier" under the squad\'s form') : bad(`table: ${t.slice(0, 200)}`)
+    t.includes('Division table') && t.includes('U8 Premier') ? ok('"Division table · U8 Premier" on the game\'s Preview') : bad(`table: ${t.slice(0, 200)}`)
     const first = await page.$eval('[data-division-table] [role="row"]:nth-child(2)', (e) => e.textContent).catch(() => '')
     first?.includes(`${TAG} NRFA U8`) && first.includes('+4') && first.endsWith('6') ? ok('first row: NRFA U8, +4, 6 points') : bad(`first row: ${first}`)
-    ;(await page.$('[data-table-row="ours"]')) ? ok('ours is marked') : bad('ours is not marked')
+    const marked = await page.$$eval('[data-table-row="ours"]', (rs) => rs.map((r) => r.textContent ?? ''))
+    marked.length === 1 && marked[0].includes(`${TAG} NRFA U8`) ? ok('ours is marked, and only ours') : bad(`ours is not marked: ${JSON.stringify(marked)}`)
+    const rowCount = await page.$$eval('[data-division-table] [role="row"]', (rs) => rs.length)
+    rowCount === 5 ? ok('the four sides under the heading row') : bad(`${rowCount} rows`)
     t.includes('4 games played') && t.includes('Three for a win, one for a draw') ? ok('and the rule is said') : bad('no rule line')
-    ;(await bothThemes(page, 'team')) ? ok('fits 375px, light and dark') : bad('wider than the phone')
+    ;(await bothThemes(page, 'game-owner')) ? ok('fits 375px, light and dark') : bad('wider than the phone')
     await context.close()
 
-    const g = await open(sam, `/calendar/${game.id}`, { division_table: table })
-    await g.page.waitForSelector('[data-division-table]', { timeout: 20000 }).catch(() => null)
-    ;(await g.page.$('[data-division-table]')) ? ok("on a game's Preview too, for Sam") : bad('no table on the game page')
+    // The squad page no longer carries it in the lean app: the squad is who
+    // is in it. The table must not be lost with that — a parent reaches it
+    // in two taps, Fixtures then the game.
+    const g = await open(sam, '/calendar', { division_table: table })
+    const link = `a[href="/calendar/${game.id}"]`
+    for (let i = 0; i < 6 && !(await g.page.$(link)); i++) {
+      await g.page.waitForSelector(`${link}, [data-show-more]`, { timeout: 20000 }).catch(() => null)
+      if (await g.page.$(link)) break
+      const more = await g.page.$('[data-show-more]')
+      if (!more) break
+      await g.page.$eval('[data-show-more]', (b) => { b.scrollIntoView({ block: 'center' }); b.click() })
+      await sleep(500)
+    }
+    ;(await g.page.$(link)) ? ok("Sam's Fixtures lists the game") : bad(`the game is not on Sam's Fixtures — ${(await text(g.page)).replace(/\s+/g, ' ').slice(0, 160)}`)
+    await g.page.$eval(link, (a) => { a.scrollIntoView({ block: 'center' }); a.click() }).catch(() => null)
+    await g.page.waitForFunction((id) => location.pathname === `/calendar/${id}`, { timeout: 30000 }, game.id).catch(() => null)
+    await g.page.waitForSelector('[data-division-table]', { timeout: 30000 }).catch(() => null)
+    const st = await g.page.$eval('[data-division-table]', (e) => e.textContent ?? '').catch(() => '')
+    st.includes('U8 Premier') && (await g.page.$('[data-table-row="ours"]')) ? ok('one tap on it and the table is on the Preview, for Sam') : bad(`no table on the game page: ${st.slice(0, 120)}`)
     ;(await bothThemes(g.page, 'game')) ? ok('fits 375px, light and dark') : bad('wider than the phone')
     await g.context.close()
   }
@@ -220,10 +259,14 @@ try {
       const { error: e3 } = await ravens.client.rpc('division_table', { p_team: U8 })
       const { data: peek } = await ravens.client.from('imported_games').select('id').eq('academy_id', NRIFA)
       e3 && (peek ?? []).length === 0 ? ok('another club reads none of it') : bad('another club reached the table')
-      const { context, page } = await open(owner, `/admin/teams/${U8}`)
-      await page.waitForSelector('[data-division-table]', { timeout: 20000 }).catch(() => null)
-      ;(await page.$('[data-table-row="ours"]')) && (await fits(page)) ? ok('the real squad page shows it, at 375px') : bad('the real page shows no table')
-      await context.close()
+      for (const [who, name] of [[owner, 'the owner'], [sam, 'Sam']]) {
+        const { context, page } = await open(who, `/calendar/${game.id}`)
+        await page.waitForSelector('[data-division-table]', { timeout: 30000 }).catch(() => null)
+        const top = await page.$eval('[data-division-table] [role="row"]:nth-child(2)', (e) => e.textContent).catch(() => '')
+        const ours = await page.$eval('[data-table-row="ours"]', (e) => e.textContent).catch(() => '')
+        top?.includes(`${TAG} NRFA U8`) && top.endsWith('6') && ours === top && (await fits(page)) ? ok(`the real game page shows it to ${name}: NRFA on top with 6, marked ours, at 375px`) : bad(`the real page, for ${name}: top "${top}", ours "${ours}"`)
+        await context.close()
+      }
     } finally {
       await admin.from('teams').update({ external_ref: u8?.external_ref ?? null }).eq('id', U8)
     }
@@ -231,5 +274,6 @@ try {
 } finally {
   await browser.close()
   await tidy()
+  await takeBack()
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mthe file says who leads\x1b[0m\n')

@@ -109,9 +109,10 @@ export function CompetitionView({
       : ['run', 'ladder', 'discipline', 'referees', 'clubs', 'send']
   ).filter((t) => (t !== 'discipline' || featureOn('discipline')) && (t !== 'referees' || featureOn('referees')))
 
-  const [tabState, setTab] = useState<string>(
-    initialTab && tabs.includes(initialTab) ? initialTab : tabs[0]
-  )
+  // The tab asked for is kept even while it is not offered yet: Cards and Refs
+  // arrive with the club's features, a moment after the first frame, and a
+  // link to `?tab=discipline` must still open Cards once they do.
+  const [tabState, setTab] = useState<string>(initialTab ?? tabs[0])
   // Publishing takes the Setup tab away; whatever was open falls to the first.
   const tab = tabs.includes(tabState) ? tabState : tabs[0]
   const [division, setDivision] = useState(divisions[0] ?? '')

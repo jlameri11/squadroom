@@ -3,13 +3,26 @@
 //   sheet and the rules at 375px, light and dark)
 //
 // Part C item 4 (0258): blue cards — the sin bin — per league, on the match
-// sheet with minutes. A throwaway league run by the SPL (as test-discipline
-// builds one): NRIFA's U8s against a visitor, both sheets in. A blue is
-// refused while the league does not use them; the organiser turns them on
-// from the Discipline tab's rules (ten minutes off); the sheet offers Blue
-// and will not add one without the minute; recorded at 23', it reads
-// "back 33'"; the report counts it and names the rule; the organiser's
-// switch off takes Blue off the sheet and the database refuses it again.
+// sheet with minutes, in the lean app (the app since 1 Dec 2026).
+//
+// In the lean app cards are a feature a league adds: Discipline, under
+// More → Add features, and blue cards ride with it (0307, 0321). So the
+// league here is a throwaway ORGANISATION of its own, lent to the SPL's
+// owner for the run and starting as a new league does, with nothing added —
+// the suite can add and take away its Discipline without touching what the
+// SPL or NRIFA have. NRIFA's U8s against a visitor, both sheets in.
+//
+//   1. nothing added: no Cards tab on the competition, a blue refused, no
+//      Blue on the sheet;
+//   2. the organiser adds Discipline in one tap (More → Add features); a
+//      blue is still refused until this league's own rule says so; they turn
+//      it on from the Cards tab's rules (`?tab=discipline`, ten minutes off);
+//   3. the sheet offers Blue and will not add one without the minute;
+//      recorded at 23', it reads "back 33'"; the report counts it and names
+//      the rule;
+//   4. the organiser takes Discipline away again (the same tap): Blue is
+//      gone from the sheet, the Cards tab is gone, the database refuses.
+//
 // Everything made here is deleted.
 import { createClient } from '@supabase/supabase-js'
 import puppeteer from 'puppeteer-core'
@@ -30,7 +43,6 @@ const head = (m) => console.log(`\n${m}`)
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
 const NRIFA = '00000000-0000-0000-0000-0000000a0001'
-const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const LEAGUE_OWNER = '3ec941d6-6d58-456e-99c6-b7898c0dfc10' // organiser@squadroom-demo.test — owns the SPL since the ownership fix of 16 Nov 2026 (docs/DEMO.md)
 const U8 = '00000000-0000-0000-0000-0000000d0008'
@@ -43,16 +55,20 @@ async function cleanup() {
   for (const c of comps ?? []) await admin.from('competitions').delete().eq('id', c.id)
   const { data: acads } = await admin.from('academies').select('id').like('name', `${TAG} %`)
   for (const a of acads ?? []) await admin.from('academies').delete().eq('id', a.id)
-  await admin.from('academy_features').delete().eq('academy_id', SPL).eq('feature', 'blue_cards')
   const { data: users } = await listAllUsers(admin)
   const u = users?.users?.find((x) => x.email === VISITOR_EMAIL)
   if (u) await admin.auth.admin.deleteUser(u.id)
 }
 await cleanup()
-const { data: splSwitch } = await admin.from('academy_features').select('enabled').eq('academy_id', SPL).eq('feature', 'blue_cards').maybeSingle()
-if (splSwitch) console.log('  (the SPL already has a blue_cards switch row — left alone)')
 
-// The league, the two sides, one game with both sheets in.
+// The league: an organisation of its own, as a new league is — nothing added.
+const { data: org, error: orgErr } = await admin.from('academies').insert({ two_step_required: false, name: `${TAG} League Org`, slug: 'bluetest-league', type: 'league', primary_colour: '#333333' }).select('id').single()
+if (orgErr) { console.log(`  could not make the throwaway league: ${orgErr.message}`); process.exit(1) }
+const LEAGUE = org.id
+await admin.from('academy_members').insert({ academy_id: LEAGUE, profile_id: LEAGUE_OWNER, role: 'owner', status: 'active' })
+await admin.from('academy_extras').delete().eq('academy_id', LEAGUE) // whatever a run-wide lender gave it: this league starts bare
+
+// The two sides, one game with both sheets in.
 const { data: created } = await admin.auth.admin.createUser({ email: VISITOR_EMAIL, email_confirm: true })
 const VISITOR = created.user.id
 await admin.from('profiles').upsert({ id: VISITOR, full_name: 'Val Visitor' })
@@ -63,7 +79,7 @@ const { data: vkids } = await admin.from('players').insert(
   Array.from({ length: 9 }, (_, i) => ({ academy_id: club.id, team_id: vteam.id, full_name: `Visitor ${i + 1} ${TAG}`, dob: '2018-01-01' }))
 ).select('id')
 const { data: comp } = await admin.from('competitions').insert({
-  organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: LEAGUE_OWNER,
+  organiser_id: LEAGUE, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: LEAGUE_OWNER,
 }).select('id').single()
 await admin.from('competition_clubs').insert([
   { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
@@ -104,16 +120,44 @@ async function open(path, scheme = 'light') {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }])
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(ownerSession.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, SPL)
+  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, LEAGUE)
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
   return { page, context }
 }
 const fits = (page) => page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1)
 const kinds = (page) => page.$$eval('[data-event-kind] option', (os) => os.map((o) => o.value))
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const hasDiscipline = async () => Boolean((await admin.from('academy_extras').select('feature').eq('academy_id', LEAGUE).eq('feature', 'discipline').maybeSingle()).data)
+/** More → Add features: the one tap that adds Discipline, or takes it away. */
+async function tapDiscipline(want) {
+  const { page, context } = await open('/more/features')
+  try {
+    const lean = await page.$eval('nav[data-tabs]', (n) => n.dataset.tabs).catch(() => null)
+    await page.waitForSelector(`[data-extra="discipline"][data-on="${want ? 0 : 1}"] button`, { timeout: 30000 })
+    await page.$eval('[data-extra="discipline"] button', (b) => { b.scrollIntoView({ block: 'center' }); b.click() })
+    await page.waitForSelector(`[data-extra="discipline"][data-on="${want ? 1 : 0}"]`, { timeout: 15000 })
+    let stored = !want
+    for (let i = 0; i < 30 && stored !== want; i++) { await sleep(300); stored = await hasDiscipline() }
+    return { lean, stored, fits: await fits(page) }
+  } finally {
+    await context.close()
+  }
+}
+/** The competition's own tabs, as the organiser sees them. */
+async function competitionTabs() {
+  const { page, context } = await open(`/competitions/${comp.id}`)
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Ladder'), { timeout: 30000 }).catch(() => {})
+  await sleep(1500) // the features arrive a moment after the first frame
+  const tabs = await page.$$eval('button', (bs) => bs.map((b) => b.textContent?.trim() ?? '').filter((t) => ['Setup', 'Games', 'Run sheet', 'Ladder', 'Cards', 'Refs', 'Clubs', 'Notices'].includes(t)))
+  await context.close()
+  return tabs
+}
 
 try {
-  head('1. Not this league\'s: refused, and not on the sheet')
+  head('1. A league that has added nothing: no Cards tab, a blue refused, no Blue on the sheet')
   {
+    const tabs = await competitionTabs()
+    tabs.includes('Ladder') && !tabs.includes('Cards') ? ok(`the competition's tabs: ${tabs.join(' · ')} — no Cards`) : bad(`tabs with nothing added: ${tabs.join(' · ') || 'none'}`)
     const { error } = await league.rpc('record_match_event', { p_fixture: fx.id, p_entry: home.id, p_kind: 'blue', p_player: binned, p_minute: 23 })
     error && /does not use blue cards/.test(error.message) ? ok(`a blue is refused: "${error.message}"`) : bad(`blue while off: ${error?.message ?? 'recorded'}`)
     const { page, context } = await open(`/competitions/${comp.id}/match/${fx.id}`)
@@ -123,8 +167,18 @@ try {
     await context.close()
   }
 
-  head('2. The organiser turns them on from the Discipline tab')
+  head('2. The organiser adds Discipline (More → Add features), then turns blue cards on in the Cards tab\'s rules')
   {
+    try {
+      const added = await tapDiscipline(true)
+      added.lean === 'lean' ? ok('the organiser is in the lean app') : bad(`the layout: ${added.lean}`)
+      added.stored ? ok('one tap on More → Add features adds Discipline') : bad('Discipline was not added')
+      added.fits ? ok('Add features fits 375px') : bad('Add features is wider than the phone')
+    } catch (e) {
+      bad(`Add features: ${String(e.message).slice(0, 100)}`)
+    }
+    const { error: notYet } = await league.rpc('record_match_event', { p_fixture: fx.id, p_entry: home.id, p_kind: 'blue', p_player: binned, p_minute: 23 })
+    notYet && /does not use blue cards/.test(notYet.message) ? ok('with Discipline added a blue is still refused: the rule is this league\'s own') : bad(`blue before the rule: ${notYet?.message ?? 'recorded'}`)
     const { page, context } = await open(`/competitions/${comp.id}?tab=discipline`)
     try {
       const edit = await page.waitForSelector('xpath/.//button[normalize-space()="Edit"]', { timeout: 30000 })
@@ -135,8 +189,8 @@ try {
       if (SHOTS) await page.screenshot({ path: '.shots/blue-cards-rules-light.png', fullPage: true })
       await page.click('[data-rules-save]')
       await page.waitForFunction(() => /blue cards: a 10-minute sin bin/.test(document.body.innerText), { timeout: 20000 })
-      ok('the rules read "blue cards: a 10-minute sin bin"')
-      ;(await fits(page)) ? ok('the Discipline tab fits 375px') : bad('the Discipline tab is wider than the phone')
+      ok('`?tab=discipline` opens Cards, and the rules read "blue cards: a 10-minute sin bin"')
+      ;(await fits(page)) ? ok('the Cards tab fits 375px') : bad('the Cards tab is wider than the phone')
     } catch (e) {
       bad(`the rules editor: ${String(e.message).slice(0, 100)}`)
     }
@@ -180,18 +234,29 @@ try {
     await c2.close()
   }
 
-  head('4. The organiser\'s switch off: gone from the sheet, refused again')
+  head('4. The organiser takes Discipline away again: gone from the sheet, refused again')
   {
-    const { error } = await league.rpc('set_feature', { p_academy: SPL, p_feature: 'blue_cards', p_enabled: false })
-    error ? bad(`switch off: ${error.message}`) : ok('the SPL turns blue cards off in Settings → Features')
+    try {
+      const gone = await tapDiscipline(false)
+      !gone.stored ? ok('one tap on More → Add features takes Discipline away') : bad('Discipline is still added')
+    } catch (e) {
+      bad(`taking Discipline away: ${String(e.message).slice(0, 100)}`)
+    }
+    const { data: kept } = await admin.from('competition_discipline_rules').select('blue_cards').eq('competition_id', comp.id).maybeSingle()
+    kept?.blue_cards === true ? ok('the league\'s rule is kept as it was set') : bad(`the rule after: ${JSON.stringify(kept)}`)
     const { error: again } = await league.rpc('record_match_event', { p_fixture: fx.id, p_entry: home.id, p_kind: 'blue', p_player: binned, p_minute: 40 })
     again && /does not use blue cards/.test(again.message) ? ok('a blue is refused again') : bad(`blue with the switch off: ${again?.message ?? 'recorded'}`)
     const { page, context } = await open(`/competitions/${comp.id}/match/${fx.id}`)
     await page.waitForSelector('[data-event-kind]', { timeout: 30000 }).catch(() => {})
     const ks = await kinds(page).catch(() => [])
-    ks.length > 0 && !ks.includes('blue') ? ok('and Blue is gone from the sheet') : bad(`kinds with the switch off: ${JSON.stringify(ks)}`)
+    ks.length > 0 && !ks.includes('blue') ? ok('and Blue is gone from the sheet') : bad(`kinds with Discipline taken away: ${JSON.stringify(ks)}`)
     await context.close()
-    await league.rpc('set_feature', { p_academy: SPL, p_feature: 'blue_cards', p_enabled: true })
+    const tabs = await competitionTabs()
+    tabs.includes('Ladder') && !tabs.includes('Cards') ? ok('and the Cards tab with it') : bad(`tabs after: ${tabs.join(' · ') || 'none'}`)
+    // The old switch's name still answers (0321: it rides with Discipline), for a caller that knows only it.
+    const { error: on } = await league.rpc('set_feature', { p_academy: LEAGUE, p_feature: 'blue_cards', p_enabled: true })
+    const { error: back } = await league.rpc('record_match_event', { p_fixture: fx.id, p_entry: home.id, p_kind: 'blue', p_player: binned, p_minute: 40 })
+    !on && !back && (await hasDiscipline()) ? ok('the old blue_cards switch adds Discipline, and a blue is taken again') : bad(`the old switch: ${on?.message ?? back?.message ?? 'Discipline not added'}`)
   }
 } catch (e) {
   bad(`threw: ${e.message}`)
@@ -199,6 +264,8 @@ try {
   await browser.close()
   await cleanup()
   const { count } = await admin.from('competitions').select('id', { count: 'exact', head: true }).like('name', `${TAG} %`)
-  count === 0 ? ok('everything made here is gone') : bad(`${count} leagues left behind`)
+  const { count: orgs } = await admin.from('academies').select('id', { count: 'exact', head: true }).like('name', `${TAG} %`)
+  const { count: lent } = await admin.from('academy_members').select('academy_id', { count: 'exact', head: true }).eq('profile_id', LEAGUE_OWNER).eq('academy_id', LEAGUE)
+  count === 0 && orgs === 0 && lent === 0 ? ok('everything made here is gone') : bad(`left behind: ${count} competitions, ${orgs} organisations, ${lent} memberships`)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mblue cards: per league, on the sheet with the minute and the minute back\x1b[0m\n')
