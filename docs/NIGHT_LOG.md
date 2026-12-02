@@ -6,6 +6,34 @@ every item on it is something no amount of building can get past.
 
 ---
 
+**Session log.** 2 Dec 2026 (Wed) morning, Sydney — **five small fixes,
+deployed about 11:15 am.** Joey's list, and what was done:
+
+1. **Division table on the squad page too.** It is on `/admin/teams/[id]` in
+   the lean app again (as well as on the game). A parent has no squad page,
+   so their Home has one line per squad with a league file ("U8 · U8
+   Premier") that opens the table in one tap; nothing for a squad with no file.
+2. **More names the organisation it acts for**, first line.
+3. **Two-step: once asked, stays asked** (0333). The day a claim-founded
+   club first has a second active team or a second owner/admin is kept
+   (`academies.two_step_asked_at`, by trigger; a browser cannot write or wipe
+   it). Shrinking back changes nothing.
+4. **Settings → Club reads "Not required yet"** for a club still exempt
+   (`two_step_state`), with no switch to press.
+5. **The nightly tidy-up fired by itself**: `cron.job_run_details` shows
+   `sweep-wizard-drafts` started 1 Dec 17:40:00 UTC (4:40 am Wed 2 Dec,
+   Sydney), status succeeded. Joey asked for this "tomorrow morning"; the
+   first firing had already happened, so it is confirmed from today's. A
+   second look on 3 Dec needs a session running then.
+
+test-rls: 282 checks (324, 325 new; 321 now expects "still asked"). Full
+suite: first run 2 of 184 not passing — simple-shell (my new check assumed
+the parent's organisation) and tournament-link (expected a shrunk club to be
+exempt again); both test faults. Second run: 184 suites, 4,684 assertions,
+all passing. Deployed, `check-live` green. Stopped because the list is done.
+
+---
+
 **Session log.** 1 Dec 2026 (Tue) evening into 2 Dec (Wed), Sydney — **the
 lean app is on for everyone, and deployed.** Joey answered the open questions
 of the simplicity rebuild (`docs/SIMPLICITY.md`, "What Joey decided") and said:
@@ -1314,6 +1342,7 @@ Exact steps are in NEEDS JOEY below.
 
 | Date | What | Outcome |
 |---|---|---|
+| 2 Dec 2026 (Wed), about 11:15 am Sydney | **Five small fixes** (Joey, 2 Dec) at `744477f`: the division table on the squad page in the lean app and one line that opens on a parent's Home; More names its organisation first; a claim-founded club once asked for two-step stays asked (0333); Settings → Club reads "Not required yet" for an exempt club. Full suite before it: 184 suites, 4,684 assertions, all passing (second run; the first had two suites still expecting the old behaviour). `check-live` green. |
 | 2 Dec 2026 (Wed), about 1:25 am Sydney | **The lean app, on for everyone** (Joey, 1 Dec: "Lean app ON for everyone now… deploy"): the simplicity rebuild of 30 Nov (four tabs, three-block Home, More, Add features, the tournament wizard, team links, claims, one-tap scores) plus 1 Dec's decisions — one list of features in the database (0321), two-step not switched off by a direct write (0322), the claimed-club two-step exemption (0324), follower pushes with no account (0327–0328), the wizard reordered with nothing public before Publish, youngest first and the nightly sweep (0330–0332), and the routes the lean app had lost (role requests, the two-step reminder, a coach's registrations and Programs, a committee seat's money) | **DEPLOYED** — `npm run deploy:prod` at `ef8d4a9`. Full suite first: 184 suites, 4,668 assertions, all passing (third run; the two before had test faults only). `check-live` green: Home, sign-in, probe, the match centre, the stylesheet, the President's Home at 375px (the lean Home, 421 characters). |
 | 30 Nov 2026 (Mon), about 12:40 pm Sydney | Everything since 26 Nov: **the security pass** (0293 → 0297 were already on the database; this puts out the route fixes — the team-join takeover, two-step codes shown only to a demo sign-in, code guessing counted once, the two-step wall on contacts, payouts, refunds and entry fees, the link-preview and export hardening, the retired sign-in-link route, the baseline CSP; `docs/SECURITY_REVIEW.md`) and **the usability pass** (0298 → 0300, 0304 → 0306: the league organiser's Home, Fixtures and Admin, Owner Admin and "Waiting on you", the Settings menu, "Going to all training", money and plain words, chat order, the Team tab opening on your own squads). Joey said "deploy" on Monday morning | **DEPLOYED** — `npm run deploy:prod` at `6929022`. Full suite first: 179 suites, 4,121 assertions, one not passing — `push-wake` "woke -1 times", the test counting a rolling ten-minute list by length; it now counts new call ids and passes alone (three runs). `check-live` green: Home, sign-in, probe, the match centre, the stylesheet, the President's Home at 375px. Checked on the live site: `/api/auth/send-link` answers 410, the CSP header is sent. The suite was not run a second time in full after the test fix. |
 | 26 Nov 2026 (Thu), 10:55 pm Sydney | The security fix and what followed the 25 Nov deploy: **Next.js 16.4.3 → 16.4.6** (seven moderate advisories), **Home seeds its layout from a cached answer** (the regression the 25 Nov deploy carried: only the two default sections showed when the layout was cached), 0291 (no answer to a called-off game) and 0292 (a new season keeps who runs it) were already on the database | **Deployed** — commit e2ecbb1 by `npm run deploy:prod` at Joey's word, after a full suite of 178 suites, 4,045 assertions, all passing. Bundle scan clean. check-live: / and /signin 200, the public match centre renders from the database, styled, the President's Home fits 375px. Joey's standing OK from this date: deploy after any fix once the suite is green (never at weekends). The upgrade's telemetry report and config flag were skipped, as told. |
