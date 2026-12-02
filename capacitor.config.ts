@@ -25,19 +25,24 @@ const config: CapacitorConfig = {
   appName: 'Squadroom',
   webDir: 'native/www',
   server: {
+    // The address the app opens. Today's site; when the real domain is live,
+    // change this default (or build with CAP_SERVER_URL=https://<domain>) and
+    // run `npm run ios:prepare` — the address is baked into the build, so a
+    // build made before the swap keeps opening the old one.
     url: process.env.CAP_SERVER_URL ?? 'https://squadroom-dev.netlify.app',
     // Squadroom is https everywhere. Leaving cleartext off means a
     // misconfigured URL fails loudly rather than quietly downgrading.
     cleartext: false,
   },
   ios: {
-    // The web app already paints its own background; matching it stops a
-    // white flash on launch against the navy header.
-    backgroundColor: '#202842',
+    // The web app already paints its own background; matching the top bar
+    // and the launch image (#101012, brand/README.md) stops a flash of another
+    // colour between the launch image and the first page.
+    backgroundColor: '#101012',
     contentInset: 'always',
   },
   android: {
-    backgroundColor: '#202842',
+    backgroundColor: '#101012',
   },
   plugins: {
     PushNotifications: {

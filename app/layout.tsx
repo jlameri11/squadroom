@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { IBM_Plex_Sans, Barlow_Condensed } from 'next/font/google'
 import './globals.css'
 import { HashSession } from '@/components/hash-session'
+import { NativePushTaps } from '@/components/native-push-taps'
 import { TabBar } from '@/components/app-shell'
 import { OfflineBanner } from '@/components/offline-banner'
 import { EmailGate } from '@/components/email-gate'
@@ -85,6 +86,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       </head>
       <body className="min-h-full flex flex-col bg-paper text-ink">
         <HashSession />
+        {/* The iPhone app only: a tapped notification opens its page. Renders nothing. */}
+        <NativePushTaps />
         <ThemeController />
         {/* The lean app's switch, per phone (the simplicity rebuild, 30 Nov 2026). */}
         <SimpleSwitch />

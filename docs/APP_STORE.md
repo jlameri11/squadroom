@@ -1,0 +1,279 @@
+# The iPhone app: from Xcode to the App Store
+
+Prepared 2 Dec 2026, before Xcode was on this Mac. The Xcode project is in
+`ios/` and has never been compiled: everything below that says "checked" was
+checked without a build, and the first real build is step 2.
+
+Anything marked **PLACEHOLDER** needs a value only Joey has (the domain, the
+Apple team). Where Apple's own forms may have changed, this says "check in
+App Store Connect" instead of guessing.
+
+---
+
+## 1. The moment Xcode is installed
+
+1. Open Xcode once so it finishes installing, then:
+   `sudo xcode-select -s /Applications/Xcode.app`
+2. In the repo: `npm run ios:prepare` (draws the icon and launch image from
+   `brand/`, syncs Capacitor, runs 16 checks), then `npm run cap:ios` to open
+   the project. Pick an iPhone simulator and press Run. **No Apple Developer
+   account is needed for the simulator.** No CocoaPods either: the plugins
+   are Swift packages and Xcode fetches them on first open (a minute or two).
+3. For a real phone, TestFlight or push you need the Apple Developer Program
+   (US$99 a year). Then in Xcode → the App target → Signing & Capabilities:
+   - **Team**: choose yours. "Automatically manage signing" stays ticked.
+   - **Push Notifications** and **Time Sensitive Notifications** should
+     already be listed (they come from `ios/App/App/App.entitlements`). If
+     either is missing, add it with "+ Capability".
+   - Do not add Background Modes. The app sends no silent pushes.
+4. Make the push key: Apple Developer → Certificates, Identifiers & Profiles
+   → Keys → "+" → tick Apple Push Notifications service → download the `.p8`
+   (it downloads once). Set the four `APNS_*` variables on Netlify exactly as
+   `native/README.md` shows. `APNS_BUNDLE_ID` is `app.squadroom.mobile`,
+   which is what the project is built as. `APNS_TEAM_ID` is the 10-character
+   Team ID on the Membership page; `APNS_KEY_ID` is on the key's own page.
+5. When the real domain is live: build with
+   `CAP_SERVER_URL=https://<domain> npm run ios:prepare` (or change the
+   default in `capacitor.config.ts`). The address is baked into each build.
+   Then Product → Archive → Distribute App → TestFlight.
+
+A debug build run from Xcode onto a phone uses Apple's **sandbox** push
+servers: set `APNS_ENVIRONMENT=sandbox` on the server it talks to, or the
+phone registers and nothing arrives. TestFlight and App Store builds are
+production, the default.
+
+### What is already in the project
+
+| Thing | Where | State |
+|---|---|---|
+| Bundle id `app.squadroom.mobile`, iPhone only, portrait, iOS 15+ | `ios/App/App.xcodeproj` | checked |
+| Icon, 1024 × 1024, no transparency, white SR on #101012 | `Assets.xcassets/AppIcon.appiconset` | checked |
+| Launch image, SR centred on #101012 (same in light and dark) | `Assets.xcassets/Splash.imageset`, `LaunchScreen.storyboard` | checked, not seen on a device |
+| Push entitlement and the device-token hand-off | `App.entitlements`, `AppDelegate.swift` | Swift parses; not compiled |
+| A tapped notification opens its page | `components/native-push-taps.tsx` | type-checked; not run on a phone |
+| Why the app asks for camera, photos, microphone, contacts | `Info.plist` | checked |
+| Export compliance answered in the build | `Info.plist` (`ITSAppUsesNonExemptEncryption` = NO) | checked |
+| The seven plugins as Swift packages | `ios/App/CapApp-SPM/Package.swift` | they resolve and download |
+
+Not done, because each needs the Team ID or the domain: universal links
+(`native/README.md`, "Deep links") and the Associated Domains capability.
+Without them a link in a text opens Safari, not the app. Fine for TestFlight.
+
+---
+
+## 2. Listing text
+
+| Field | Text |
+|---|---|
+| Name (30 max) | `Squadroom` |
+| Subtitle (30 max) | `Your team's week, in one place` (30) |
+| Primary category | Sports |
+| Secondary category | Social Networking (or none) |
+| Price | Free |
+| Availability | Australia to start |
+
+**Promotional text** (170 max; can be changed without a new build)
+
+> Game moved? Training called off? Know straight away. Fixtures, who's
+> coming, team chat and results for your football club, all in one app.
+
+**Description**
+
+> Squadroom is where a football club runs its week.
+>
+> FOR FAMILIES
+> • See every game and training for your children's teams, with the ground
+> and the time.
+> • Say who's going or out in one tap.
+> • Get a notification the moment a game moves, changes field or is called
+> off.
+> • Team chat with your coach and the other families.
+> • Pay club fees, sign forms and keep your details up to date.
+> • Free for families. Always.
+>
+> FOR COACHES AND MANAGERS
+> • Your squad, who's coming on Saturday, and the register.
+> • Message the whole team at once.
+> • Enter the score at full time.
+>
+> FOR CLUBS AND LEAGUES
+> • Registrations, squads, fixtures and results in one place.
+> • Run a tournament: dates, teams, venue, and a draw to share.
+> • Ladders that update when the score goes in.
+>
+> BUILT FOR JUNIOR SPORT
+> • Children do not have accounts. Squadroom is used by parents, coaches
+> and the people who run the club.
+> • A child is never alone with an adult in a private chat.
+> • The contacts on your phone are never uploaded.
+>
+> Your club invites you with a link or a code. If your club is not on
+> Squadroom yet, you can start it from the app.
+
+Not said anywhere in the listing, on purpose: official PlayFootball
+registration (Squadroom does not do it), and any league or governing body by
+name.
+
+**Keywords** (100 max, commas, no spaces; 98 used)
+
+`football,soccer,team,club,fixtures,junior,coach,league,tournament,ladder,roster,chat,training,kids`
+
+**URLs** — all three are **PLACEHOLDERS** until the domain is live. The
+pages `/privacy` and `/terms` exist on the site today; there is no support
+page yet (a page or a monitored email address is needed before submitting).
+
+| Field | Value |
+|---|---|
+| Privacy Policy URL | `https://<domain>/privacy` |
+| Support URL | `https://<domain>/…` — to be made |
+| Marketing URL (optional) | `https://<domain>/for-clubs` |
+
+**Copyright**: `2026 <the legal entity on the Apple Developer account>` — PLACEHOLDER.
+
+---
+
+## 3. Age rating
+
+Apple changed this questionnaire in 2025; answer what App Store Connect
+shows, with these facts:
+
+| Question area | Answer |
+|---|---|
+| Violence, sexual content, profanity, drugs, gambling, horror, contests | None |
+| Medical or health information | The app stores allergy and medical notes a parent enters for their own child, for the coach. It gives no medical advice. Answer "none" for medical/treatment *content*; if asked about health *topics*, check the wording in App Store Connect. |
+| User-generated content / messaging | **Yes.** Team chats between adults in the same club. Say so. |
+| Unrestricted web access | No |
+| Advertising | No |
+| Made for Kids / Kids Category | **No.** The app is for adults (parents, coaches, club staff). Children have no accounts. Do not choose the Kids Category. |
+
+Because there is chat, guideline 1.2 expects a way to report content, a way
+to act on it, and published contact details. In the app: any chat message
+can be reported from the message itself, and More → Report a concern goes to
+the club. **Check before submitting** that a person can block another
+person, or be ready to explain that chats exist only inside a club a person
+was invited to; a reviewer may ask. (I did not find a block control.)
+
+---
+
+## 4. App Privacy (the "nutrition label")
+
+**Tracking: No.** No advertising, no advertising identifier, no analytics
+SDK, no data sold or shared with data brokers. Nothing below is "used to
+track you".
+
+Everything collected is **linked to the person** and used for **App
+Functionality** only.
+
+| Apple's data type | Collected? | What it is here |
+|---|---|---|
+| Contact Info — Name | Yes | The adult's name; the names of their children on a squad |
+| Contact Info — Email Address | Yes | Sign-in and club notices |
+| Contact Info — Phone Number | Yes | Sign-in, two-step codes, the club's directory |
+| Contact Info — Physical Address | Check | Only if the club's registration form asks for one. If any club can ask, answer Yes |
+| Health & Fitness — Health | Yes | Allergy and medical notes and a head-knock record, entered by a parent or coach for a child |
+| Financial Info — Payment Info | No | Card details go to Stripe's own page and never reach Squadroom |
+| Financial Info — Other Financial Info | Yes | What a family owes and has paid the club; government voucher numbers a family enters |
+| Contacts | **No** | The system picker hands the app the one person the coach chose, to prefill an invite. The address book is never read in bulk and never uploaded |
+| User Content — Photos or Videos | Yes | Photos a person chooses to post or attach; a player's registration photo |
+| User Content — Audio Data | Yes | Voice messages a person records in a chat |
+| User Content — Other User Content | Yes | Chat messages, RSVPs, forms signed |
+| User Content — Customer Support | Yes | Reports made through "Report a concern" |
+| Identifiers — User ID | Yes | The account id |
+| Identifiers — Device ID | Yes | The push token for this phone, to deliver notifications. Not an advertising id |
+| Sensitive Info | Check | A date of birth is kept for a child's age group. Apple lists that under "Other Data" unless the form asks for something on its sensitive list |
+| Other Data | Yes | A child's date of birth |
+| Location, Browsing History, Search History, Purchases, Usage Data, Diagnostics | No | None is collected by the app |
+
+Three sentences that should match the privacy page before submitting:
+where the data is kept (the page says Sydney, Australia); that a person can
+download or erase their data in the app (Settings → My data, which is also
+Apple's account-deletion requirement, 5.1.1(v)); and who else handles it
+(the hosting, payments, email and text providers).
+
+---
+
+## 5. Review notes (paste into "App Review Information")
+
+> Squadroom is a team app for junior football clubs in Australia: fixtures,
+> RSVPs, team chat, results and club fees.
+>
+> WHO USES IT. Parents, coaches and club administrators. Children do not
+> have accounts.
+>
+> WHAT THE APP DOES THAT THE WEBSITE CANNOT ON AN IPHONE.
+> 1. Push notifications through APNs for a game that is moved or called
+> off, and for team messages. The website can only notify an iPhone after a
+> person adds it to their Home Screen, which most parents never do.
+> 2. The system contact picker, so a coach can choose one person to invite.
+> The app receives only the contact chosen; contacts are never uploaded.
+> 3. The camera and microphone, for a photo or voice message in a team chat
+> and a player's registration photo.
+> The screens are served from our site so every phone is always on the
+> current version of fixtures and results.
+>
+> PAYMENTS. Fees are what a family pays their own club for a season of
+> football (a real-world service), collected through Stripe. Nothing
+> digital is sold in the app. The app is free for families.
+>
+> DEMO ACCOUNTS (a demo club with seeded teams, fixtures and chats)
+> Parent: <demo parent sign-in> / <password>
+> Coach: <demo coach sign-in> / <password>
+> Club owner: <demo owner sign-in> / <password>
+> A demo account that is asked for a six-digit code is shown the code on
+> the screen; nothing needs to be received.
+>
+> ACCOUNT DELETION. Settings → My data → erase.
+>
+> Contact: <name, phone, email>
+
+Fill the three sign-ins from `docs/DEMO.md` (the parent, coach and
+head-of-academy rows) at submission, and check they still sign in on the
+address the build opens. They are dev accounts with a shared password today:
+give the reviewer ones made for the purpose if the build points at the real
+site.
+
+**The risk, plainly.** The app loads its screens from the site (guideline
+4.2, "minimum functionality", is where such apps get rejected). The three
+native things above are the answer. TestFlight's review is lighter and is
+enough for the NRIFA start. The fallback is in `native/README.md`.
+
+**Sign in with Apple** is not required: the app offers no third-party
+sign-in (email or phone and a password or code only).
+
+**If a club ever pays Squadroom itself** for a plan, that is a digital
+purchase and Apple's rule 3.1 applies to it. Keep any such screen out of the
+iPhone app, or check the rule first. Families are never charged for
+Squadroom, so nothing on their side is affected.
+
+---
+
+## 6. Export compliance
+
+"Does your app use encryption?" The app uses only the encryption built into
+iOS (https). That is exempt, and the build already says so
+(`ITSAppUsesNonExemptEncryption` = NO), so App Store Connect should not ask
+on each upload. If it asks: **uses standard encryption only / exempt**.
+
+---
+
+## 7. Screenshots
+
+Portrait, from a simulator (Cmd-S saves one at the right size). The app is
+iPhone only, so no iPad set is needed. Apple's required sizes change with
+each new phone: **check the sizes App Store Connect asks for** on the day.
+At the time of writing it wanted one 6.9-inch set (1320 × 2868, iPhone 16
+Pro Max or newer) and scaled it down for smaller phones; a 6.5-inch set
+(1284 × 2778 or 1242 × 2688) was accepted in its place.
+
+Up to ten; these six tell it, in this order:
+
+1. A parent's Home: the next game with Going / Out.
+2. Fixtures for the week.
+3. A game page: ground, time, who's coming.
+4. A team chat.
+5. A division ladder.
+6. A coach's squad: who's coming on Saturday.
+
+Use the demo club. **No real child's name or photo in any screenshot**; the
+seeded families are made up, and a share card names no child in any case.
+Dark and light are both fine; pick one and keep to it.

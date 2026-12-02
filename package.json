@@ -13,6 +13,8 @@
     "lint": "eslint",
     "types": "node --env-file=.env.local scripts/gen-types.mjs",
     "cap:sync": "cap sync",
+    "ios:assets": "node scripts/native/ios-assets.mjs",
+    "ios:prepare": "node scripts/native/ios-assets.mjs && cap sync ios && node scripts/native/ios-check.mjs",
     "cap:ios": "cap open ios",
     "cap:android": "cap open android",
     "test:parsing": "node --experimental-strip-types scripts/test-import-parsing.ts",

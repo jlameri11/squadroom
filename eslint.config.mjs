@@ -26,6 +26,9 @@ const eslintConfig = defineConfig([
     ".cache/**",
     ".shots/**",
     ".local-db/**",
+    // The Xcode project (and its copy of the web placeholder).
+    "ios/**",
+    "android/**",
   ]),
 ]);
 

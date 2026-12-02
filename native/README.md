@@ -30,17 +30,29 @@ anywhere in the stack.
 
 ## First build
 
+**The iOS project is in `ios/` since 2 Dec 2026** (made with Swift packages,
+so CocoaPods is not needed), with the icon, launch image, push entitlement,
+the app delegate's token hand-off and the permission sentences in place. The
+step-by-step for Joey, the listing text and the privacy answers are in
+`docs/APP_STORE.md`.
+
 ```bash
 npm install
-npx cap add ios          # needs Xcode + CocoaPods
-npx cap sync
-npx cap open ios         # opens Xcode
+npm run ios:prepare      # icon + launch image from brand/, cap sync ios, 16 checks
+npm run cap:ios          # opens Xcode (needs Xcode itself, not just the Command Line Tools)
 ```
 
-In Xcode: select your team under Signing & Capabilities, then add the **Push
-Notifications** capability and **Background Modes → Remote notifications**.
+In Xcode: select your team under Signing & Capabilities and check **Push
+Notifications** is listed (it comes from `ios/App/App/App.entitlements`).
 Without the capability the app builds fine and simply never receives anything,
-which is a miserable afternoon to debug.
+which is a miserable afternoon to debug. Background Modes is not needed: no
+silent pushes are sent.
+
+Hand edits that `cap sync` leaves alone, and a fresh `cap add ios` would lose:
+`AppDelegate.swift` (the two push functions), `Info.plist` (usage sentences,
+portrait, export compliance), `App.entitlements`, `LaunchScreen.storyboard`'s
+ground, and in the project file `CODE_SIGN_ENTITLEMENTS` and iPhone-only.
+`npm run ios:prepare` fails loudly if any of them goes missing.
 
 ## APNs credentials
 

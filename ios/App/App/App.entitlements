@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Push Notifications. "development" for a build run from Xcode; Xcode
+	     signs an archive for TestFlight or the App Store as "production" by
+	     itself. The server's APNS_ENVIRONMENT must match the build in hand
+	     (native/README.md). -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<!-- lib/push/apns.ts sends a called-off or moved game as
+	     "time-sensitive". Without this the push still arrives, as an
+	     ordinary one. -->
+	<key>com.apple.developer.usernotifications.time-sensitive</key>
+	<true/>
+</dict>
+</plist>
