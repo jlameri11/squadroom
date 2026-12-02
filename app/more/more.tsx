@@ -153,6 +153,8 @@ export function MoreBody() {
 
   return (
     <div className="p-4" data-more data-org={org.id}>
+      {/* Whose rows these are (Joey, 2 Dec 2026): the organisation this list acts for, first. */}
+      <p className="mb-4 truncate px-1 text-sm font-semibold" data-more-org>{org.name}</p>
       {/* S-07: the owner of a club from before the rule is reminded the switch is theirs. The old
           Admin hub said it; this list is what that address shows now. One line, like Home's banner. */}
       {org.role === 'owner' && hub?.two_step_required === false && (

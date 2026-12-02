@@ -253,6 +253,9 @@ fewer.
    any club, once, at the next open. The origin is `academies.founded_by_claim`
    (set only by the claim); the rule is `app_private.two_step_applies`, which
    the lock and the wall both ask. Every other new club is unchanged.
+   **2 Dec 2026 (0333): once asked, it stays asked** even if the club shrinks
+   back to one team and one admin (`academies.two_step_asked_at`), and
+   Settings → Club reads "Not required yet" for a club still exempt.
 4. **Decided 1 Dec 2026 — followers get phone pushes with no account: game
    time or field changes, called off, results. Account sign-in stays
    optional.** Built (0327–0328): "Get notifications" on a followed team asks

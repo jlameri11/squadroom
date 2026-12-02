@@ -122,6 +122,13 @@ try {
     const rows = await page.$$eval('[data-more-row]', (r) => r.map((x) => x.dataset.moreRow))
     check(groups.join('|') === 'YOU|SAFETY', `a parent sees YOU and SAFETY only (${rows.length} rows)`, `a parent's groups: ${groups.join(', ')}`)
     check(rows.includes('report'), 'Report a concern is there for a parent')
+    {
+      // The organisation this phone is showing — the parent's own, whichever it is.
+      const shown = await page.$eval('[data-more][data-org]', (e) => e.dataset.org).catch(() => null)
+      const { data: a } = await admin.from('academies').select('name').eq('id', shown ?? NRIFA).single()
+      const named = await page.$eval('[data-more-org]', (e) => ({ text: e.textContent.trim(), first: e.parentElement.firstElementChild === e })).catch(() => null)
+      check(named?.text === a?.name && named.first, `More says whose it is first: "${named?.text}"`, `the organisation on More: ${JSON.stringify(named)} (wanted ${a?.name})`)
+    }
     check(!rows.includes('add') && !rows.includes('requests'), 'nothing of running the club for a parent')
     const twoLine = await page.$$eval('[data-more-row]', (r) => r.filter((x) => x.querySelectorAll('span.block').length > 1).length)
     check(twoLine === 0, 'no line under a name')

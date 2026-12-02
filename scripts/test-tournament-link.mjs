@@ -422,7 +422,7 @@ try {
       await admin.from('trusted_devices').delete().eq('profile_id', coachId)
       await admin.from('teams').delete().eq('id', second?.id ?? SPL)
       const { data: shrunk } = await asCoach.rpc('two_step_status')
-      check(shrunk?.required === false, 'back to one team (and the pass gone): not asked', JSON.stringify(shrunk))
+      check(shrunk?.required === true && shrunk?.where === `${TAG} Lions`, 'back to one team (and the pass gone): still asked — once asked, it stays asked (0333)', JSON.stringify(shrunk))
 
       // A second person running it.
       const expires = new Date(Date.now() + 300 * 864e5).toISOString().slice(0, 10)

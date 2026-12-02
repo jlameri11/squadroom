@@ -113,13 +113,16 @@ export default async function TeamPage(props: { params: Promise<{ teamId: string
       <BulkInvite teamId={team.id} academyId={team.academy_id} />
 
       {/* The lean app: the squad page is who is in it and how to bring
-          them in. Form, the table and stats are the game page's; who is
-          coming and the register are one line that opens. */}
+          them in. Form and stats are the game page's; who is coming and
+          the register are one line that opens. The division table is here
+          in both (Joey, 2 Dec 2026), as well as on the game. */}
       <FullOnly>
         <FormStrip teamId={team.id} />
+      </FullOnly>
 
-        <DivisionTable teamId={team.id} />
+      <DivisionTable teamId={team.id} />
 
+      <FullOnly>
         <TeamStats teamId={team.id} />
       </FullOnly>
 

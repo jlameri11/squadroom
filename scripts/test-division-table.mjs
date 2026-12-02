@@ -210,9 +210,30 @@ try {
     ;(await bothThemes(page, 'game-owner')) ? ok('fits 375px, light and dark') : bad('wider than the phone')
     await context.close()
 
-    // The squad page no longer carries it in the lean app: the squad is who
-    // is in it. The table must not be lost with that — a parent reaches it
-    // in two taps, Fixtures then the game.
+    // The squad page carries it too (Joey, 2 Dec 2026), in the lean app.
+    {
+      const s = await open(owner, `/admin/teams/${U8}`, { division_table: table })
+      await s.page.waitForSelector('[data-division-table]', { timeout: 30000 }).catch(() => null)
+      const lean = await s.page.$eval('nav[data-tabs]', (n) => n.dataset.tabs).catch(() => null)
+      const tt = await s.page.$eval('[data-division-table]', (e) => e.textContent ?? '').catch(() => '')
+      lean === 'lean' && tt.includes('U8 Premier') && (await s.page.$('[data-table-row="ours"]')) ? ok('the squad page carries the table too, in the lean app') : bad(`the squad page (${lean}): ${tt.slice(0, 120)}`)
+      ;(await bothThemes(s.page, 'squad')) ? ok('fits 375px, light and dark') : bad('wider than the phone')
+      await s.context.close()
+    }
+    // A parent has no squad page: Home has one line for the squad's table, and one tap opens it.
+    {
+      const h = await open(sam, '/', { division_table: table })
+      await h.page.waitForSelector('[data-division-fold]', { timeout: 30000 }).catch(() => null)
+      const closed = await h.page.$eval('[data-division-fold]', (d) => ({ open: d.open, line: d.querySelector('summary')?.innerText.replace(/\s+/g, ' ').trim() })).catch(() => null)
+      closed && !closed.open && closed.line?.includes('U8 Premier') ? ok(`Sam's Home has one line for it: "${closed.line}"`) : bad(`no table line on Sam's Home: ${JSON.stringify(closed)}`)
+      await h.page.$eval('[data-division-fold] summary', (s) => { s.scrollIntoView({ block: 'center' }); s.click() }).catch(() => null)
+      await sleep(300)
+      const opened = await h.page.$eval('[data-division-fold]', (d) => ({ open: d.open, rows: d.querySelectorAll('[role="row"]').length, ours: d.querySelectorAll('[data-table-row="ours"]').length, shown: d.querySelector('[data-table-row="ours"]')?.getBoundingClientRect().height > 0 })).catch(() => null)
+      opened?.open && opened.rows === 5 && opened.ours === 1 && opened.shown ? ok('one tap and the table is open, ours marked') : bad(`after the tap: ${JSON.stringify(opened)}`)
+      ;(await bothThemes(h.page, 'home')) ? ok('fits 375px, light and dark') : bad('wider than the phone')
+      await h.context.close()
+    }
+    // And it is still on the game: Fixtures, then the game.
     const g = await open(sam, '/calendar', { division_table: table })
     const link = `a[href="/calendar/${game.id}"]`
     for (let i = 0; i < 6 && !(await g.page.$(link)); i++) {

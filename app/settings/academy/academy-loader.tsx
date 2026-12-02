@@ -40,6 +40,8 @@ type Academy = {
 export function AcademyLoader() {
   const [academy, setAcademy] = useState<Academy | null | undefined>(undefined)
   const [isStaff, setIsStaff] = useState(false)
+  /** 0333: 'waiting' is a claim-founded club not yet asked for the second step. */
+  const [twoStepState, setTwoStepState] = useState<string | null>(null)
 
   useEffect(() => {
     ;(async () => {
@@ -53,7 +55,7 @@ export function AcademyLoader() {
         org = m?.academy_id ?? null
       }
       if (!org) return setAcademy(null)
-      const [{ data: a }, { data: member }] = await Promise.all([
+      const [{ data: a }, { data: member }, { data: state }] = await Promise.all([
         supabase
           .from('academies')
           // `*`: secondary_colour arrives with 0209, and naming it before
@@ -62,7 +64,9 @@ export function AcademyLoader() {
           .eq('id', org)
           .maybeSingle(),
         supabase.from('academy_members').select('role').eq('academy_id', org).eq('profile_id', me).eq('status', 'active').maybeSingle(),
+        supabase.rpc('two_step_state', { p_academy: org }),
       ])
+      setTwoStepState(typeof state === 'string' ? state : null)
       setIsStaff(member?.role === 'owner' || member?.role === 'admin')
       setAcademy((a as Academy | null) ?? null)
     })()
@@ -99,6 +103,7 @@ export function AcademyLoader() {
           overdueGraceDays={academy.overdue_grace_days}
           contactEmail={academy.contact_email === undefined ? undefined : academy.contact_email}
           twoStepRequired={(academy as { two_step_required?: boolean }).two_step_required}
+          twoStepWaiting={twoStepState === 'waiting'}
           clubMode={(academy as { club_mode?: boolean }).club_mode}
           miniroosScores={(academy as { miniroos_scores?: boolean }).miniroos_scores}
           photoRequired={(academy as { photo_required?: boolean }).photo_required}

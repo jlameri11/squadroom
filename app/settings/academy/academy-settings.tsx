@@ -23,6 +23,7 @@ export function AcademySettings({
   overdueGraceDays = 14,
   contactEmail,
   twoStepRequired,
+  twoStepWaiting = false,
   clubMode,
   miniroosScores = false,
   photoRequired = false,
@@ -50,6 +51,8 @@ export function AcademySettings({
   contactEmail?: string | null
   /** 0231: whether the club requires two-step sign-in of its owners and admins; undefined until the column exists. */
   twoStepRequired?: boolean
+  /** 0333: required of the club, but not asked yet — founded by claiming one team, still one team and one person running it. */
+  twoStepWaiting?: boolean
   /** 0236: Big Club Mode — streams, committee roles and rosters; undefined until the column exists. */
   clubMode?: boolean
   /** 0251: MiniRoos (U5–U11) keep no score and no ladder unless the club turns this on. */
@@ -183,9 +186,14 @@ export function AcademySettings({
       )}
 
       {twoStepRequired !== undefined && (
-        <section data-two-step-required={twoStepRequired ? 'on' : 'off'}>
+        <section data-two-step-required={twoStepRequired ? (twoStepWaiting ? 'waiting' : 'on') : 'off'}>
           <h2 className="font-semibold">Two-step sign-in for owners and admins</h2>
-          {twoStepRequired ? (
+          {twoStepRequired && twoStepWaiting ? (
+            <p className="mt-1 text-sm text-ink-2">
+              Not required yet. This club has one team and one person running it. Once it has a second team or a second
+              owner or admin, everyone who runs it is asked for a six-digit code when they sign in, and that stays.
+            </p>
+          ) : twoStepRequired ? (
             <p className="mt-1 text-sm text-ink-2">
               Required. Everyone who runs this club signs in with their password and a six-digit code from an authenticator app;
               an owner or admin without one is asked to set it up before anything else. Coaches and families may choose.

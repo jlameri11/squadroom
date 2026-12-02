@@ -47,6 +47,7 @@ export type Database = {
           slug: string
           suburb: string | null
           timezone: string
+          two_step_asked_at: string | null
           two_step_required: boolean
           type: Database["public"]["Enums"]["org_type"]
           updated_at: string
@@ -84,6 +85,7 @@ export type Database = {
           slug: string
           suburb?: string | null
           timezone?: string
+          two_step_asked_at?: string | null
           two_step_required?: boolean
           type?: Database["public"]["Enums"]["org_type"]
           updated_at?: string
@@ -120,6 +122,7 @@ export type Database = {
           slug?: string
           suburb?: string | null
           timezone?: string
+          two_step_asked_at?: string | null
           two_step_required?: boolean
           type?: Database["public"]["Enums"]["org_type"]
           updated_at?: string
@@ -12137,6 +12140,7 @@ export type Database = {
         }
         Returns: Json
       }
+      two_step_state: { Args: { p_academy: string }; Returns: string }
       two_step_status: { Args: Record<PropertyKey, never>; Returns: Json }
       two_step_trust_this_session: { Args: { p_device: string }; Returns: Json }
       undo_event_import: {

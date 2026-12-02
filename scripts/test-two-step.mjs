@@ -37,6 +37,8 @@ const COACH_EMAIL = 'twostep-coach@squadroom.invalid'
 const ELDER_EMAIL = 'twostep-elder@squadroom.invalid'
 const SLUG = 'twostep-zzz'
 const OLD_SLUG = 'twostep-old-zzz'
+const CLAIM_SLUG = 'twostep-claim-zzz'
+const CLAIM_EMAIL = 'twostep-claimer@squadroom.invalid'
 // At least 32 characters, like the token the wall makes (lib/two-step/device.ts) — a shorter one is replaced.
 const DEVICE = 'test-device-' + randomBytes(16).toString('hex')
 const NRIFA = '00000000-0000-0000-0000-0000000a0001'
@@ -58,10 +60,10 @@ const cookieFor = (session) => ({ name: `sb-${ref}-auth-token`, value: 'base64-'
 const daysFromNow = (iso) => (new Date(iso).getTime() - Date.now()) / 864e5
 
 async function tidy() {
-  const { data: orgs } = await admin.from('academies').select('id').in('slug', [SLUG, OLD_SLUG])
+  const { data: orgs } = await admin.from('academies').select('id').in('slug', [SLUG, OLD_SLUG, CLAIM_SLUG])
   for (const o of orgs ?? []) await admin.from('academies').delete().eq('id', o.id)
   const { data: users } = await listAllUsers(admin)
-  for (const email of [OWNER_EMAIL, COACH_EMAIL, ELDER_EMAIL]) {
+  for (const email of [OWNER_EMAIL, COACH_EMAIL, ELDER_EMAIL, CLAIM_EMAIL]) {
     const u = users?.users?.find((x) => x.email === email)
     if (u) await admin.auth.admin.deleteUser(u.id)
   }
@@ -346,6 +348,55 @@ try {
       const { data: still } = await admin.from('academies').select('two_step_required').eq('id', old.id).single()
       still?.two_step_required === false ? ok('and the switch is as it was') : bad('the suite switched two-step on')
     } else ok('skipped the look — the project would not sign the owner in (rate limit)')
+  }
+
+  head('7. A club founded by claiming one team: "Not required yet", then asked for good once it grows (0324, 0333)')
+  {
+    // Made by the service role in the state finish_entry_claim leaves: marked, one team, one owner.
+    const { data: madeClaimer } = await admin.auth.admin.createUser({ email: CLAIM_EMAIL, email_confirm: true })
+    const CLAIMER = madeClaimer.user.id
+    await admin.from('profiles').upsert([{ id: CLAIMER, full_name: 'Cal Claimer' }])
+    await admin.from('account_emails').insert([{ profile_id: CLAIMER, email: 'cal.claimer@squadroom-demo.test', verified_at: new Date().toISOString() }]).then(() => null, () => null)
+    const { data: club } = await admin.from('academies').insert({ name: 'ZZZ Claimed Team', slug: CLAIM_SLUG, type: 'club', primary_colour: '#333333', founded_by_claim: true }).select('id, two_step_required, founded_by_claim').single()
+    await admin.from('staff_clearances').insert([{ academy_id: club.id, profile_id: CLAIMER, kind: 'wwcc', number: 'TS-CLAIM', outcome: 'cleared', expires_on: expires, verified_by: CLAIMER }])
+    await admin.from('academy_members').insert([{ academy_id: club.id, profile_id: CLAIMER, role: 'owner', status: 'active' }])
+    const { data: t1 } = await admin.from('teams').insert({ academy_id: club.id, name: 'ZZZ Claimed Team', age_group: 'U10', season: '2026', status: 'active', created_by: CLAIMER }).select('id').single()
+    club?.two_step_required && club.founded_by_claim && t1 ? ok('a club in that state: requires it, founded by a claim, one team, one owner') : bad(`the claimed club: ${JSON.stringify(club)}`)
+    const claimer = await freshSession(CLAIM_EMAIL)
+    if (claimer) {
+      const settingsState = async () => {
+        const { page, context } = await open(claimer.session, '/settings/academy', '[data-two-step-required]', DEVICE, club.id)
+        const state = await page.$eval('[data-two-step-required]', (e) => ({ state: e.getAttribute('data-two-step-required'), text: e.innerText.replace(/\s+/g, ' ').trim() })).catch(() => null)
+        const wall = Boolean(await page.$('[data-two-step-wall]'))
+        const fits = await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1)
+        if (process.env.SHOTS === '1') await page.screenshot({ path: '.shots/two-step-not-yet.png', fullPage: true })
+        await context.close()
+        return { ...state, wall, fits }
+      }
+      const { data: s1 } = await claimer.client.rpc('two_step_state', { p_academy: club.id })
+      s1 === 'waiting' ? ok('the database says: waiting') : bad(`two_step_state: ${JSON.stringify(s1)}`)
+      const look = await settingsState()
+      look.state === 'waiting' && /Not required yet\./.test(look.text ?? '') && !/(^| )Required\./.test(look.text ?? '') && !look.wall
+        ? ok('Settings → Club reads "Not required yet", not "Required", and no wall stands over it') : bad(`settings: ${JSON.stringify(look)}`)
+      look.fits && !/Require two-step sign-in/.test(look.text ?? '') ? ok('it fits 375px and offers no switch — there is nothing to turn on') : bad(`settings: ${JSON.stringify(look)}`)
+      // A second team: asked. The squad ended: still asked.
+      const { data: t2 } = await admin.from('teams').insert({ academy_id: club.id, name: 'ZZZ Claimed Team U12', age_group: 'U12', season: '2026', status: 'active', created_by: CLAIMER }).select('id').single()
+      const { data: s2 } = await claimer.client.rpc('two_step_state', { p_academy: club.id })
+      await admin.from('teams').update({ status: 'ended' }).eq('id', t2.id)
+      const { data: s3 } = await claimer.client.rpc('two_step_state', { p_academy: club.id })
+      const { data: st } = await claimer.client.rpc('two_step_status')
+      const { data: marked } = await admin.from('academies').select('two_step_asked_at').eq('id', club.id).single()
+      s2 === 'required' ? ok('a second team: required') : bad(`with two teams: ${JSON.stringify(s2)}`)
+      s3 === 'required' && st?.required && st.where === 'ZZZ Claimed Team' && marked?.two_step_asked_at
+        ? ok('that squad ended and it is one team again: still required — once asked, it stays asked') : bad(`shrunk back: ${JSON.stringify({ s3, st, marked })}`)
+      // The owner cannot wipe the mark from a browser.
+      await claimer.client.from('academies').update({ two_step_asked_at: null }).eq('id', club.id)
+      const { data: kept } = await admin.from('academies').select('two_step_asked_at').eq('id', club.id).single()
+      kept?.two_step_asked_at === marked?.two_step_asked_at ? ok('and the owner cannot wipe that from a browser') : bad('the owner wiped the mark')
+      const { page, context } = await open(claimer.session, '/settings/academy', '[data-two-step-wall]', DEVICE, club.id)
+      ;(await page.$('[data-two-step-wall]')) ? ok('the next open meets the wall, as at any club') : bad('no wall for a claimed club that grew')
+      await context.close()
+    } else ok('skipped the look — the project would not sign the claimer in (rate limit)')
   }
 } finally {
   await browser.close()

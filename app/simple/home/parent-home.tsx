@@ -1,12 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { WhyOut } from '@/components/why-out'
 import { invalidateScreen } from '@/lib/hooks/use-screen'
 import { sendOrQueue, signedInHere } from '@/lib/offline/use-outbox'
 import { plainRefusal } from '@/lib/offline/outbox'
 import { count } from '@/lib/plural'
+import { createClient } from '@/lib/supabase/client'
+import { DivisionTable } from '@/app/admin/teams/[teamId]/division-table'
 import { Block, LineLink, More, Quiet, whenLine } from './block'
 import type { Kid, ParentCard, ParentData, Todo } from './types'
 
@@ -45,7 +47,40 @@ export function ParentHome({ data, academyId, tz }: { data: ParentData; academyI
           </div>
         </Block>
       )}
+
+      <Tables academyId={academyId} />
     </>
+  )
+}
+
+/**
+ * The division table of each squad this family is in: one line that opens
+ * (Joey, 2 Dec 2026: "one tap for a parent"). A parent has no squad page,
+ * so the line is here. Nothing at all for a squad with no league file.
+ */
+function Tables({ academyId }: { academyId: string }) {
+  const [teams, setTeams] = useState<string[]>([])
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      const supabase = createClient()
+      const { data: claims } = await supabase.auth.getClaims()
+      const me = claims?.claims?.sub
+      if (!me) return
+      const { data } = await supabase.from('team_members').select('team_id').eq('academy_id', academyId).eq('profile_id', me)
+      if (live) setTeams([...new Set((data ?? []).map((r) => r.team_id))].slice(0, 6))
+    })()
+    return () => {
+      live = false
+    }
+  }, [academyId])
+  if (teams.length === 0) return null
+  return (
+    <div className="stack mt-5" data-home-tables>
+      {teams.map((id) => (
+        <DivisionTable key={id} teamId={id} fold />
+      ))}
+    </div>
   )
 }
 

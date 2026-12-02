@@ -733,6 +733,11 @@ one and is meant to reach hundreds of academies.
   (`academies.founded_by_claim`, set only by `finish_entry_claim`; a
   browser's write to it is ignored) is not asked while it has one active
   team and one owner/admin, and is asked like any club from its second.
+  **Once asked it stays asked** (0333, Joey 2 Dec 2026): the day it grew is
+  `academies.two_step_asked_at`, written by a trigger on teams, members and
+  league roles and by nothing a browser sends; shrinking back changes
+  nothing. Settings → Club prints `two_step_state(club)`: 'off', 'waiting'
+  ("Not required yet") or 'required'.
   An authenticator app is optional (Settings; 0224's gate) and nobody
   is told to get one. Coaches keep their own choice; families are
   untouched. A test that signs a NEW owner up either passes them
