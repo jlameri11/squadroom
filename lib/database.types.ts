@@ -1453,6 +1453,8 @@ export type Database = {
           contact_name: string | null
           contact_phone: string | null
           created_at: string
+          emailed_at: string | null
+          emailed_count: number
           entry_id: string | null
           expires_at: string
           id: string
@@ -1471,6 +1473,8 @@ export type Database = {
           contact_name?: string | null
           contact_phone?: string | null
           created_at?: string
+          emailed_at?: string | null
+          emailed_count?: number
           entry_id?: string | null
           expires_at?: string
           id?: string
@@ -1488,6 +1492,8 @@ export type Database = {
           contact_name?: string | null
           contact_phone?: string | null
           created_at?: string
+          emailed_at?: string | null
+          emailed_count?: number
           entry_id?: string | null
           expires_at?: string
           id?: string

@@ -195,15 +195,15 @@ export function AcademySettings({
             </p>
           ) : twoStepRequired ? (
             <p className="mt-1 text-sm text-ink-2">
-              Required. Everyone who runs this club signs in with their password and a six-digit code from an authenticator app;
-              an owner or admin without one is asked to set it up before anything else. Coaches and families may choose.
+              Required. Everyone who runs this club signs in with their password and a six-digit code, texted to their
+              mobile or emailed. Coaches and families are not asked.
             </p>
           ) : (
             <>
               <p className="mt-1 text-sm text-ink-2">
                 Not yet. New clubs on Squadroom require it from day one; this club was here before that. When you turn it on,
-                every owner and admin without an authenticator app meets a set-up screen on their next open, and has no admin
-                powers until they finish it — so tell them first. It cannot be turned off again.
+                every owner and admin is asked for a six-digit code (texted or emailed) on their next open, and has no admin
+                powers until they enter it — so tell them first. It cannot be turned off again.
               </p>
               {requiring ? (
                 <div className="mt-2 flex flex-wrap gap-2">

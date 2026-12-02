@@ -702,6 +702,22 @@ one and is meant to reach hundreds of academies.
   keeps Supabase's defaults). `scripts/_sql.mjs` runs a read-only query
   against the catalog, which is how the sweep asked what is TRUE rather
   than what a migration said.
+- **Going live with email and texts is keys only** (`docs/GO_LIVE.md`, 2 Dec
+  2026). Every email goes through `lib/mail/resend.ts` (no key: nothing sent,
+  and the screen says so or offers the other way); the two-step text through
+  Twilio Verify in `lib/two-step/deliver.ts`. `scripts/check-go-live.mjs`
+  asks both services about the keys and sends nothing unless told
+  (`--email`, `--text` — the text costs money, Joey only). A league's invite
+  to a club is emailed by `POST /api/competitions/invite-email` (0334: three
+  an invite, counted by the server). A coach's team link and "Add families
+  by phone" send nothing, by design.
+- **The iPhone project is `ios/`** (Capacitor 8, Swift packages; made 2 Dec
+  2026, never compiled until Xcode is installed). `npm run ios:prepare`
+  redraws the icon and launch image from `brand/`, syncs and runs
+  `scripts/native/ios-check.mjs`. Hand edits a fresh `cap add ios` would
+  lose are listed in `native/README.md`. A tapped native push opens its page
+  through `components/native-push-taps.tsx`. Listing text and privacy
+  answers: `docs/APP_STORE.md`. NRIFA's first week: `docs/SOFT_START.md`.
 - **Two-step sign-in (S-07).** The app's half: enrol in Settings, a gate
   in the root layout (`components/two-step-gate.tsx`) that shows nothing
   until an AAL1 session with a verified factor types its six digits, a nag

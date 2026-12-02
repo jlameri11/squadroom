@@ -6,6 +6,43 @@ every item on it is something no amount of building can get past.
 
 ---
 
+**Session log.** 2 Dec 2026 (Wed) midday, Sydney — **ready for the keys, the
+iPhone build and NRIFA's first week. Nothing deployed** (Joey: "Don't deploy
+anything new").
+
+1. **Resend and Twilio are keys only** (`docs/GO_LIVE.md`, five steps).
+   Sign-up, sign-in and reset codes, email confirmation, emailed notices,
+   receipts and the two-step code were already wired; they start when the
+   keys are in `.env.local` and Netlify (`deploy.mjs --sync-env`, then a
+   deploy). New: `scripts/check-go-live.mjs` asks Resend and Twilio whether
+   the keys and the domain are good and sends nothing (free); a league's
+   invite to a club can be emailed from the invite list (0334, applied to
+   dev; the button shows only when there is a mail key; three an invite,
+   counted by the server; test-rls 326, `test-invite-email`). Settings →
+   Club no longer says "authenticator app" for the code that is texted.
+   **Not built, on purpose:** a text for "Add families by phone" (texts cost
+   money and a general SMS was cut), and an email to a teenager's address.
+2. **The iPhone app** at `db1ffbd`: `ios/` (Swift packages), icon and launch
+   image from `brand/`, push entitlement and token hand-off, a tapped
+   notification opens its page, `docs/APP_STORE.md`. **Never compiled** — no
+   Xcode on this Mac. `npm run ios:prepare` passes its 16 checks.
+3. **`docs/SOFT_START.md`**: two squads, a Monday start, the parents'
+   message, what to watch.
+
+Checked: tsc clean; test-rls 283; `two-step`, `simple-shell`, `invite-email`
+pass. The full suite was NOT run (no deploy asked). The web changes here
+(the invite's Email button, the tap listener, the Settings sentence) go out
+with the next deploy, after a full run.
+
+**NEEDS JOEY from this:** (a) the demo families in NRIFA before any real
+family joins (clear them, or move the demo to its own club); (b) Xcode, the
+Apple Developer Program, the APNs key; (c) a support page address for the
+App Store listing; (d) whether chat needs a "block this person" control for
+Apple's review (reporting exists; blocking does not). Stopped because the
+list is done.
+
+---
+
 **Session log.** 2 Dec 2026 (Wed) morning, Sydney — **five small fixes,
 deployed about 11:15 am.** Joey's list, and what was done:
 

@@ -6122,6 +6122,39 @@ begin
     insert into rls_results values (325,'Settings is told not yet, required, or nothing to an outsider (0333)', r325);
   end;
 
+  -- 0334: an invite's email count is the server's — the organiser cannot reset it, and nobody else reads the invite.
+  declare
+    r326 text := 'FAIL (did not finish)';
+    v_c uuid; v_i uuid; v_count int; v_at timestamptz; v_new_count int; v_seen int; v_name text;
+  begin
+    begin
+      insert into public.competitions (organiser_id, name, type, status, mode, visibility, created_by)
+      values (ACAD_A, 'RLS Probe Invite Cup', 'tournament', 'active', 'managed', 'participants', COACH) returning id into v_c;
+      insert into public.competition_invites (competition_id, club_name, invited_by, emailed_at, emailed_count)
+      values (v_c, 'RLS Probe Invited FC', COACH, now(), 3) returning id into v_i;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      update public.competition_invites set emailed_count = 0, emailed_at = null, club_name = 'RLS Probe Renamed FC' where id = v_i;
+      insert into public.competition_invites (competition_id, club_name, invited_by, emailed_count) values (v_c, 'RLS Probe Second FC', COACH, 2);
+      execute 'reset role';
+      select emailed_count, emailed_at, club_name into v_count, v_at, v_name from public.competition_invites where id = v_i;
+      select emailed_count into v_new_count from public.competition_invites where competition_id = v_c and club_name = 'RLS Probe Second FC';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_seen from public.competition_invites where competition_id = v_c;
+      execute 'reset role';
+      r326 := case when v_count = 3 and v_at is not null and v_name = 'RLS Probe Renamed FC' and v_new_count = 0 and v_seen = 0 then 'PASS'
+                   else 'FAIL (count after the organiser''s reset '||coalesce(v_count::text,'null')||', at '||coalesce(v_at::text,'null')||', renamed '||coalesce(v_name,'null')
+                        ||', an inserted count '||coalesce(v_new_count::text,'null')||', an outsider reads '||v_seen||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then r326 := 'FAIL (stopped: '||sqlerrm||')'; end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (326,'an invite''s email count is the server''s: the organiser renames the invite but cannot reset the count, and an outsider reads no invite (0334)', r326);
+  end;
+
   -- 0313: a tournament in four steps — everything the wizard writes goes through one function.
   declare
     r290 text := 'FAIL (did not finish)'; r291 text := 'FAIL (did not finish)'; r292 text := 'FAIL (did not finish)';

@@ -20,13 +20,15 @@ export type ExistingInvite = {
  * year's draw.
  */
 export function InviteClubs({
-  competitionId, origin, defaultDivision, existing, contactCount,
+  competitionId, origin, defaultDivision, existing, contactCount, canEmail = false,
 }: {
   competitionId: string
   origin: string
   defaultDivision: string
   existing: ExistingInvite[]
   contactCount: number
+  /** Squadroom can send email on this deployment (a mail key is set): offer "Email" beside each link. */
+  canEmail?: boolean
 }) {
   const router = useRouter()
   const [division, setDivision] = useState(defaultDivision || 'U8s')
@@ -35,6 +37,29 @@ export function InviteClubs({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
+  // 0334: one invite's "Email" open at a time; what the last send said, by invite.
+  const [emailing, setEmailing] = useState<string | null>(null)
+  const [address, setAddress] = useState('')
+  const [sending, setSending] = useState(false)
+  const [said, setSaid] = useState<Record<string, string>>({})
+
+  async function emailInvite(id: string) {
+    setSending(true)
+    const res = await fetch('/api/competitions/invite-email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ invite: id, email: address.trim() }),
+    }).catch(() => null)
+    const json = (await res?.json().catch(() => null)) as { sent?: boolean; error?: string } | null
+    setSending(false)
+    if (json?.sent) {
+      setSaid((s) => ({ ...s, [id]: `Emailed to ${address.trim()}` }))
+      setEmailing(null)
+      setAddress('')
+    } else {
+      setSaid((s) => ({ ...s, [id]: json?.error ?? 'Not sent. Copy the link instead.' }))
+    }
+  }
 
   const names = text.split('\n').map((l) => l.trim()).filter(Boolean)
   const groupCount = Math.max(1, Number(groups) || 1)
@@ -132,7 +157,8 @@ export function InviteClubs({
 
           <div className="mt-2 rounded-xl border border-[var(--line)]">
             {existing.map((i, n) => (
-              <div key={i.id} className={`flex items-center gap-2 p-2.5 ${n > 0 ? 'border-t border-[var(--line-2)]' : ''}`}>
+              <div key={i.id} className={`p-2.5 ${n > 0 ? 'border-t border-[var(--line-2)]' : ''}`} data-invite={i.id}>
+              <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-sm">{i.clubName}</span>
                 <span className="flex-none text-xs" style={{ color: i.status === 'claimed' ? 'var(--yes)' : 'var(--ink-3)' }}>
                   {i.status === 'claimed' ? 'joined' : 'invited'}
@@ -149,6 +175,34 @@ export function InviteClubs({
                     {copied === i.id ? 'Copied' : 'Link'}
                   </button>
                 )}
+                {i.status === 'pending' && canEmail && (
+                  <button
+                    onClick={() => { setEmailing(emailing === i.id ? null : i.id); setAddress('') }}
+                    className="flex-none rounded border border-[var(--line)] px-2 py-0.5 text-xs"
+                    aria-expanded={emailing === i.id}
+                    data-invite-email={i.id}
+                  >
+                    Email
+                  </button>
+                )}
+              </div>
+              {emailing === i.id && (
+                <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); void emailInvite(i.id) }}>
+                  <input
+                    type="email"
+                    required
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="secretary@theirclub.org"
+                    aria-label={`Email for ${i.clubName}`}
+                    className="min-w-0 flex-1 rounded-lg border border-[var(--line)] px-2.5 py-1.5 text-sm"
+                  />
+                  <button type="submit" disabled={sending || !address.trim()} className="flex-none rounded-lg px-3 py-1.5 text-sm font-semibold text-brand-ink disabled:opacity-50" style={{ background: 'var(--brand)' }}>
+                    {sending ? 'Sending…' : 'Send'}
+                  </button>
+                </form>
+              )}
+              {said[i.id] && <p className="mt-1 text-xs text-ink-2" role="status" data-invite-said>{said[i.id]}</p>}
               </div>
             ))}
           </div>

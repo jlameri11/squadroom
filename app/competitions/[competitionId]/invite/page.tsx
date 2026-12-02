@@ -4,6 +4,7 @@ import { headers } from 'next/headers'
 import { createClient, getUserId } from '@/lib/supabase/server'
 import { InviteClubs, type ExistingInvite } from './invite-clubs'
 import { siteUrl } from '@/lib/site'
+import { mailConfigured } from '@/lib/mail/resend'
 
 export default async function InviteClubsPage(props: {
   params: Promise<{ competitionId: string }>
@@ -51,6 +52,7 @@ export default async function InviteClubsPage(props: {
       <InviteClubs
         competitionId={competitionId}
         origin={origin}
+        canEmail={mailConfigured()}
         defaultDivision={entries?.[0]?.division ?? ''}
         existing={(invites ?? []).map((i) => ({
           id: i.id,
