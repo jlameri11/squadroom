@@ -17,7 +17,7 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const { data: iwRow } = await admin.from('academies').select('id').eq('name', 'Inner West FC').maybeSingle()
@@ -39,17 +39,17 @@ const ALLOWED = {
   suspensions: 'a league\'s discipline list for its competition',
 }
 const PEOPLE = [
-  ['a stranger (signed out)', null, [NRIFA, IW, RAVENS, SPL], null],
-  ['NRIFA parent', 'p61400000011@squadroom.invalid', [IW, RAVENS, SPL], NRIFA],
-  ['NRIFA coach', 'p61400000002@squadroom.invalid', [IW, RAVENS, SPL], NRIFA],
-  ['Inner West parent', 'iw.parent@squadroom-demo.test', [NRIFA, RAVENS, SPL], IW],
-  ['Inner West coach', 'iw.coach@squadroom-demo.test', [NRIFA, RAVENS, SPL], IW],
-  ['Inner West team manager', 'iw.manager@squadroom-demo.test', [NRIFA, RAVENS, SPL], IW],
-  ['Inner West Treasurer', 'iw.treasurer@squadroom-demo.test', [NRIFA, RAVENS, SPL], IW],
-  ['Inner West President', 'iw.president@squadroom-demo.test', [NRIFA, RAVENS, SPL], IW],
-  ['League organiser', 'organiser@squadroom-demo.test', [NRIFA, IW, RAVENS], SPL],
+  ['a stranger (signed out)', null, [DEMO_ACADEMY, IW, RAVENS, SPL], null],
+  ['Demo Academy parent', 'p61400000011@squadroom.invalid', [IW, RAVENS, SPL], DEMO_ACADEMY],
+  ['Demo Academy coach', 'p61400000002@squadroom.invalid', [IW, RAVENS, SPL], DEMO_ACADEMY],
+  ['Inner West parent', 'iw.parent@squadroom-demo.test', [DEMO_ACADEMY, RAVENS, SPL], IW],
+  ['Inner West coach', 'iw.coach@squadroom-demo.test', [DEMO_ACADEMY, RAVENS, SPL], IW],
+  ['Inner West team manager', 'iw.manager@squadroom-demo.test', [DEMO_ACADEMY, RAVENS, SPL], IW],
+  ['Inner West Treasurer', 'iw.treasurer@squadroom-demo.test', [DEMO_ACADEMY, RAVENS, SPL], IW],
+  ['Inner West President', 'iw.president@squadroom-demo.test', [DEMO_ACADEMY, RAVENS, SPL], IW],
+  ['League organiser', 'organiser@squadroom-demo.test', [DEMO_ACADEMY, IW, RAVENS], SPL],
 ]
-const NAME = { [NRIFA]: 'NRIFA', [IW]: 'Inner West', [RAVENS]: 'Ravens', [SPL]: 'SPL' }
+const NAME = { [DEMO_ACADEMY]: 'Demo Academy', [IW]: 'Inner West', [RAVENS]: 'Ravens', [SPL]: 'SPL' }
 const sessions = {}
 for (const [who, email] of PEOPLE) {
   if (!email) { sessions[who] = { client: createClient(URL_, PUB, { auth: { persistSession: false } }), id: null }; continue }
@@ -103,7 +103,7 @@ head('2. Another person\'s account rows')
     others.length === 0 ? ok(`${who}: no other person's settings, devices, codes or passes${out.length ? ` (directory reads: ${out.join(', ')})` : ''}`) : bad(`${who} reads other people's ${others.join(', ')}`)
   }
   // The directory: profiles a person can read must all share an organisation (or a competition's computed room) with them.
-  for (const who of ['NRIFA parent', 'Inner West parent', 'Inner West Treasurer']) {
+  for (const who of ['Demo Academy parent', 'Inner West parent', 'Inner West Treasurer']) {
     const { client, id } = sessions[who]
     const { data: seen } = await client.from('profiles').select('id').neq('id', id).limit(2000)
     const ids = (seen ?? []).map((p) => p.id)
@@ -120,13 +120,13 @@ head('2. Another person\'s account rows')
     const { data: phones } = await client.from('profiles').select('id, phone').neq('id', id).not('phone', 'is', null).limit(2000)
     console.log(`      (${who} can read ${(phones ?? []).length} other people's phone numbers)`)
     const { data: emails } = await client.from('account_emails').select('profile_id').neq('profile_id', id).limit(2000)
-    ;(emails ?? []).length === 0 || who !== 'NRIFA parent' && who !== 'Inner West parent' ? ok(`${who}: other people's emails readable: ${(emails ?? []).length}`) : bad(`${who} (a parent) reads ${(emails ?? []).length} other people's email addresses`)
+    ;(emails ?? []).length === 0 || who !== 'Demo Academy parent' && who !== 'Inner West parent' ? ok(`${who}: other people's emails readable: ${(emails ?? []).length}`) : bad(`${who} (a parent) reads ${(emails ?? []).length} other people's email addresses`)
   }
 }
 
 head('3. Another family\'s private rows in the same club')
 {
-  for (const [who, club] of [['NRIFA parent', NRIFA], ['Inner West parent', IW], ['Inner West coach', IW], ['Inner West team manager', IW], ['Inner West Treasurer', IW]]) {
+  for (const [who, club] of [['Demo Academy parent', DEMO_ACADEMY], ['Inner West parent', IW], ['Inner West coach', IW], ['Inner West team manager', IW], ['Inner West Treasurer', IW]]) {
     const { client, id } = sessions[who]
     const { data: g } = await admin.from('player_guardians').select('player_id').eq('profile_id', id)
     const mineKids = (g ?? []).map((x) => x.player_id)
@@ -152,11 +152,11 @@ head('3. Another family\'s private rows in the same club')
 head('4. Writes that must be refused')
 {
   const { data: iwKid } = await admin.from('players').select('id, full_name, team_id, dob').eq('academy_id', IW).limit(1).single()
-  const { data: nrKid } = await admin.from('players').select('id, full_name, team_id, dob').eq('academy_id', NRIFA).not('team_id', 'is', null).limit(1).single()
+  const { data: nrKid } = await admin.from('players').select('id, full_name, team_id, dob').eq('academy_id', DEMO_ACADEMY).not('team_id', 'is', null).limit(1).single()
   const { data: iwCh } = await admin.from('channels').select('id').eq('academy_id', IW).eq('type', 'team').limit(1).single()
   const { data: iwEv } = await admin.from('events').select('id, title').eq('academy_id', IW).gt('starts_at', new Date().toISOString()).limit(1).single()
   const { data: iwPay } = await admin.from('payments').select('id, status').eq('academy_id', IW).neq('status', 'paid').limit(1).maybeSingle()
-  for (const who of ['a stranger (signed out)', 'NRIFA parent', 'NRIFA coach', 'League organiser']) {
+  for (const who of ['a stranger (signed out)', 'Demo Academy parent', 'Demo Academy coach', 'League organiser']) {
     const { client, id } = sessions[who]
     const tries = []
     const t = async (label, p) => { const { data, error } = await p; const took = !error && (Array.isArray(data) ? data.length > 0 : Boolean(data)); tries.push([label, took, error?.code]) }
@@ -174,21 +174,21 @@ head('4. Writes that must be refused')
   }
   // Inside the club: a parent on their own club's rows.
   {
-    const who = 'NRIFA parent'; const { client, id } = sessions[who]
+    const who = 'Demo Academy parent'; const { client, id } = sessions[who]
     const { data: g } = await admin.from('player_guardians').select('player_id').eq('profile_id', id)
-    const { data: other } = await admin.from('players').select('id, full_name').eq('academy_id', NRIFA).not('id', 'in', `(${(g ?? []).map((x) => x.player_id).join(',')})`).limit(1).single()
-    const { data: someone } = await admin.from('academy_members').select('profile_id').eq('academy_id', NRIFA).neq('profile_id', id).limit(1).single()
+    const { data: other } = await admin.from('players').select('id, full_name').eq('academy_id', DEMO_ACADEMY).not('id', 'in', `(${(g ?? []).map((x) => x.player_id).join(',')})`).limit(1).single()
+    const { data: someone } = await admin.from('academy_members').select('profile_id').eq('academy_id', DEMO_ACADEMY).neq('profile_id', id).limit(1).single()
     const tries = []
     const t = async (label, p) => { const { data, error } = await p; tries.push([label, !error && Array.isArray(data) && data.length > 0]) }
-    await t('make themselves owner', client.from('academy_members').update({ role: 'owner', roles: ['owner'] }).eq('academy_id', NRIFA).eq('profile_id', id).select('profile_id'))
+    await t('make themselves owner', client.from('academy_members').update({ role: 'owner', roles: ['owner'] }).eq('academy_id', DEMO_ACADEMY).eq('profile_id', id).select('profile_id'))
     await t('rename another family\'s child', client.from('players').update({ full_name: 'HACKED' }).eq('id', other.id).select('id'))
-    await t('become another child\'s guardian', client.from('player_guardians').insert({ academy_id: NRIFA, player_id: other.id, profile_id: id }).select('player_id'))
+    await t('become another child\'s guardian', client.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: other.id, profile_id: id }).select('player_id'))
     await t('edit another person\'s profile', client.from('profiles').update({ full_name: 'HACKED' }).eq('id', someone.profile_id).select('id'))
-    await t('write a payment as paid', client.from('payments').insert({ academy_id: NRIFA, request_id: null, profile_id: id, amount_cents: 1, currency: 'aud', status: 'paid' }).select('id'))
-    await t('give themselves a club role', client.from('club_roles').insert({ academy_id: NRIFA, profile_id: id, role: 'treasurer', scope_kind: 'club' }).select('id'))
-    await t('clear their own check', client.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: id, kind: 'wwcc', number: 'WWC9999999E', outcome: 'cleared', expires_on: '2030-01-01' }).select('profile_id'))
-    await t('delete a squad', client.from('teams').delete().eq('academy_id', NRIFA).select('id'))
-    const { data: me } = await admin.from('academy_members').select('role').eq('academy_id', NRIFA).eq('profile_id', id).single()
+    await t('write a payment as paid', client.from('payments').insert({ academy_id: DEMO_ACADEMY, request_id: null, profile_id: id, amount_cents: 1, currency: 'aud', status: 'paid' }).select('id'))
+    await t('give themselves a club role', client.from('club_roles').insert({ academy_id: DEMO_ACADEMY, profile_id: id, role: 'treasurer', scope_kind: 'club' }).select('id'))
+    await t('clear their own check', client.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: id, kind: 'wwcc', number: 'WWC9999999E', outcome: 'cleared', expires_on: '2030-01-01' }).select('profile_id'))
+    await t('delete a squad', client.from('teams').delete().eq('academy_id', DEMO_ACADEMY).select('id'))
+    const { data: me } = await admin.from('academy_members').select('role').eq('academy_id', DEMO_ACADEMY).eq('profile_id', id).single()
     const through = tries.filter((x) => x[1])
     through.length === 0 && me.role === 'parent' ? ok(`a parent in their own club: ${tries.length} escalations refused, still a parent`) : bad(`a parent GOT THROUGH: ${through.map((x) => x[0]).join('; ')} (role now ${me.role})`)
     const { data: still } = await admin.from('players').select('full_name').eq('id', other.id).single()
@@ -203,8 +203,8 @@ head('5. A child is never alone with an adult in a chat (0294)')
 {
   // No child has a sign-in in the demo, so one is made for the length of this
   // section: a 14-year-old in one of the coach's squads, with one parent.
-  const COACH = sessions['NRIFA coach'], PARENT = sessions['NRIFA parent']
-  const { data: squad } = await admin.from('team_members').select('team_id').eq('academy_id', NRIFA).eq('profile_id', COACH.id).eq('role', 'coach').limit(1).single()
+  const COACH = sessions['Demo Academy coach'], PARENT = sessions['Demo Academy parent']
+  const { data: squad } = await admin.from('team_members').select('team_id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', COACH.id).eq('role', 'coach').limit(1).single()
   const email = `sec-child-${Date.now()}@squadroom-demo.test`
   const { data: made, error: madeErr } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: 'Security Probe Child' } })
   if (madeErr) { bad(`could not make the probe child: ${madeErr.message}`) } else {
@@ -214,35 +214,35 @@ head('5. A child is never alone with an adult in a chat (0294)')
     try {
       await admin.from('profiles').upsert({ id: CHILD, full_name: 'Security Probe Child' })
       const dob = new Date(Date.now() - 14 * 365.25 * 864e5).toISOString().slice(0, 10)
-      const ins = await admin.from('players').insert({ academy_id: NRIFA, team_id: squad.team_id, full_name: 'Security Probe Child', dob }).select('id').single()
+      const ins = await admin.from('players').insert({ academy_id: DEMO_ACADEMY, team_id: squad.team_id, full_name: 'Security Probe Child', dob }).select('id').single()
       if (ins.error) throw new Error('player: ' + ins.error.message)
       kid = ins.data.id
-      const g = await admin.from('player_guardians').insert({ academy_id: NRIFA, player_id: kid, profile_id: PARENT.id })
+      const g = await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: kid, profile_id: PARENT.id })
       if (g.error) throw new Error('guardian: ' + g.error.message)
       // The sign-in a parent would have approved, written the way the server writes it.
-      const login = await admin.from('player_logins').insert({ academy_id: NRIFA, player_id: kid, status: 'approved', invited_by: PARENT.id, profile_id: CHILD, claimed_at: new Date().toISOString(), decided_by: PARENT.id, decided_at: new Date().toISOString(), email }).select('player_id')
+      const login = await admin.from('player_logins').insert({ academy_id: DEMO_ACADEMY, player_id: kid, status: 'approved', invited_by: PARENT.id, profile_id: CHILD, claimed_at: new Date().toISOString(), decided_by: PARENT.id, decided_at: new Date().toISOString(), email }).select('player_id')
       const link = await admin.from('players').update({ profile_id: CHILD }).eq('id', kid).select('id')
       if (link.error) throw new Error(`linking the child's sign-in: ${link.error.message}${login.error ? ' (login: ' + login.error.message + ')' : ''}`)
-      await admin.from('academy_members').upsert({ academy_id: NRIFA, profile_id: CHILD, role: 'player', roles: ['player'], status: 'active' })
+      await admin.from('academy_members').upsert({ academy_id: DEMO_ACADEMY, profile_id: CHILD, role: 'player', roles: ['player'], status: 'active' })
       const members = async (ch) => ((await admin.from('channel_members').select('profile_id').eq('channel_id', ch)).data ?? []).map((m) => m.profile_id)
       const alone = (m) => m.includes(CHILD) && !m.includes(PARENT.id)
 
       // C-1: a "team" chat of the coach and the child.
-      const c1 = await COACH.client.rpc('create_channel', { p_academy: NRIFA, p_name: 'Extra training', p_team: squad.team_id, p_members: [CHILD] })
+      const c1 = await COACH.client.rpc('create_channel', { p_academy: DEMO_ACADEMY, p_name: 'Extra training', p_team: squad.team_id, p_members: [CHILD] })
       const c1id = typeof c1.data === 'string' ? c1.data : c1.data?.id ?? c1.data?.channel_id
       if (c1id) made2.push(c1id)
       const m1 = c1id ? await members(c1id) : []
       !alone(m1) ? ok(`a coach makes a squad-typed chat with one child: ${c1.error ? 'refused' : 'the parent is brought in with them'}`) : bad('a coach made a chat of himself and one child, no parent (C-1)')
 
       // The private message itself.
-      const dm = await COACH.client.rpc('open_direct_channel', { p_academy: NRIFA, p_other: CHILD })
+      const dm = await COACH.client.rpc('open_direct_channel', { p_academy: DEMO_ACADEMY, p_other: CHILD })
       const dmId = typeof dm.data === 'string' ? dm.data : dm.data?.id ?? dm.data?.channel_id
       if (dmId) made2.push(dmId)
       const mdm = dmId ? await members(dmId) : []
       !alone(mdm) ? ok(`a coach messages a child privately: ${dm.error ? 'refused' : 'the parent is in it'}`) : bad('a coach opened a private chat with a child and no parent')
 
       // C-2: rewrite an adult's member row into the child.
-      const c2 = await COACH.client.rpc('create_channel', { p_academy: NRIFA, p_name: 'Two adults', p_team: null, p_members: [PARENT.id] })
+      const c2 = await COACH.client.rpc('create_channel', { p_academy: DEMO_ACADEMY, p_name: 'Two adults', p_team: null, p_members: [PARENT.id] })
       const c2id = typeof c2.data === 'string' ? c2.data : c2.data?.id ?? c2.data?.channel_id
       if (c2id) {
         made2.push(c2id)
@@ -261,7 +261,7 @@ head('5. A child is never alone with an adult in a chat (0294)')
       } else bad(`could not make the two-adult chat: ${c2.error?.message}`)
 
       // C-4: the coach as the child's "parent".
-      const g1 = await COACH.client.from('player_guardians').insert({ academy_id: NRIFA, player_id: kid, profile_id: COACH.id }).select('player_id')
+      const g1 = await COACH.client.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: kid, profile_id: COACH.id }).select('player_id')
       const g2 = await COACH.client.from('player_guardians').delete().eq('player_id', kid).eq('profile_id', PARENT.id).select('player_id')
       const { data: gNow } = await admin.from('player_guardians').select('profile_id').eq('player_id', kid)
       const gs = (gNow ?? []).map((x) => x.profile_id)
@@ -285,7 +285,7 @@ head('5. A child is never alone with an adult in a chat (0294)')
 
 head('6. Uploads')
 {
-  const stranger = sessions['a stranger (signed out)'].client, NP = sessions['NRIFA parent'], NC = sessions['NRIFA coach'], IWP = sessions['Inner West parent']
+  const stranger = sessions['a stranger (signed out)'].client, NP = sessions['Demo Academy parent'], NC = sessions['Demo Academy coach'], IWP = sessions['Inner West parent']
   const png = new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))], { type: 'image/png' })
   const { data: iwKid } = await admin.from('players').select('id').eq('academy_id', IW).limit(1).single()
   const { data: iwCh } = await admin.from('channels').select('id').eq('academy_id', IW).eq('type', 'team').limit(1).single()
@@ -304,9 +304,9 @@ head('6. Uploads')
   through.length === 0 ? ok(`${tries.length} uploads that must be refused were refused`) : bad(`UPLOADED: ${through.map((x) => x[0]).join('; ')}`)
   // Reading: every private bucket, another club's folder, listed and signed.
   let seen = 0
-  for (const who of ['a stranger (signed out)', 'NRIFA parent', 'NRIFA coach', 'Inner West parent']) {
+  for (const who of ['a stranger (signed out)', 'Demo Academy parent', 'Demo Academy coach', 'Inner West parent']) {
     for (const bucket of ['attachments', 'match-photos', 'match-videos', 'medical-clearances', 'player-photos', 'scans']) {
-      const target = who.startsWith('Inner West') ? NRIFA : IW
+      const target = who.startsWith('Inner West') ? DEMO_ACADEMY : IW
       const { data } = await sessions[who].client.storage.from(bucket).list(target, { limit: 5 })
       seen += (data ?? []).length
     }
@@ -325,9 +325,9 @@ head('6. Uploads')
   }
   let opened = 0, tried = 0
   for (const bucket of ['attachments', 'player-photos', 'medical-clearances', 'match-photos', 'scans']) {
-    for (const club of [NRIFA, IW]) {
+    for (const club of [DEMO_ACADEMY, IW]) {
       for (const name of await walk(bucket, club, 3)) {
-        for (const who of ['a stranger (signed out)', club === NRIFA ? 'Inner West parent' : 'NRIFA parent', club === NRIFA ? 'Inner West coach' : 'NRIFA coach']) {
+        for (const who of ['a stranger (signed out)', club === DEMO_ACADEMY ? 'Inner West parent' : 'Demo Academy parent', club === DEMO_ACADEMY ? 'Inner West coach' : 'Demo Academy coach']) {
           tried++
           const { data } = await sessions[who].client.storage.from(bucket).createSignedUrl(name, 60)
           const dl = await sessions[who].client.storage.from(bucket).download(name)

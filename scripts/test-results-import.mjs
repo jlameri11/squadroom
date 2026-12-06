@@ -13,7 +13,7 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'RESIMP'
 
@@ -37,9 +37,9 @@ const rows = [
 ]
 
 head('1. The games import as before; the scores land on them')
-const { data: made, error: ie } = await owner.rpc('create_imported_events', { p_academy: NRIFA, p_team: U8, p_events: rows })
+const { data: made, error: ie } = await owner.rpc('create_imported_events', { p_academy: DEMO_ACADEMY, p_team: U8, p_events: rows })
 ie ? bad(`import: ${ie.message}`) : ok(`${made?.[0]?.created ?? '?'} games imported`)
-const { data: applied, error: ae } = await owner.rpc('apply_imported_results', { p_academy: NRIFA, p_team: U8, p_events: rows })
+const { data: applied, error: ae } = await owner.rpc('apply_imported_results', { p_academy: DEMO_ACADEMY, p_team: U8, p_events: rows })
 ae ? bad(`results: ${ae.message}`) : applied.results === 2 && applied.unmatched === 0 ? ok('two results recorded, none unmatched; the unscored row left alone') : bad(`applied: ${JSON.stringify(applied)}`)
 const { data: evs } = await admin.from('events').select('id, title, external_ref, our_score, their_score, was_home').like('title', `${TAG} %`).order('starts_at')
 const r3 = evs.find((e) => e.external_ref === `${TAG}-R3`), r4 = evs.find((e) => /Round 4/.test(e.title)), r5 = evs.find((e) => /Round 5/.test(e.title))
@@ -51,24 +51,24 @@ const result = Array.isArray(res) ? res[0] : res
 result?.outcome === 'won' && result.ours === 3 ? ok('event_result reads it as a win') : bad(`event_result: ${JSON.stringify(res)}`)
 
 head('2. A re-import corrects, never blanks')
-const { data: again } = await owner.rpc('apply_imported_results', { p_academy: NRIFA, p_team: U8, p_events: rows })
+const { data: again } = await owner.rpc('apply_imported_results', { p_academy: DEMO_ACADEMY, p_team: U8, p_events: rows })
 again.results === 0 ? ok('the same file again changes nothing') : bad(`second apply: ${JSON.stringify(again)}`)
 const fixed = rows.map((r) => (r.external_ref === `${TAG}-R3` ? { ...r, our_score: 4 } : r))
-const { data: corr } = await owner.rpc('apply_imported_results', { p_academy: NRIFA, p_team: U8, p_events: fixed })
+const { data: corr } = await owner.rpc('apply_imported_results', { p_academy: DEMO_ACADEMY, p_team: U8, p_events: fixed })
 const { data: r3b } = await admin.from('events').select('our_score').eq('id', r3.id).single()
 corr.results === 1 && r3b.our_score === 4 ? ok('a corrected score in the file corrects the game') : bad(`correction: ${JSON.stringify(corr)} → ${r3b.our_score}`)
 const blank = rows.map((r) => ({ ...r, our_score: null, their_score: null }))
-await owner.rpc('apply_imported_results', { p_academy: NRIFA, p_team: U8, p_events: blank })
+await owner.rpc('apply_imported_results', { p_academy: DEMO_ACADEMY, p_team: U8, p_events: blank })
 const { data: r3c } = await admin.from('events').select('our_score').eq('id', r3.id).single()
 r3c.our_score === 4 ? ok("next week's draw, with no scores, leaves last week's result alone") : bad('a scoreless re-import blanked a result')
 const stray = [{ ...rows[0], external_ref: `${TAG}-NOPE`, local_date: '2020-01-01', opponent: 'Nobody' }]
-const { data: miss } = await owner.rpc('apply_imported_results', { p_academy: NRIFA, p_team: U8, p_events: stray })
+const { data: miss } = await owner.rpc('apply_imported_results', { p_academy: DEMO_ACADEMY, p_team: U8, p_events: stray })
 miss.unmatched === 1 && miss.results === 0 ? ok('a score for a game we do not have is counted, not invented') : bad(`stray: ${JSON.stringify(miss)}`)
 
 head('3. Who may')
-const { error: pe } = await parent.rpc('apply_imported_results', { p_academy: NRIFA, p_team: U8, p_events: rows })
+const { error: pe } = await parent.rpc('apply_imported_results', { p_academy: DEMO_ACADEMY, p_team: U8, p_events: rows })
 pe?.code === '42501' ? ok('a parent cannot import results') : bad(`parent: ${pe?.code ?? 'allowed'}`)
-const { error: ve } = await ravens.rpc('apply_imported_results', { p_academy: NRIFA, p_team: U8, p_events: rows })
+const { error: ve } = await ravens.rpc('apply_imported_results', { p_academy: DEMO_ACADEMY, p_team: U8, p_events: rows })
 ve?.code === '42501' ? ok("another club's owner cannot") : bad(`Ravens: ${ve?.code ?? 'allowed'}`)
 
 head('4. The form')

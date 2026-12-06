@@ -30,7 +30,7 @@ const ROOT = new URL('..', import.meta.url).pathname
 const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
@@ -84,9 +84,9 @@ head('1. A 2:20 pm kick-off, on machines set to three other timezones')
 
 const [parent, coach] = [await signInBoth(admin, 'p61400000011@squadroom.invalid'), await signInBoth(admin, 'p61400000002@squadroom.invalid')]
 if (!parent || !coach) { console.log("  could not sign in — the project's auth rate limit, not a failure"); process.exit(2) }
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 const addedClearance = !cl
-if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 const tidy = async () => {
   const { data: evs } = await admin.from('events').select('id').like('title', `${TAG}%`)
   for (const e of evs ?? []) await admin.from('messages').delete().eq('event_id', e.id)
@@ -95,7 +95,7 @@ const tidy = async () => {
 await tidy()
 
 const kick = sydneyAt(3, 14, 20)
-const mk = async (title, startsAt, extra = {}) => (await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: `${TAG} ${title}`, opponent: 'Hornsby Heat', starts_at: startsAt.toISOString(), ends_at: new Date(startsAt.getTime() + 3600e3).toISOString(), created_by: OWNER, ...extra }).select('id').single()).data
+const mk = async (title, startsAt, extra = {}) => (await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: `${TAG} ${title}`, opponent: 'Hornsby Heat', starts_at: startsAt.toISOString(), ends_at: new Date(startsAt.getTime() + 3600e3).toISOString(), created_by: OWNER, ...extra }).select('id').single()).data
 const ahead = await mk('v Hornsby Heat', kick)
 const liveStart = new Date(Date.now() - 10 * 60e3)
 const live = await mk('live v Hornsby Heat', liveStart)
@@ -111,7 +111,7 @@ const open = async (who, id, { tz = null, hash = '' } = {}) => {
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   if (tz) await page.emulateTimezone(tz)
   await page.setCookie(cookieFor(who))
-  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
   await page.goto(`${BASE}/calendar/${id}${hash}`, { waitUntil: 'networkidle2', timeout: 90000 })
   await page.waitForSelector('[data-game-hero]', { timeout: 30000 })
   // The game's data arrives after the first frame; the tabs say when.
@@ -139,7 +139,7 @@ try {
     await page.setViewport({ width: 375, height: 812 })
     await page.emulateTimezone('UTC')
     await page.setCookie(cookieFor(parent))
-    await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+    await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
     await page.goto(`${BASE}/calendar`, { waitUntil: 'networkidle2', timeout: 90000 })
     await page.waitForFunction(() => !document.querySelector('[data-skeleton]'), { timeout: 30000 }).catch(() => null)
     const text = await page.evaluate(() => document.body.innerText)
@@ -160,7 +160,7 @@ try {
     const st = await page.$eval('[data-game-hero]', (e) => ({ state: e.getAttribute('data-state'), countdown: e.querySelector('[data-countdown]')?.textContent, kick: e.querySelector('[data-kick-off]')?.textContent, crests: [...e.querySelectorAll('[data-crest]')].map((c) => c.getAttribute('data-crest')), bg: getComputedStyle(e).backgroundColor }))
     st.state === 'ahead' && st.countdown === 'In 3 days' && st.kick === '2:20 pm' ? ok(`three days out: “${st.countdown}”, then “${st.kick}”`) : bad(`three days out: ${JSON.stringify(st)}`)
     st.crests.length === 2 && st.crests.includes('initials') ? ok(`both sides drawn: ${st.crests.join(' and ')} (the opposition by its initials)`) : bad(`crests: ${JSON.stringify(st.crests)}`)
-    const { data: club } = await admin.from('academies').select('primary_colour').eq('id', NRIFA).single()
+    const { data: club } = await admin.from('academies').select('primary_colour').eq('id', DEMO_ACADEMY).single()
     const hex = (c) => '#' + c.match(/\d+/g).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('')
     hex(st.bg) === club.primary_colour.toLowerCase() ? ok(`on the club's colour (${hex(st.bg)})`) : bad(`the hero is ${hex(st.bg)}, not the club's ${club.primary_colour}`)
     const tabs = await page.$$eval('[data-tab]', (ts) => ts.map((t) => t.getAttribute('data-tab') + (t.getAttribute('aria-selected') === 'true' ? '*' : '')))
@@ -246,6 +246,6 @@ try {
 } finally {
   await browser.close()
   await tidy()
-  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32ma game reads like a programme, in the ground\'s own time\x1b[0m\n')

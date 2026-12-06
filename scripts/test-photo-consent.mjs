@@ -36,7 +36,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const LEO = '00000000-0000-0000-0000-0000000e0001'
 const ZOE = '00000000-0000-0000-0000-0000000e0006'
@@ -71,7 +71,7 @@ const parent = await sess('p61400000011@squadroom.invalid')
 const { data: doc } = await admin
   .from('consent_documents')
   .select('id, version, title')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .eq('kind', 'photo_media')
   .is('retired_at', null)
   .not('published_at', 'is', null)
@@ -88,7 +88,7 @@ const { data: teamChannel } = await admin
 const { data: wideChannel } = await admin
   .from('channels')
   .select('id')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .eq('type', 'academy_wide')
   .limit(1)
   .single()
@@ -106,7 +106,7 @@ const check = async (who, channel) => {
 
 const answer = (player, accepted) =>
   admin.from('consent_acceptances').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     document_id: doc.id,
     profile_id: SAM,
     player_id: player,
@@ -172,7 +172,7 @@ head('4. The version is named, because consent is to a VERSION')
   const { data: old } = await admin
     .from('consent_documents')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       kind: 'photo_media',
       title: doc.title,
       version: doc.version + 1,
@@ -207,7 +207,7 @@ head('6. A club with no photo policy gets no prompt about one')
   const { data: docs } = await admin
     .from('consent_documents')
     .select('id, published_at')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('kind', 'photo_media')
     .is('retired_at', null)
   // Retire them all, check, put them back.

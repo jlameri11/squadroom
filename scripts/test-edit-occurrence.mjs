@@ -20,7 +20,7 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
@@ -31,9 +31,9 @@ const sydneyDate = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: SYD, year
 
 const [coach, parent] = [await signInBoth(admin, 'p61400000002@squadroom.invalid'), await signInBoth(admin, 'p61400000011@squadroom.invalid')]
 if (!coach || !parent) { console.log("  could not sign in — the project's auth rate limit, not a failure"); process.exit(2) }
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 const addedClearance = !cl
-if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 
 const tidy = async () => {
   const { data: series } = await admin.from('event_series').select('id').like('title', `${TAG}%`)
@@ -56,7 +56,7 @@ const open = async (who, id, tz = null) => {
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   if (tz) await page.emulateTimezone(tz)
   await page.setCookie(cookieFor(who))
-  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
   await page.goto(`${BASE}/calendar/${id}`, { waitUntil: 'networkidle2', timeout: 90000 })
   return { context, page }
 }
@@ -66,7 +66,7 @@ try {
   const from = sydneyDate(new Date(Date.now() + 2 * 864e5))
   const until = sydneyDate(new Date(Date.now() + 30 * 864e5))
   const { data: made, error: me } = await coach.client.rpc('create_event_series', {
-    p_academy: NRIFA, p_title: `${TAG} Thursday training`, p_days: [4], p_time: '17:00', p_from: from, p_until: until,
+    p_academy: DEMO_ACADEMY, p_title: `${TAG} Thursday training`, p_days: [4], p_time: '17:00', p_from: from, p_until: until,
     p_team: U8, p_type: 'training', p_duration: 75, p_arrive: 15, p_venue: 'ELS Hall Park', p_address: 'Cnr Pennant Hills Rd & Boundary Rd',
   })
   if (me) throw new Error(`could not make the series: ${me.message}`)
@@ -144,6 +144,6 @@ try {
 } finally {
   await browser.close()
   await tidy()
-  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mone Thursday moves, the series stays, the squad is told\x1b[0m\n')

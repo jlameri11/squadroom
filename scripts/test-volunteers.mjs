@@ -31,7 +31,7 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SAM = '00000000-0000-0000-0000-0000000000b1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const TZ = 'Australia/Sydney'
@@ -59,7 +59,7 @@ let game = null
 let groundDay = null
 
 async function cleanup() {
-  const { data: venues } = await admin.from('venues').select('id').eq('academy_id', NRIFA).eq('name', PARK)
+  const { data: venues } = await admin.from('venues').select('id').eq('academy_id', DEMO_ACADEMY).eq('name', PARK)
   for (const v of venues ?? []) {
     const { data: evs } = await admin.from('events').select('id').eq('venue_id', v.id)
     for (const e of evs ?? []) {
@@ -70,18 +70,18 @@ async function cleanup() {
     await admin.from('events').delete().eq('venue_id', v.id)
     await admin.from('venues').delete().eq('id', v.id)
   }
-  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', NRIFA).eq('name', TEAM)
+  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).eq('name', TEAM)
   for (const t of teams ?? []) {
     const { data: chans } = await admin.from('channels').select('id').eq('team_id', t.id)
     for (const c of chans ?? []) await admin.from('notification_queue').delete().like('url', `/chat/${c.id}%`)
     await admin.from('activity_log').delete().eq('subject_id', t.id)
     await admin.from('teams').delete().eq('id', t.id)
   }
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', 'Zz Duty %')
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', 'Zz Duty %')
 }
 await cleanup()
 
-const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // NRIFA's owner
+const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // the Demo Academy's owner
 const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent — lent to child One
 const { data: marcusProfile } = await admin.from('profiles').select('phone').eq('id', MARCUS).single()
 const marcus = marcusProfile?.phone ? await signInBoth(admin, `p${String(marcusProfile.phone).replace('+', '')}@squadroom.invalid`) : null
@@ -92,20 +92,20 @@ if (!headOf || !sam || !marcus) {
 
 // The ground, the squad, three children with two families, a game next Saturday.
 {
-  const { data: v } = await admin.from('venues').insert({ academy_id: NRIFA, name: PARK }).select('id').single()
+  const { data: v } = await admin.from('venues').insert({ academy_id: DEMO_ACADEMY, name: PARK }).select('id').single()
   venue = v.id
-  const { data: t } = await admin.from('teams').insert({ academy_id: NRIFA, name: TEAM, age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
+  const { data: t } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: TEAM, age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
   team = t.id
   const kids = []
   for (const n of ['One', 'Two', 'Three']) {
-    const { data: p } = await admin.from('players').insert({ academy_id: NRIFA, full_name: `Zz Duty ${n}`, dob: '2014-05-05' }).select('id').single()
+    const { data: p } = await admin.from('players').insert({ academy_id: DEMO_ACADEMY, full_name: `Zz Duty ${n}`, dob: '2014-05-05' }).select('id').single()
     kids.push(p.id)
   }
-  await admin.from('player_guardians').insert({ academy_id: NRIFA, player_id: kids[0], profile_id: SAM, relationship: 'parent' })
-  await admin.from('player_guardians').insert({ academy_id: NRIFA, player_id: kids[1], profile_id: MARCUS, relationship: 'parent' })
+  await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: kids[0], profile_id: SAM, relationship: 'parent' })
+  await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: kids[1], profile_id: MARCUS, relationship: 'parent' })
   // Onto the squad after the families are linked: the 0098 trigger brings the families into the squad.
   for (const id of kids) await admin.from('players').update({ team_id: team }).eq('id', id)
-  const { data: g } = await admin.from('events').insert({ academy_id: NRIFA, team_id: team, type: 'match', title: 'Zz Duty v Rovers', opponent: 'Zz Rovers', starts_at: atLocal(sat, '09:00').toISOString(), ends_at: atLocal(sat, '10:00').toISOString(), venue: PARK, venue_id: venue, source: 'manual' }).select('id').single()
+  const { data: g } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: team, type: 'match', title: 'Zz Duty v Rovers', opponent: 'Zz Rovers', starts_at: atLocal(sat, '09:00').toISOString(), ends_at: atLocal(sat, '10:00').toISOString(), venue: PARK, venue_id: venue, source: 'manual' }).select('id').single()
   game = g.id
 }
 const channelOf = async () => (await admin.from('channels').select('id').eq('team_id', team).eq('type', 'team').maybeSingle()).data?.id ?? null
@@ -113,10 +113,10 @@ const channelOf = async () => (await admin.from('channels').select('id').eq('tea
 try {
   head("1. The ground's day, with its jobs, seen from the game there")
   {
-    const { data: id, error } = await headOf.client.rpc('create_ground_day', { p_academy: NRIFA, p_venue: venue, p_date: sat })
+    const { data: id, error } = await headOf.client.rpc('create_ground_day', { p_academy: DEMO_ACADEMY, p_venue: venue, p_date: sat })
     if (error || !id) { bad(`ground day: ${error?.message}`); throw new Error('no ground day') }
     groundDay = id
-    const { data: again } = await headOf.client.rpc('create_ground_day', { p_academy: NRIFA, p_venue: venue, p_date: sat })
+    const { data: again } = await headOf.client.rpc('create_ground_day', { p_academy: DEMO_ACADEMY, p_venue: venue, p_date: sat })
     again === id ? ok('made once: the same day comes back the second time') : bad(`twice: ${again}`)
     const { data: h } = await headOf.client.rpc('event_helpers', { p_event: game })
     const jobs = h?.ground?.jobs ?? []
@@ -148,12 +148,12 @@ try {
     const chan = await channelOf()
     const { data: posts } = await admin.from('messages').select('body').eq('channel_id', chan ?? '00000000-0000-0000-0000-000000000000').eq('event_id', game).order('created_at')
     posts?.some((p) => /can't do Oranges|can't do Linesperson/.test(p.body) && /away that weekend/.test(p.body)) ? ok(`the squad hears it: "${posts[0].body.split('\n')[0]}"`) : bad(`chat: ${JSON.stringify(posts)}`)
-    const { data: gaps } = await headOf.client.rpc('volunteer_gaps', { p_academy: NRIFA })
+    const { data: gaps } = await headOf.client.rpc('volunteer_gaps', { p_academy: DEMO_ACADEMY })
     const gd = (gaps?.ground_days ?? []).find((g) => g.event_id === groundDay)
     const dg = (gaps?.duties ?? []).find((g) => g.event_id === game)
     gd && gd.spots === 9 && gd.filled === 1 && gd.open === 8 && gd.games === 1 ? ok(`the coordinator's gaps: ${gd.filled} of ${gd.spots} at ${gd.venue}, ${gd.open} open, ${gd.games} game there`) : bad(`ground gap: ${JSON.stringify(gd)}`)
     dg && dg.swaps === 1 ? ok('and the swap asked for') : bad(`duty gap: ${JSON.stringify(dg)}`)
-    const { data: pg } = await sam.client.rpc('volunteer_gaps', { p_academy: NRIFA })
+    const { data: pg } = await sam.client.rpc('volunteer_gaps', { p_academy: DEMO_ACADEMY })
     pg === null ? ok('a parent reads no gaps') : bad('a parent read the gaps')
     const { data: tk, error: te } = await marcus.client.rpc('take_duty', { p_duty: mine.id })
     const taken = (tk?.duties ?? []).find((x) => x.id === mine.id)
@@ -189,7 +189,7 @@ try {
     await page.setViewport({ width: 375, height: 812 })
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
     await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
     await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
     if (waitFor) await page.waitForSelector(waitFor, { timeout: 30000 }).catch(() => null)
     await sleep(300)
@@ -230,9 +230,9 @@ try {
   }
 } finally {
   await cleanup()
-  const { count: t } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).eq('name', TEAM)
-  const { count: v } = await admin.from('venues').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).eq('name', PARK)
-  const { data: sm } = await admin.from('team_members').select('team_id').eq('profile_id', SAM).eq('academy_id', NRIFA)
+  const { count: t } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('name', TEAM)
+  const { count: v } = await admin.from('venues').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('name', PARK)
+  const { data: sm } = await admin.from('team_members').select('team_id').eq('profile_id', SAM).eq('academy_id', DEMO_ACADEMY)
   t === 0 && v === 0 ? ok(`the demo is as it was (Sam on ${(sm ?? []).length} squads)`) : bad(`left behind: ${t} squads, ${v} grounds`)
 }
 console.log(process.exitCode ? '' : "\n  \x1b[32mvolunteers: the ground's day, the squad's duties by turns, the gaps\x1b[0m\n")

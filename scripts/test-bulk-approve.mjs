@@ -23,7 +23,7 @@ const bad = (m) => {
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const TAG = 'BULKTEST'
 
@@ -82,7 +82,7 @@ const cookie = {
 // A program WITH ROOM. The first run took the alphabetically-first open
 // program, which was the full holiday camp, and 0083's trigger quietly
 // waitlisted all three — which is right, and is not what this tests.
-const { data: pubFirst } = await anon.rpc('public_programs', { p_slug: 'nrifa' })
+const { data: pubFirst } = await anon.rpc('public_programs', { p_slug: 'demo-academy' })
 const program = (pubFirst?.programs ?? []).find((p) => p.spots_left == null || p.spots_left >= 6)
 if (!program) {
   bad('no open program with six places free to test against')
@@ -91,18 +91,18 @@ if (!program) {
 const { data: team } = await admin
   .from('teams')
   .select('id, name')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .eq('status', 'active')
   .order('name')
   .limit(1)
   .single()
-const { data: pub } = await anon.rpc('public_programs', { p_slug: 'nrifa' })
+const { data: pub } = await anon.rpc('public_programs', { p_slug: 'demo-academy' })
 const consents = (pub?.consents ?? []).filter((c) => c.required).map((c) => ({ id: c.id, version: c.version }))
 
 const phones = ['+61400771001', '+61400771002', '+61400771003']
 const { error: seedErr } = await admin.from('registration_requests').insert(
   phones.map((phone, i) => ({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     program_id: program.id,
     guardian_name: `${TAG} Parent ${i + 1}`,
     guardian_phone: phone,
@@ -120,10 +120,10 @@ if (seedErr) {
 // Three signed-in registrations too, on players that already exist.
 const { data: kids } = await admin
   .from('players')
-  .insert([1, 2, 3].map((i) => ({ academy_id: NRIFA, full_name: `${TAG} Kid ${i}`, dob: '2015-05-0' + i })))
+  .insert([1, 2, 3].map((i) => ({ academy_id: DEMO_ACADEMY, full_name: `${TAG} Kid ${i}`, dob: '2015-05-0' + i })))
   .select('id')
 const { error: regErr } = await admin.from('program_registrations').insert(
-  (kids ?? []).map((k) => ({ academy_id: NRIFA, program_id: program.id, player_id: k.id, submitted_by: OWNER }))
+  (kids ?? []).map((k) => ({ academy_id: DEMO_ACADEMY, program_id: program.id, player_id: k.id, submitted_by: OWNER }))
 )
 if (regErr) {
   bad(`could not seed program registrations: ${regErr.message}`)
@@ -203,7 +203,7 @@ try {
   const { count: members } = await admin
     .from('academy_members')
     .select('*', { count: 'exact', head: true })
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .in('profile_id', (await admin.from('profiles').select('id').in('phone', phones)).data?.map((p) => p.id) ?? [])
   members === 3 ? ok('and their three parents are members of the club') : bad(`${members} parents became members`)
 } catch (e) {

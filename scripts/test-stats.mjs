@@ -13,7 +13,7 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
@@ -29,22 +29,22 @@ if (!coach || !parent || !other || !ravens) {
   console.log("  could not sign in — the project's auth rate limit, not a failure")
   process.exit(2)
 }
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 const addedClearance = !cl
-if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 const { data: mc } = await admin.from('team_members').select('role').eq('team_id', U8).eq('profile_id', MARCUS).maybeSingle()
-if (!mc) await admin.from('team_members').insert({ academy_id: NRIFA, team_id: U8, profile_id: MARCUS, role: 'coach' })
+if (!mc) await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: MARCUS, role: 'coach' })
 
 const tidy = async () => {
   const { data: evs } = await admin.from('events').select('id').like('title', 'TEST:: stats%')
   for (const e of evs ?? []) await admin.from('messages').delete().eq('event_id', e.id)
   await admin.from('events').delete().like('title', 'TEST:: stats%')
-  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 }
 await tidy()
 
 const yesterday = new Date(Date.now() - 20 * 3600e3)
-const { data: ev } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: 'TEST:: stats v Hornsby', opponent: 'Hornsby Heat', starts_at: yesterday.toISOString(), ends_at: new Date(yesterday.getTime() + 3600e3).toISOString(), our_score: 3, their_score: 1, created_by: OWNER }).select('id').single()
+const { data: ev } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: 'TEST:: stats v Hornsby', opponent: 'Hornsby Heat', starts_at: yesterday.toISOString(), ends_at: new Date(yesterday.getTime() + 3600e3).toISOString(), our_score: 3, their_score: 1, created_by: OWNER }).select('id').single()
 
 head('1. The coach enters the numbers')
 const { data: s1, error: e1 } = await coach.rpc('set_player_stats', { p_event: ev.id, p_rows: [

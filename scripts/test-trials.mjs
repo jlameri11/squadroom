@@ -32,7 +32,7 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const SAM = '00000000-0000-0000-0000-0000000000b1'
 const TEAM = 'Zz Trial U12'
@@ -44,7 +44,7 @@ let program = null
 let channel = null
 
 async function cleanup() {
-  const { data: progs } = await admin.from('programs').select('id').eq('academy_id', NRIFA).eq('name', PROGRAM)
+  const { data: progs } = await admin.from('programs').select('id').eq('academy_id', DEMO_ACADEMY).eq('name', PROGRAM)
   for (const p of progs ?? []) {
     const { data: series } = await admin.from('event_series').select('id').eq('program_id', p.id)
     for (const s of series ?? []) await admin.from('events').delete().eq('series_id', s.id)
@@ -53,19 +53,19 @@ async function cleanup() {
     await admin.from('activity_log').delete().eq('subject_id', p.id)
     await admin.from('programs').delete().eq('id', p.id)
   }
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', 'Zz Trial %')
-  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', NRIFA).eq('name', TEAM)
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', 'Zz Trial %')
+  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).eq('name', TEAM)
   for (const t of teams ?? []) {
     const { data: chans } = await admin.from('channels').select('id').eq('team_id', t.id)
     for (const c of chans ?? []) await admin.from('notification_queue').delete().like('url', `/chat/${c.id}%`)
     await admin.from('teams').delete().eq('id', t.id)
   }
-  await admin.from('notification_queue').delete().eq('kind', 'team_published').eq('academy_id', NRIFA).gte('created_at', started)
-  await admin.from('activity_log').delete().eq('academy_id', NRIFA).eq('action', 'teams_published').gte('at', started)
+  await admin.from('notification_queue').delete().eq('kind', 'team_published').eq('academy_id', DEMO_ACADEMY).gte('created_at', started)
+  await admin.from('activity_log').delete().eq('academy_id', DEMO_ACADEMY).eq('action', 'teams_published').gte('at', started)
 }
 await cleanup()
 
-const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // NRIFA's owner
+const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // the Demo Academy's owner
 const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent
 const { data: marcusProfile } = await admin.from('profiles').select('phone').eq('id', MARCUS).single()
 const marcus = marcusProfile?.phone ? await signInBoth(admin, `p${String(marcusProfile.phone).replace('+', '')}@squadroom.invalid`) : null
@@ -76,20 +76,20 @@ if (!headOf || !sam || !marcus) {
 
 // The trial, a squad to place into, two children who trialled, Sam as their parent.
 {
-  const { data: t, error: te } = await admin.from('teams').insert({ academy_id: NRIFA, name: TEAM, age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
+  const { data: t, error: te } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: TEAM, age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
   if (te) { bad(`team: ${te.message}`); await cleanup(); process.exit(1) }
   team = t.id
   const { data: ch } = await admin.from('channels').select('id').eq('team_id', team).eq('type', 'team').maybeSingle()
   channel = ch?.id ?? null
-  const { data: pr, error: pe } = await admin.from('programs').insert({ academy_id: NRIFA, name: PROGRAM, kind: 'trial', status: 'open', season: '2026', born_from_year: 2014, born_to_year: 2014, created_by: headOf.session.user.id }).select('id').single()
+  const { data: pr, error: pe } = await admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: PROGRAM, kind: 'trial', status: 'open', season: '2026', born_from_year: 2014, born_to_year: 2014, created_by: headOf.session.user.id }).select('id').single()
   if (pe) { bad(`program: ${pe.message}`); await cleanup(); process.exit(1) }
   program = pr.id
 }
-const { data: p1 } = await admin.from('players').insert({ academy_id: NRIFA, full_name: 'Zz Trial One', dob: '2014-03-03' }).select('id').single()
-const { data: p2 } = await admin.from('players').insert({ academy_id: NRIFA, full_name: 'Zz Trial Two', dob: '2014-04-04' }).select('id').single()
+const { data: p1 } = await admin.from('players').insert({ academy_id: DEMO_ACADEMY, full_name: 'Zz Trial One', dob: '2014-03-03' }).select('id').single()
+const { data: p2 } = await admin.from('players').insert({ academy_id: DEMO_ACADEMY, full_name: 'Zz Trial Two', dob: '2014-04-04' }).select('id').single()
 for (const p of [p1, p2]) {
-  await admin.from('player_guardians').insert({ academy_id: NRIFA, player_id: p.id, profile_id: SAM, relationship: 'parent' })
-  await admin.from('program_registrations').insert({ academy_id: NRIFA, program_id: program, player_id: p.id, status: 'approved', submitted_by: SAM })
+  await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: p.id, profile_id: SAM, relationship: 'parent' })
+  await admin.from('program_registrations').insert({ academy_id: DEMO_ACADEMY, program_id: program, player_id: p.id, status: 'approved', submitted_by: SAM })
 }
 
 try {
@@ -144,13 +144,13 @@ try {
     pl?.team_id === null ? ok("and One's squad is unchanged — nothing moves until it is published") : bad(`One is already on ${pl?.team_id}`)
     const { data: board } = await headOf.client.rpc('trial_board', { p_program: program })
     board?.to_publish === 1 ? ok('one to publish') : bad(`to_publish: ${board?.to_publish}`)
-    const { data: pv } = await headOf.client.rpc('publish_teams_preview', { p_academy: NRIFA, p_program: program })
+    const { data: pv } = await headOf.client.rpc('publish_teams_preview', { p_academy: DEMO_ACADEMY, p_program: program })
     pv && pv.players === 1 && pv.families === 1 && pv.teams === 1 ? ok(`the preview: ${pv.players} player, ${pv.families} family, ${pv.teams} squad`) : bad(`preview: ${JSON.stringify(pv)}`)
   }
 
   head('4. Publish: the squad, a welcome in its chat, one message to the family')
   {
-    const { data: r, error } = await headOf.client.rpc('publish_teams', { p_academy: NRIFA, p_program: program })
+    const { data: r, error } = await headOf.client.rpc('publish_teams', { p_academy: DEMO_ACADEMY, p_program: program })
     !error && r.players === 1 && r.families === 1 && r.teams === 1 ? ok(`published: ${r.players} player, ${r.families} family, ${r.teams} squad`) : bad(`publish: ${error?.message ?? JSON.stringify(r)}`)
     const { data: pl } = await admin.from('players').select('team_id, team_told_at, team_since').eq('id', p1.id).single()
     pl?.team_id === team && pl.team_told_at && pl.team_since ? ok('One is on the squad, told, since now') : bad(`One: ${JSON.stringify(pl)}`)
@@ -162,7 +162,7 @@ try {
     const { data: q } = await admin.from('notification_queue').select('title, body, url').eq('kind', 'team_published').eq('profile_id', SAM).gte('created_at', started)
     const n = (q ?? [])[0]
     n && n.title === 'Teams are out' && n.body.includes(`is in ${TEAM}`) && n.url === `/chat/${channel}` ? ok(`Sam's one message: "${n.body.split('\n')[0]}" → the squad's chat`) : bad(`queue: ${JSON.stringify(q).slice(0, 240)}`)
-    const { data: again } = await headOf.client.rpc('publish_teams', { p_academy: NRIFA, p_program: program })
+    const { data: again } = await headOf.client.rpc('publish_teams', { p_academy: DEMO_ACADEMY, p_program: program })
     again?.players === 0 ? ok('publishing again tells nobody twice') : bad(`again: ${JSON.stringify(again)}`)
     const { error: re } = await headOf.client.rpc('place_trial_player', { p_program: program, p_player: p1.id, p_team: null })
     re && /already published/.test(re.message) ? ok('a published placement cannot be re-pencilled') : bad(`re-place: ${re?.message ?? 'allowed'}`)
@@ -174,13 +174,13 @@ try {
   head('5. The Season screen tells families about moves the same way')
   {
     await admin.from('players').update({ team_id: team }).eq('id', p2.id)
-    const { data: pv } = await headOf.client.rpc('publish_teams_preview', { p_academy: NRIFA })
+    const { data: pv } = await headOf.client.rpc('publish_teams_preview', { p_academy: DEMO_ACADEMY })
     pv && pv.players === 1 ? ok('one player moved and untold') : bad(`preview: ${JSON.stringify(pv)}`)
-    const { data: r } = await headOf.client.rpc('publish_teams', { p_academy: NRIFA, p_program: null, p_teams: [team] })
+    const { data: r } = await headOf.client.rpc('publish_teams', { p_academy: DEMO_ACADEMY, p_program: null, p_teams: [team] })
     r?.players === 1 && r.families === 1 ? ok(`published the move: ${r.players} player, ${r.families} family`) : bad(`publish moves: ${JSON.stringify(r)}`)
-    const { data: pv2 } = await headOf.client.rpc('publish_teams_preview', { p_academy: NRIFA })
+    const { data: pv2 } = await headOf.client.rpc('publish_teams_preview', { p_academy: DEMO_ACADEMY })
     pv2?.players === 0 ? ok('nothing left to tell') : bad(`after: ${JSON.stringify(pv2)}`)
-    const { error: pe } = await sam.client.rpc('publish_teams', { p_academy: NRIFA })
+    const { error: pe } = await sam.client.rpc('publish_teams', { p_academy: DEMO_ACADEMY })
     pe ? ok('a parent cannot publish') : bad('a parent published')
   }
 
@@ -192,7 +192,7 @@ try {
     await page.setViewport({ width, height })
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
     await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
     await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
     if (waitFor) await page.waitForSelector(waitFor, { timeout: 30000 }).catch(() => null)
     await sleep(300)
@@ -245,9 +245,9 @@ try {
   }
 } finally {
   await cleanup()
-  const { count: players } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('full_name', 'Zz Trial %')
-  const { count: teams } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).eq('name', TEAM)
-  const { count: tm } = await admin.from('team_members').select('team_id', { count: 'exact', head: true }).eq('profile_id', SAM).eq('academy_id', NRIFA)
+  const { count: players } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('full_name', 'Zz Trial %')
+  const { count: teams } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('name', TEAM)
+  const { count: tm } = await admin.from('team_members').select('team_id', { count: 'exact', head: true }).eq('profile_id', SAM).eq('academy_id', DEMO_ACADEMY)
   players === 0 && teams === 0 ? ok(`the demo is as it was (Sam back on ${tm} squads)`) : bad(`left behind: ${players} players, ${teams} squads`)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mtrials: the coaches rate, the coordinator pencils, the club publishes once\x1b[0m\n')

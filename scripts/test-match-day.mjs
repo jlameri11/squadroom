@@ -16,7 +16,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const LEAGUE_OWNER = '3ec941d6-6d58-456e-99c6-b7898c0dfc10' // organiser@squadroom-demo.test — owns the SPL since the ownership fix of 16 Nov 2026 (docs/DEMO.md)
@@ -50,15 +50,15 @@ async function cleanup() {
 }
 await cleanup()
 
-// A league run by the SPL; NRIFA U8 (a real squad, so events and pushes
+// A league run by the SPL; Demo U8 (a real squad, so events and pushes
 // exist) against two names on the draw. Three games next Saturday at two
 // grounds, one the Sunday after.
 const { data: comp } = await admin.from('competitions').insert({
   organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: LEAGUE_OWNER,
 }).select('id').single()
-await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() })
+await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() })
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'U8' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'U8' },
   { competition_id: comp.id, display_name: `${TAG} Rovers`, division: 'U8' },
   { competition_id: comp.id, display_name: `${TAG} Wanderers`, division: 'U8' },
 ]).select('id, display_name')
@@ -75,13 +75,13 @@ const g1 = await mk('Round 1', nrifa.id, rovers.id, at(satDate, 9), 'ELS Hall')
 const g2 = await mk('Round 1', rovers.id, wanderers.id, at(satDate, 10), 'ELS Hall')
 const g3 = await mk('Round 1', wanderers.id, nrifa.id, at(satDate, 11), 'Magdala Park')
 const g4 = await mk('Round 2', nrifa.id, wanderers.id, at(sunDate, 9), 'ELS Hall')
-const eventFor = async (fx) => (await admin.from('events').select('id, cancelled_at, cancellation_reason, starts_at, venue').eq('fixture_id', fx).eq('academy_id', NRIFA).maybeSingle()).data
+const eventFor = async (fx) => (await admin.from('events').select('id, cancelled_at, cancellation_reason, starts_at, venue').eq('fixture_id', fx).eq('academy_id', DEMO_ACADEMY).maybeSingle()).data
 const pushes = async (ev, kind) => (await admin.from('notification_queue').select('body').eq('kind', kind).filter('payload->>event_id', 'eq', ev)).data ?? []
 
 head('1. The mirror: a league fixture is a club event')
 {
   const e = await eventFor(g1)
-  e && !e.cancelled_at ? ok('NRIFA U8 has the game on its calendar') : bad('no mirrored event')
+  e && !e.cancelled_at ? ok('Demo U8 has the game on its calendar') : bad('no mirrored event')
 }
 
 head('2. Call off one ground on Saturday — only its games, with the reason, to the chat')
@@ -95,7 +95,7 @@ head('2. Call off one ground on Saturday — only its games, with the reason, to
   st.find((f) => f.id === g3)?.status === 'scheduled' ? ok('Magdala Park still on') : bad('Magdala Park was called off')
   st.find((f) => f.id === g1)?.cancel_reason === 'wet_weather' ? ok('the reason is on the fixture') : bad('no reason')
   const e = await eventFor(g1)
-  e?.cancelled_at && e?.cancellation_reason === 'wet_weather' ? ok("NRIFA's event is called off, wet weather") : bad(JSON.stringify(e))
+  e?.cancelled_at && e?.cancellation_reason === 'wet_weather' ? ok("the Demo Academy's event is called off, wet weather") : bad(JSON.stringify(e))
   const p = await pushes(e.id, 'event_cancelled')
   p.length > 0 && /wet/i.test(p[0].body) ? ok(`${p.length} families told: "${p[0].body.slice(0, 60)}"`) : bad(`pushes: ${JSON.stringify(p.slice(0, 1))}`)
   const { data: again } = await owner.rpc('call_off_fixtures', { p_competition: comp.id, p_date: satDate, p_reason: 'wet_weather', p_venue: 'ELS Hall' })
@@ -110,7 +110,7 @@ head('3. Reschedule: back on, moved, and the chat told')
   const { data: f } = await admin.from('fixtures').select('status, cancel_reason, venue_label').eq('id', g1).single()
   f?.status === 'scheduled' && f?.cancel_reason === null && f?.venue_label === 'Magdala Park' ? ok('scheduled again, reason cleared') : bad(JSON.stringify(f))
   const e = await eventFor(g1)
-  e && !e.cancelled_at && new Date(e.starts_at).getTime() === new Date(newTime).getTime() && e.venue === 'Magdala Park' ? ok("NRIFA's event is back on at the new time and ground") : bad(JSON.stringify(e))
+  e && !e.cancelled_at && new Date(e.starts_at).getTime() === new Date(newTime).getTime() && e.venue === 'Magdala Park' ? ok("the Demo Academy's event is back on at the new time and ground") : bad(JSON.stringify(e))
   const back = await pushes(e.id, 'event_back_on')
   back.length > 0 ? ok(`${back.length} families told it is back on`) : bad('nobody told it is back on')
 }
@@ -118,12 +118,12 @@ head('3. Reschedule: back on, moved, and the chat told')
 head('4. Forfeit: scored for the ladder; bye: not a game')
 {
   const { error } = await owner.rpc('forfeit_fixture', { p_fixture: g3, p_forfeiting_entry: wanderers.id, p_note: 'Wanderers could not raise a side' })
-  error ? bad(`forfeit: ${error.message}`) : ok('Wanderers forfeit to NRIFA')
+  error ? bad(`forfeit: ${error.message}`) : ok('Wanderers forfeit to DEMO_ACADEMY')
   const { data: f } = await admin.from('fixtures').select('status, home_score, away_score').eq('id', g3).single()
-  f?.status === 'forfeit' && f?.home_score === 0 && f?.away_score === 3 ? ok('3–0 to NRIFA (away), status forfeit') : bad(JSON.stringify(f))
+  f?.status === 'forfeit' && f?.home_score === 0 && f?.away_score === 3 ? ok('3–0 to DEMO_ACADEMY (away), status forfeit') : bad(JSON.stringify(f))
   const { data: ladder } = await owner.rpc('competition_ladder', { p_competition: comp.id, p_division: 'U8' })
   const n = ladder?.find((l) => l.entry_id === nrifa.id)
-  n?.points === 3 && n?.played === 1 && n?.goals_for === 3 ? ok('NRIFA: 3 points, 1 played, +3') : bad(JSON.stringify(n))
+  n?.points === 3 && n?.played === 1 && n?.goals_for === 3 ? ok('DEMO_ACADEMY: 3 points, 1 played, +3') : bad(JSON.stringify(n))
   await owner.from('competition_divisions').upsert({ competition_id: comp.id, division: 'U8', forfeit_score: 5, allow_playing_up: true }, { onConflict: 'competition_id,division' })
   const { error: bye } = await owner.rpc('set_bye', { p_fixture: g4 })
   bye ? bad(`bye: ${bye.message}`) : ok('round 2 is a bye')

@@ -41,7 +41,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'TESTKIT'
 
@@ -72,7 +72,7 @@ const owner = await sess('joeylameri@outlook.com')
 const parent = await sess('p61400000011@squadroom.invalid')
 
 async function clean() {
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', `${TAG}%`)
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', `${TAG}%`)
 }
 await clean()
 
@@ -88,7 +88,7 @@ for (const [name, shirt] of [
   const { data, error } = await admin
     .from('players')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: U8,
       full_name: name,
       dob: '2017-05-05',
@@ -180,7 +180,7 @@ head('2. A coach can record one, because otherwise nobody can')
 head('3. The list counts what to order')
 {
   const { data, error } = await owner.client.rpc('kit_list', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: U8,
   })
   if (error) {
@@ -221,20 +221,20 @@ head('3. The list counts what to order')
 head('4. A kit list is the whole roster with a measurement beside each name')
 {
   // Which is not a parent's business, and not a coach-of-another-squad's.
-  const { data: asParent } = await parent.client.rpc('kit_list', { p_academy: NRIFA })
+  const { data: asParent } = await parent.client.rpc('kit_list', { p_academy: DEMO_ACADEMY })
   asParent === null ? ok('a parent gets nothing') : bad(`a parent read ${JSON.stringify(asParent).length} bytes`)
 
-  const { data: asAnon } = await stranger.rpc('kit_list', { p_academy: NRIFA })
+  const { data: asAnon } = await stranger.rpc('kit_list', { p_academy: DEMO_ACADEMY })
   asAnon === null ? ok('and a stranger gets nothing') : bad('anon read the kit list')
 }
 
 head('5. Another academy is not in the count')
 {
-  const { data } = await owner.client.rpc('kit_list', { p_academy: NRIFA })
+  const { data } = await owner.client.rpc('kit_list', { p_academy: DEMO_ACADEMY })
   const { data: theirs } = await admin
     .from('players')
     .select('full_name')
-    .neq('academy_id', NRIFA)
+    .neq('academy_id', DEMO_ACADEMY)
     .limit(30)
   const names = new Set(data.players.map((p) => p.name))
   const leaked = (theirs ?? []).filter((p) => names.has(p.full_name))

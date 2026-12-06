@@ -1,6 +1,6 @@
 // Run: node --env-file=.env.local scripts/seed-tournament.mjs
 //
-// Builds NRIFA's Spring Gala Day into something worth showing: eighteen
+// Builds the Demo Academy's Spring Gala Day into something worth showing: eighteen
 // visiting academies across three divisions, a generated draw across four
 // fields, results on the morning games and a live ladder.
 //
@@ -18,7 +18,7 @@ const PUB = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 const admin = createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
 const anon = createClient(URL, PUB, { auth: { persistSession: false } })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const say = (m) => console.log('  ' + m)
 
 // The organiser has to be a real signed-in person: generate_fixtures is
@@ -46,10 +46,10 @@ const organiserId = verified.user.id
 console.log('\nBuilding the Spring Gala Day\n')
 
 // --- the competition -------------------------------------------------------
-await admin.from('competitions').delete().eq('organiser_id', NRIFA).eq('name', 'Spring Gala Day')
+await admin.from('competitions').delete().eq('organiser_id', DEMO_ACADEMY).eq('name', 'Spring Gala Day')
 
 const { data: comp, error: compError } = await admin.from('competitions').insert({
-  organiser_id: NRIFA,
+  organiser_id: DEMO_ACADEMY,
   name: 'Spring Gala Day',
   season: '2026',
   mode: 'managed',
@@ -65,25 +65,25 @@ say(`competition created`)
 // club that has never heard of Squadroom is still a name on the draw.
 const DIVISIONS = {
   'U8 Championship': [
-    'NRIFA U8 SPL', 'Gladesville Ravens', 'Hornsby Heat', 'Epping Eagles',
+    'Demo U8 SPL', 'Gladesville Ravens', 'Hornsby Heat', 'Epping Eagles',
     'Beecroft Bulls', 'Pennant Hills Panthers',
   ],
   'U10 Championship': [
-    'NRIFA U10', 'Carlingford Cobras', 'Thornleigh Thunder', 'Normanhurst Nomads',
+    'Demo U10', 'Carlingford Cobras', 'Thornleigh Thunder', 'Normanhurst Nomads',
     'West Pennant Hills', 'Cheltenham Colts',
   ],
   'U12 Championship': [
-    'NRIFA U12', 'Kissing Point', 'Ryde Rovers', 'Marsfield Magpies',
+    'Demo U12', 'Kissing Point', 'Ryde Rovers', 'Marsfield Magpies',
     'Dundas Valley', 'Eastwood Eagles',
   ],
 }
 
-// NRIFA's own teams get linked to the real squads so their parents see the
+// the Demo Academy's own teams get linked to the real squads so their parents see the
 // fixtures in the app; everyone else is a name.
-const { data: ourTeams } = await admin.from('teams').select('id, name').eq('academy_id', NRIFA)
+const { data: ourTeams } = await admin.from('teams').select('id, name').eq('academy_id', DEMO_ACADEMY)
 const ourTeamByName = Object.fromEntries((ourTeams ?? []).map((t) => [t.name, t.id]))
 const link_ = (name) =>
-  ourTeamByName[name.replace('NRIFA ', '')] ?? ourTeamByName[name] ?? null
+  ourTeamByName[name.replace('Demo ', '')] ?? ourTeamByName[name] ?? null
 
 let entries = 0
 for (const [division, teams] of Object.entries(DIVISIONS)) {
@@ -93,7 +93,7 @@ for (const [division, teams] of Object.entries(DIVISIONS)) {
       division,
       display_name: name,
       team_id: link_(name),
-      academy_id: name.startsWith('NRIFA') ? NRIFA : null,
+      academy_id: name.startsWith('Demo ') ? DEMO_ACADEMY : null,
     })
     if (error) throw new Error(`${name}: ${error.message}`)
     entries++
@@ -102,7 +102,7 @@ for (const [division, teams] of Object.entries(DIVISIONS)) {
 say(`${entries} teams across ${Object.keys(DIVISIONS).length} divisions`)
 
 // --- the draw --------------------------------------------------------------
-// 20-minute games, 5-minute turnarounds — NRIFA's actual format.
+// 20-minute games, 5-minute turnarounds — the Demo Academy's actual format.
 //
 // Each division gets its OWN fields. generate_fixtures (0047) tracks which
 // TEAMS are busy in a slot so nobody plays twice at once, but it knows nothing

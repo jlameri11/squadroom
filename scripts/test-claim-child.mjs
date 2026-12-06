@@ -33,7 +33,7 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const TEAM = 'Zz Claim U9'
 const LABEL = 'claim-test'
 const PHONE_A = '+61400008877'
@@ -55,12 +55,12 @@ async function cleanup() {
   }
   await admin.from('join_requests').delete().in('phone', [PHONE_A, PHONE_B, PHONE_C])
   await admin.from('join_links').delete().eq('label', LABEL)
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', 'Claim Child %')
-  await admin.from('teams').delete().eq('academy_id', NRIFA).eq('name', TEAM)
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', 'Claim Child %')
+  await admin.from('teams').delete().eq('academy_id', DEMO_ACADEMY).eq('name', TEAM)
 }
 await cleanup()
 
-const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // NRIFA's owner approves
+const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // the Demo Academy's owner approves
 if (!headOf) {
   console.log("  could not sign in — the project's auth rate limit, not a failure")
   process.exit(2)
@@ -69,11 +69,11 @@ const cookie = `sb-${REF}-auth-token=base64-${Buffer.from(JSON.stringify(headOf.
 
 // The roster, as an import would leave it: one child on the squad, one on
 // no squad yet.
-const { data: team, error: teamErr } = await admin.from('teams').insert({ academy_id: NRIFA, name: TEAM, age_group: 'U9', season: '2026', status: 'active' }).select('id').single()
+const { data: team, error: teamErr } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: TEAM, age_group: 'U9', season: '2026', status: 'active' }).select('id').single()
 if (teamErr) { bad(`team: ${teamErr.message}`); await cleanup(); process.exit(1) }
-const { data: one } = await admin.from('players').insert({ academy_id: NRIFA, team_id: team.id, full_name: 'Claim Child One', dob: '2017-05-05' }).select('id').single()
-const { data: two } = await admin.from('players').insert({ academy_id: NRIFA, team_id: null, full_name: 'Claim Child Two', dob: '2016-02-02' }).select('id').single()
-const { data: link, error: linkErr } = await admin.from('join_links').insert({ academy_id: NRIFA, team_id: team.id, role: 'parent', label: LABEL, created_by: headOf.session.user.id }).select('token, code').single()
+const { data: one } = await admin.from('players').insert({ academy_id: DEMO_ACADEMY, team_id: team.id, full_name: 'Claim Child One', dob: '2017-05-05' }).select('id').single()
+const { data: two } = await admin.from('players').insert({ academy_id: DEMO_ACADEMY, team_id: null, full_name: 'Claim Child Two', dob: '2016-02-02' }).select('id').single()
+const { data: link, error: linkErr } = await admin.from('join_links').insert({ academy_id: DEMO_ACADEMY, team_id: team.id, role: 'parent', label: LABEL, created_by: headOf.session.user.id }).select('token, code').single()
 if (linkErr) { bad(`link: ${linkErr.message}`); await cleanup(); process.exit(1) }
 
 // Three accounts, the way a family makes one: two who join here, one who
@@ -123,7 +123,7 @@ try {
     linked.has(two.id) ? ok('Claim Child Two: found on no squad, by name and birthday') : bad('Child Two was not matched')
     const { data: twoNow } = await admin.from('players').select('team_id').eq('id', two.id).single()
     twoNow?.team_id === team.id ? ok("and put on the link's squad") : bad(`Child Two's squad: ${twoNow?.team_id}`)
-    const { data: made } = await admin.from('players').select('id, full_name, dob, team_id').eq('academy_id', NRIFA).like('full_name', 'Claim Child %').order('full_name')
+    const { data: made } = await admin.from('players').select('id, full_name, dob, team_id').eq('academy_id', DEMO_ACADEMY).like('full_name', 'Claim Child %').order('full_name')
     made?.length === 3 ? ok('three players in all — nobody was added twice') : bad(`${made?.length} players: ${JSON.stringify(made?.map((p) => p.full_name))}`)
     const fresh = (made ?? []).find((p) => p.full_name === 'Claim Child New')
     fresh && fresh.dob === '2018-01-01' && fresh.team_id === team.id ? ok('Claim Child New: made, with the birthday, on the squad') : bad(`new child: ${JSON.stringify(fresh)}`)
@@ -139,7 +139,7 @@ try {
     const { data: prof } = await admin.from('profiles').select('id').eq('phone', PHONE_B).maybeSingle()
     const { data: links } = await admin.from('player_guardians').select('player_id').eq('profile_id', prof?.id ?? '00000000-0000-0000-0000-000000000000')
     links?.length === 1 && links[0].player_id === one.id ? ok('linked to Claim Child One by name within the squad') : bad(`links: ${JSON.stringify(links)}`)
-    const { count } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('full_name', 'Claim Child %')
+    const { count } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('full_name', 'Claim Child %')
     count === 3 ? ok('still three players') : bad(`${count} players`)
   }
 
@@ -190,7 +190,7 @@ try {
   }
 } finally {
   await cleanup()
-  const { count } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('full_name', 'Claim Child %')
+  const { count } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('full_name', 'Claim Child %')
   count === 0 ? ok('the demo is as it was') : bad(`${count} test players left`)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32ma family claims their child from the roster, by name and birthday\x1b[0m\n')

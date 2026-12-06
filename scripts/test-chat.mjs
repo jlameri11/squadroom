@@ -12,7 +12,7 @@ const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
 
-const NRIFA='00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001'
 async function sess(email){
   const { data:l } = await admin.auth.admin.generateLink({type:'magiclink', email})
   // generateLink is rate limited per project as well as verifyOtp, and
@@ -50,31 +50,31 @@ await admin.from('channels').update({ posting_mode:'open' }).eq('id', u8.id)
 await purgeTestMessages(admin, ['TEST::'])
 
 head('1. The channel list')
-const { data: chans, error: ce } = await parent.client.rpc('my_channels', { p_academy: NRIFA })
+const { data: chans, error: ce } = await parent.client.rpc('my_channels', { p_academy: DEMO_ACADEMY })
 ce ? bad(ce.message) : ok(`parent sees ${chans.length} channels with unread counts`)
 const mine = chans.find(c => c.channel_id === u8.id)
 mine ? ok(`"${mine.name}" — ${mine.unread_count} unread, last: ${mine.last_message_body?.slice(0,30) ?? 'none'}`) : bad('U8 channel missing')
 
 head('2. Open mode: a parent can post')
 const { data: sent, error: se } = await parent.client.from('messages')
-  .insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: parent.id, body: 'TEST::parent in open mode' })
+  .insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: parent.id, body: 'TEST::parent in open mode' })
   .select('id').single()
 se ? bad(se.message) : ok('posted')
 
 head('3. Announcements are host-only, even in open mode')
 const { error: ae } = await parent.client.from('messages')
-  .insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: parent.id, body:'TEST::fake', is_announcement: true })
+  .insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: parent.id, body:'TEST::fake', is_announcement: true })
 ae ? ok('parent refused an announcement') : bad('parent posted an announcement')
 
 head('4. Hosts only: parent blocked, reactions still work')
 await coach.client.from('channels').update({ posting_mode:'hosts_only' }).eq('id', u8.id)
 const { error: he } = await parent.client.from('messages')
-  .insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: parent.id, body:'TEST::blocked' })
+  .insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: parent.id, body:'TEST::blocked' })
 he ? ok('parent refused a message') : bad('parent posted in hosts_only')
 
 await admin.from('message_reactions').delete().eq('message_id', sent.id).eq('profile_id', parent.id)
 const { error: re } = await parent.client.from('message_reactions')
-  .insert({ academy_id: NRIFA, message_id: sent.id, profile_id: parent.id, emoji:'🔥' })
+  .insert({ academy_id: DEMO_ACADEMY, message_id: sent.id, profile_id: parent.id, emoji:'🔥' })
 re ? bad(`reaction blocked: ${re.message}`) : ok('parent can still react — the one thing broadcast mode must allow')
 
 const { data: rc } = await parent.client.rpc('reaction_counts', { p_message_ids: [sent.id] })
@@ -83,10 +83,10 @@ rc?.[0]?.reaction_count === 1 && rc[0].reacted_by_me ? ok('counts visible, marke
 head('5. Replies only: no new threads, replies fine')
 await coach.client.from('channels').update({ posting_mode:'replies_only' }).eq('id', u8.id)
 const { error: ne } = await parent.client.from('messages')
-  .insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: parent.id, body:'TEST::new thread' })
+  .insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: parent.id, body:'TEST::new thread' })
 ne ? ok('new thread refused') : bad('parent started a thread')
 const { error: rr } = await parent.client.from('messages')
-  .insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: parent.id, body:'TEST::a reply', reply_to_id: sent.id })
+  .insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: parent.id, body:'TEST::a reply', reply_to_id: sent.id })
 rr ? bad(`reply refused: ${rr.message}`) : ok('reply allowed')
 
 head('6. Reading, and read state')
@@ -97,7 +97,7 @@ const withRole = msgs.find(m => m.sender_role)
 withRole ? ok(`roles included (e.g. ${withRole.sender_name}: ${withRole.sender_role})`) : bad('no roles')
 
 await parent.client.rpc('mark_channel_read', { p_channel: u8.id })
-const { data: after } = await parent.client.rpc('my_channels', { p_academy: NRIFA })
+const { data: after } = await parent.client.rpc('my_channels', { p_academy: DEMO_ACADEMY })
 after.find(c => c.channel_id === u8.id).unread_count === 0 ? ok('marking read clears the badge') : bad('badge still set')
 
 head('7. A deleted message leaves a tombstone, not its text')
@@ -156,7 +156,7 @@ const delivered = await new Promise((resolve) => {
       // An insert that was refused looks exactly like a message that never
       // arrived, and the two have nothing to do with each other.
       const { error } = await coach.client.from('messages').insert({
-        academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id,
+        academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id,
         body: 'TEST::realtime ping',
       })
       if (error) {

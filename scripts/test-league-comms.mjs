@@ -19,7 +19,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const LEAGUE_OWNER = '3ec941d6-6d58-456e-99c6-b7898c0dfc10' // organiser@squadroom-demo.test — owns the SPL since the ownership fix of 16 Nov 2026 (docs/DEMO.md)
@@ -53,9 +53,9 @@ await cleanup()
 const { data: comp } = await admin.from('competitions').insert({
   organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: LEAGUE_OWNER,
 }).select('id').single()
-await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() })
-// NRIFA's U8 entered, so Sam is a family IN the competition — the hard case.
-await admin.from('competition_entries').insert({ competition_id: comp.id, academy_id: NRIFA, team_id: '00000000-0000-0000-0000-0000000d0008', display_name: `${TAG} NRIFA U8` })
+await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() })
+// the Demo Academy's U8 entered, so Sam is a family IN the competition — the hard case.
+await admin.from('competition_entries').insert({ competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: '00000000-0000-0000-0000-0000000d0008', display_name: `${TAG} Demo U8` })
 const { error: noNotices } = await admin.from('channels').select('competition_id').limit(1)
 const NOTICES = !noNotices
 console.log(NOTICES ? '  (0213 applied: the broadcast goes to the Notices, club staff only)' : '  (before 0213: the broadcast goes to each club\'s coaches channel)')
@@ -73,9 +73,9 @@ head(NOTICES ? '1. The organiser sends; it lands in the competition\'s Notices, 
       ? ok("one message, in the competition's Notices, for club staff only")
       : bad(`landed as: ${JSON.stringify(m)}`)
   } else {
-    const { data: msgs } = await admin.from('messages').select('channel_id, channels(type)').like('body', `%${TAG} sheets%`).eq('academy_id', NRIFA)
+    const { data: msgs } = await admin.from('messages').select('channel_id, channels(type)').like('body', `%${TAG} sheets%`).eq('academy_id', DEMO_ACADEMY)
     const types = (msgs ?? []).map((m) => m.channels?.type)
-    types.length === 1 && types[0] === 'coaches' ? ok("one message, in NRIFA's coaches channel") : bad(`landed in: ${JSON.stringify(types)}`)
+    types.length === 1 && types[0] === 'coaches' ? ok("one message, in the Demo Academy's coaches channel") : bad(`landed in: ${JSON.stringify(types)}`)
   }
 }
 

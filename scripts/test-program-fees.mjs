@@ -31,7 +31,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const LEO = '00000000-0000-0000-0000-0000000e0001'
 const ZOE = '00000000-0000-0000-0000-0000000e0006'
@@ -70,7 +70,7 @@ async function clean() {
   const { data: progs } = await admin
     .from('programs')
     .select('id, payment_request_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('name', `${TAG}%`)
   for (const p of progs ?? []) {
     await admin.from('program_registrations').delete().eq('program_id', p.id)
@@ -80,8 +80,8 @@ async function clean() {
       await admin.from('payment_requests').delete().eq('id', p.payment_request_id)
     }
   }
-  await admin.from('payment_requests').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
-  await admin.from('programs').delete().eq('academy_id', NRIFA).like('name', `${TAG}%`)
+  await admin.from('payment_requests').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
+  await admin.from('programs').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
 }
 await clean()
 
@@ -89,7 +89,7 @@ const thisYear = new Date().getFullYear()
 const { data: program, error: pErr } = await admin
   .from('programs')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     name: `${TAG} January Camp`,
     kind: 'camp',
     status: 'open',
@@ -105,7 +105,7 @@ if (pErr) {
 }
 
 const owed = async (who) => {
-  const { data, error } = await who.client.rpc('my_payment_requests', { p_academy: NRIFA })
+  const { data, error } = await who.client.rpc('my_payment_requests', { p_academy: DEMO_ACADEMY })
   if (error) throw new Error(error.message)
   return (data ?? []).filter((r) => r.title.startsWith(TAG))
 }
@@ -168,7 +168,7 @@ head('3. A PENDING registration owes nothing')
   // Which is the charge-then-refund problem the design avoids: a family the
   // club has not accepted must not be billed.
   await admin.from('program_registrations').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     program_id: program.id,
     player_id: LEO,
     submitted_by: sam.id,
@@ -207,7 +207,7 @@ head('4. An approved registration owes it, and only for that child')
 head('5. A second child registering is a second bill')
 {
   await admin.from('program_registrations').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     program_id: program.id,
     player_id: ZOE,
     submitted_by: sam.id,
@@ -255,7 +255,7 @@ head('7. A team fee still behaves exactly as it did')
   const { data: teamFee } = await admin
     .from('payment_requests')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: U8,
       title: `${TAG} U8 Season Fee`,
       amount_cents: 25000,
@@ -284,7 +284,7 @@ head('8. A fee cannot be scoped to a team AND a program')
   const { error } = await admin
     .from('payment_requests')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: U8,
       program_id: program.id,
       title: `${TAG} Both`,

@@ -4,7 +4,7 @@ const admin=createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persi
 const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
-const NRIFA='00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001'
 const U8='00000000-0000-0000-0000-0000000d0008'
 
 async function sess(email){
@@ -35,7 +35,7 @@ for (const p of [sam.id, other.id, coach.id]) {
 
 async function newScan(who, { team = null, share = false } = {}) {
   const { data, error } = await who.client.from('event_scans')
-    .insert({ academy_id: NRIFA, profile_id: who.id, storage_path: `${NRIFA}/${who.id}/test.jpg`,
+    .insert({ academy_id: DEMO_ACADEMY, profile_id: who.id, storage_path: `${DEMO_ACADEMY}/${who.id}/test.jpg`,
               team_id: team, share })
     .select('id').single()
   if (error) throw new Error(error.message)
@@ -146,7 +146,7 @@ const { data: stealRead } = await other.client.from('event_scans').select('id').
 stealRead?.length === 0 ? ok('and they cannot even read the row') : bad('event_scans is readable by others')
 
 head('11. Ordinary fixtures are untouched by any of this')
-const { data: normal } = await other.client.rpc('my_upcoming_events', { p_academy: NRIFA, p_days: 60 })
+const { data: normal } = await other.client.rpc('my_upcoming_events', { p_academy: DEMO_ACADEMY, p_days: 60 })
 normal?.length > 0 ? ok(`the other parent still sees ${normal.length} of their own events`)
                    : bad('the new filter hid everything')
 

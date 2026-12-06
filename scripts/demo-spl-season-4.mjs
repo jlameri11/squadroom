@@ -3,7 +3,7 @@
 // The demo league's next season (Joey, 24 Nov 2026): SPL Season 3's last
 // game was 20 Nov, so the demo had no upcoming competition game. This starts
 // SPL Season 4 from Season 3 as the League organiser would — the same three
-// divisions and the same eighteen entries (NRIFA's squads stay the squads the
+// divisions and the same eighteen entries (the Demo Academy's squads stay the squads the
 // demo tour names), a two-leg Sunday draw from the coming Sunday, published
 // at /c/spl-season-4 — ends Season 3, and clears the stray "spl season 4"
 // of 16 Nov that no account made. Idempotent: run it again and it does
@@ -109,7 +109,7 @@ if (!s4.published_at || s4.public_slug !== 'spl-season-4') {
 {
   const { count: games } = await admin.from('fixtures').select('*', { count: 'exact', head: true }).eq('competition_id', s4.id)
   const { count: upcoming } = await admin.from('events').select('*', { count: 'exact', head: true }).eq('team_id', '00000000-0000-0000-0000-0000000d0008').not('fixture_id', 'is', null).is('cancelled_at', null).gt('starts_at', new Date().toISOString())
-  say(`Season 4: ${games} games; NRIFA U8 has ${upcoming} upcoming competition games`)
-  if (!upcoming) fail('NRIFA U8 still has no upcoming competition game')
+  say(`Season 4: ${games} games; Demo U8 has ${upcoming} upcoming competition games`)
+  if (!upcoming) fail('Demo U8 still has no upcoming competition game')
 }
 console.log(process.exitCode ? '\nSOMETHING DID NOT TAKE\n' : '\nThe demo league has a season again.\n')

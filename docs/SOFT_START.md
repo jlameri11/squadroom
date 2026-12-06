@@ -7,12 +7,11 @@ Squadroom for real for one week before the whole academy is asked to.
 
 1. **Email must be on** (`docs/GO_LIVE.md`, steps 1, 2, 4, 5). Without it a
    real parent cannot get a sign-up code. This is the one hard blocker.
-2. **Decide what happens to the demo families.** NRIFA on the live site is
-   the demo club: 24 of its 25 active members are demo accounts, and its
-   squads (U8 SPL, U10, U12, SPL U11s) hold made-up children. Real families
-   should not join beside them. Either the demo people are cleared out of
-   NRIFA, or the demo moves to a club of its own. **This needs your call
-   before the start date**; it is an hour's work either way.
+2. **Demo and real are apart (done 7 Dec).** The demo families live in
+   "Demo Academy". **NRIFA Football Academy** is a fresh, empty club that
+   you own, at `/nrifa`. Before Monday, switch to it (tap the crest) and
+   finish its setup list. `scripts/check-real-nrifa.mjs` confirms no demo
+   account is in it.
 3. Not needed to start: the domain, Twilio, the iPhone app. Parents use the
    website. On an iPhone, notifications need "Add to Home Screen" until the
    app is in the App Store; the message below says so.

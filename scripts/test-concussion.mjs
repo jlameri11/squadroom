@@ -19,7 +19,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
@@ -36,8 +36,8 @@ const kidName = kidRow.players.full_name
 async function cleanup() {
   const { data: comps } = await admin.from('competitions').select('id').like('name', `${TAG} %`)
   for (const c of comps ?? []) await admin.from('competitions').delete().eq('id', c.id)
-  const { data: files } = await admin.storage.from('medical-clearances').list(`${NRIFA}/${kid}`)
-  if (files?.length) await admin.storage.from('medical-clearances').remove(files.map((f) => `${NRIFA}/${kid}/${f.name}`))
+  const { data: files } = await admin.storage.from('medical-clearances').list(`${DEMO_ACADEMY}/${kid}`)
+  if (files?.length) await admin.storage.from('medical-clearances').remove(files.map((f) => `${DEMO_ACADEMY}/${kid}/${f.name}`))
   await admin.from('player_concussions').delete().eq('player_id', kid)
 }
 await cleanup()
@@ -52,9 +52,9 @@ if (!owner || !parent || !outsider) {
 
 // A game next week for the sheet.
 const { data: comp } = await admin.from('competitions').insert({ organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: OWNER }).select('id').single()
-await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() })
+await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() })
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'U8' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'U8' },
   { competition_id: comp.id, display_name: 'Visitors U8', division: 'U8' },
 ]).select('id')
 const [home, away] = entries
@@ -92,10 +92,10 @@ head('2. Off every sheet, by name; the card says no play')
 head("3. The clearance: the parent uploads it; only the club accepts")
 {
   const pdf = new Blob(['%PDF-1.4\n% a letter from the doctor\n'], { type: 'application/pdf' })
-  const wrongPath = `${NRIFA}/00000000-0000-0000-0000-000000000000/clearance.pdf`
+  const wrongPath = `${DEMO_ACADEMY}/00000000-0000-0000-0000-000000000000/clearance.pdf`
   const { error: wrong } = await parent.storage.from('medical-clearances').upload(wrongPath, pdf, { contentType: 'application/pdf' })
   wrong ? ok("cannot upload under another child's folder") : bad('uploaded under a stranger\'s folder')
-  const path = `${NRIFA}/${kid}/clearance-${Date.now()}.pdf`
+  const path = `${DEMO_ACADEMY}/${kid}/clearance-${Date.now()}.pdf`
   const { error: up } = await parent.storage.from('medical-clearances').upload(path, pdf, { contentType: 'application/pdf' })
   up ? bad(`upload: ${up.message}`) : ok('the parent uploads the letter into the private bucket')
   const { error: sub } = await parent.rpc('submit_concussion_clearance', { p_concussion: cId, p_path: path })
@@ -112,7 +112,7 @@ head("3. The clearance: the parent uploads it; only the club accepts")
   no ? bad(`decline: ${no.message}`) : ok('the club does not accept it, with a reason')
   const { data: back } = await admin.from('player_concussions').select('status, decision_note').eq('id', cId).single()
   back.status === 'active' && /doctor/.test(back.decision_note) ? ok('back to active, reason kept') : bad(JSON.stringify(back))
-  const path2 = `${NRIFA}/${kid}/clearance-${Date.now()}-2.pdf`
+  const path2 = `${DEMO_ACADEMY}/${kid}/clearance-${Date.now()}-2.pdf`
   await parent.storage.from('medical-clearances').upload(path2, pdf, { contentType: 'application/pdf' })
   await parent.rpc('submit_concussion_clearance', { p_concussion: cId, p_path: path2 })
   const { error: yes } = await owner.rpc('decide_concussion_clearance', { p_concussion: cId, p_accept: true })

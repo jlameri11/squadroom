@@ -21,7 +21,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 const OUTSIDER = '00000000-0000-0000-0000-0000000000c2'
@@ -52,7 +52,7 @@ if (!parent || !outsider) {
 }
 const BASE = await resolveBaseUrl({ quiet: true })
 const { data: ch } = await admin.from('channels').select('id').eq('team_id', U8).eq('status', 'active').limit(1).single()
-const { data: msg } = await admin.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: OWNER, body: `${TAG} Training is cancelled tonight, the ground is closed. Back Thursday 5pm at ELS Hall.`, status: 'published' }).select('id').single()
+const { data: msg } = await admin.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: OWNER, body: `${TAG} Training is cancelled tonight, the ground is closed. Back Thursday 5pm at ELS Hall.`, status: 'published' }).select('id').single()
 
 head('1. The setting')
 {
@@ -74,12 +74,12 @@ head('2. The cache is the channel\'s, and the budget is counted')
   const { data: raw } = await outsider.client.from('message_translations').select('body').eq('message_id', msg.id)
   const rawRows = raw ?? []
   rawRows.length === 0 ? ok('and nothing from the table') : bad('an outsider read message_translations')
-  const { error: notYours } = await parent.client.rpc('translation_budget_take', { p_profile: PARENT, p_academy: NRIFA, p_n: 1 })
+  const { error: notYours } = await parent.client.rpc('translation_budget_take', { p_profile: PARENT, p_academy: DEMO_ACADEMY, p_n: 1 })
   notYours ? ok('the budget function is not callable by a person') : bad('a person spent the budget directly')
-  const { error: e1 } = await admin.rpc('translation_budget_take', { p_profile: PARENT, p_academy: NRIFA, p_n: 50 })
+  const { error: e1 } = await admin.rpc('translation_budget_take', { p_profile: PARENT, p_academy: DEMO_ACADEMY, p_n: 50 })
   e1 ? bad(`take 50: ${e1.message}`) : ok('50 taken')
-  for (let i = 0; i < 5; i++) await admin.rpc('translation_budget_take', { p_profile: PARENT, p_academy: NRIFA, p_n: 50 })
-  const { error: over } = await admin.rpc('translation_budget_take', { p_profile: PARENT, p_academy: NRIFA, p_n: 1 })
+  for (let i = 0; i < 5; i++) await admin.rpc('translation_budget_take', { p_profile: PARENT, p_academy: DEMO_ACADEMY, p_n: 50 })
+  const { error: over } = await admin.rpc('translation_budget_take', { p_profile: PARENT, p_academy: DEMO_ACADEMY, p_n: 1 })
   over?.code === '53400' ? ok(`the 301st message in a day is refused: "${over.message}"`) : bad(`over budget: ${over?.message ?? 'allowed'}`)
   await admin.from('translation_takes').delete().eq('profile_id', PARENT)
 }
@@ -99,7 +99,7 @@ head('3. The route')
   const notMember = await post(cookieFor(outsider.session), { messageIds: [msg.id] })
   const nj = await notMember.json()
   notMember.status === 409 || (notMember.status === 200 && Object.keys(nj.translations ?? {}).length === 0) ? ok('an outsider gets nothing (no language set, and no message they may read)') : bad(`outsider: ${notMember.status} ${JSON.stringify(nj)}`)
-  const { data: msg2 } = await admin.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: OWNER, body: `${TAG} Bring a drink bottle.`, status: 'published' }).select('id').single()
+  const { data: msg2 } = await admin.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: OWNER, body: `${TAG} Bring a drink bottle.`, status: 'published' }).select('id').single()
   if (process.env.TRANSLATE_TEST_LIVE === '1') {
     const live = await post(cookieFor(parent.session), { messageIds: [msg2.id] })
     const lj = await live.json()

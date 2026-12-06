@@ -30,7 +30,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const TAG = 'TESTOFF'
 const SYDNEY = 'Australia/Sydney'
 
@@ -68,20 +68,20 @@ async function clean() {
   const { data: evs } = await admin
     .from('events')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', `${TAG}%`)
   for (const e of evs ?? []) {
     await admin.from('notification_queue').delete().eq('payload->>event_id', e.id)
     await admin.from('event_rsvps').delete().eq('event_id', e.id)
   }
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
-  await admin.from('teams').delete().eq('academy_id', NRIFA).like('name', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
+  await admin.from('teams').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
 }
 await clean()
 
 const { data: team } = await admin
   .from('teams')
-  .insert({ academy_id: NRIFA, name: `${TAG} Squad`, age_group: 'U11', season: 'TESTOFF' })
+  .insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Squad`, age_group: 'U11', season: 'TESTOFF' })
   .select('id')
   .single()
 
@@ -108,7 +108,7 @@ for (let tries = 0; tries < 26; tries++) {
   const { count } = await admin
     .from('events')
     .select('id', { count: 'exact', head: true })
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .not('title', 'like', `${TAG}%`)
     .gte('starts_at', from.toISOString())
     .lte('starts_at', to.toISOString())
@@ -123,7 +123,7 @@ async function makeEvent(title, hour, venue, extra = {}) {
   const { data, error } = await admin
     .from('events')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: team.id,
       type: 'match',
       title: `${TAG} ${title}`,
@@ -150,7 +150,7 @@ const alreadyOff = await makeEvent('Already off', 12, 'ELS Hall Park', {
 
 head('1. A coach can see what is on before calling anything off')
 {
-  const { data, error } = await coach.client.rpc('whats_on', { p_academy: NRIFA, p_date: DAY })
+  const { data, error } = await coach.client.rpc('whats_on', { p_academy: DEMO_ACADEMY, p_date: DAY })
   if (error) {
     bad(error.message)
   } else {
@@ -163,7 +163,7 @@ head('1. A coach can see what is on before calling anything off')
       ? ok('each with its venue, so the list can be checked')
       : bad('a session has no venue')
   }
-  const { data: asParent } = await parent.client.rpc('whats_on', { p_academy: NRIFA, p_date: DAY })
+  const { data: asParent } = await parent.client.rpc('whats_on', { p_academy: DEMO_ACADEMY, p_date: DAY })
   ;(asParent ?? []).length === 0
     ? ok('and a parent gets nothing — this is a coach\'s tool')
     : bad(`a parent read ${asParent.length} rows`)
@@ -172,7 +172,7 @@ head('1. A coach can see what is on before calling anything off')
 head('2. A parent cannot call off a day')
 {
   const { error } = await parent.client.rpc('call_off_day', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_date: DAY,
     p_reason: 'wet_weather',
   })
@@ -182,7 +182,7 @@ head('2. A parent cannot call off a day')
 head('3. One venue, loosely matched, because the venue is free text')
 {
   const { data, error } = await coach.client.rpc('call_off_day', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_date: DAY,
     p_reason: 'ground_closed',
     p_note: 'Ground closed — council called it at 6:40',
@@ -221,7 +221,7 @@ head('4. Pressing it twice notifies nobody twice')
 {
   // A coach who is not sure it worked WILL press it again.
   const { data } = await coach.client.rpc('call_off_day', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_date: DAY,
     p_reason: 'ground_closed',
     p_venue: 'ELS Hall',
@@ -247,7 +247,7 @@ head('5. It never touches a session already under way')
     .slice(0, 10)
 
   const { data } = await coach.client.rpc('call_off_day', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_date: startedDay,
     p_reason: 'wet_weather',
     p_venue: 'TESTOFF Oval',
@@ -287,7 +287,7 @@ head('6. The day is the academy’s day, not UTC’s')
     // Asking for the UTC date must NOT reach it — that date is a different
     // day to everyone who plays football in Sydney.
     const { data: byUtc } = await coach.client.rpc('call_off_day', {
-      p_academy: NRIFA,
+      p_academy: DEMO_ACADEMY,
       p_date: utcDay,
       p_reason: 'wet_weather',
       p_venue: 'Dawn Oval',
@@ -303,7 +303,7 @@ head('6. The day is the academy’s day, not UTC’s')
 
     // And the Sydney date must.
     const { data: bySydney } = await coach.client.rpc('call_off_day', {
-      p_academy: NRIFA,
+      p_academy: DEMO_ACADEMY,
       p_date: sydneyDay,
       p_reason: 'wet_weather',
       p_venue: 'Dawn Oval',
@@ -322,7 +322,7 @@ head('6. The day is the academy’s day, not UTC’s')
 head('7. Everything on the day, when no venue is given')
 {
   const { data } = await coach.client.rpc('call_off_day', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_date: DAY,
     p_reason: 'wet_weather',
     p_note: 'Everything off',
@@ -330,7 +330,7 @@ head('7. Everything on the day, when no venue is given')
   const { data: left } = await admin
     .from('events')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', `${TAG}%`)
     .is('cancelled_at', null)
     .gt('starts_at', new Date().toISOString())
@@ -342,7 +342,7 @@ head('7. Everything on the day, when no venue is given')
 head('8. An unknown reason is refused')
 {
   const { error } = await coach.client.rpc('call_off_day', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_date: DAY,
     p_reason: 'because I said so',
   })
@@ -361,7 +361,7 @@ head('9. An outsider cannot call off another academy’s morning')
   const { data: u } = await admin.auth.admin.getUserById(ravens.profile_id)
   const outsider = await sess(u.user.email)
   const { error } = await outsider.client.rpc('call_off_day', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_date: DAY,
     p_reason: 'wet_weather',
   })

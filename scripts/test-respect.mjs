@@ -21,7 +21,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
@@ -73,11 +73,11 @@ if (!official || !marcus || !ravens || !referee || !parent) {
 
 const { data: comp } = await admin.from('competitions').insert({ organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: offUser.user.id, public_slug: 'respect-test', published_at: new Date().toISOString() }).select('id').single()
 await admin.from('competition_clubs').insert([
-  { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() },
   { competition_id: comp.id, academy_id: RAVENS, status: 'active', joined_at: new Date().toISOString() },
 ])
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'U8' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'U8' },
   { competition_id: comp.id, academy_id: RAVENS, team_id: RAVENS_U8, display_name: 'Ravens U8', division: 'U8' },
 ]).select('id')
 const [nrifa, rav] = entries
@@ -91,7 +91,7 @@ head('1. Not before the final whistle; never your own team')
   early?.code === '22023' ? ok('marks come after the game') : bad(`before the final: ${early?.message ?? 'accepted'}`)
   await admin.from('fixtures').update({ status: 'final', home_score: 2, away_score: 2 }).eq('id', fx.id)
   const { error: own } = await marcus.rpc('give_respect_marks', { p_fixture: fx.id, p_about_entry: nrifa.id, p_players: 5, p_coaches: 5, p_spectators: 5 })
-  own?.code === '42501' ? ok('NRIFA\'s coach cannot mark NRIFA') : bad('a team marked itself')
+  own?.code === '42501' ? ok('the Demo Academy\'s coach cannot mark DEMO_ACADEMY') : bad('a team marked itself')
   const { error: parentErr } = await parent.rpc('give_respect_marks', { p_fixture: fx.id, p_about_entry: rav.id, p_players: 1, p_coaches: 1, p_spectators: 1 })
   parentErr?.code === '42501' ? ok('a parent cannot mark anyone') : bad('a parent gave marks')
   const { error: range } = await ravens.rpc('give_respect_marks', { p_fixture: fx.id, p_about_entry: nrifa.id, p_players: 6, p_coaches: 4, p_spectators: 4 })
@@ -101,9 +101,9 @@ head('1. Not before the final whistle; never your own team')
 head('2. The opposition and the referee each mark; a mark can be changed on the day')
 {
   const { error } = await ravens.rpc('give_respect_marks', { p_fixture: fx.id, p_about_entry: nrifa.id, p_players: 5, p_coaches: 4, p_spectators: 2, p_note: 'One parent abusing the linesman all game' })
-  error ? bad(`ravens mark: ${error.message}`) : ok('Ravens mark NRIFA 5/4/2 with a note about a parent')
+  error ? bad(`ravens mark: ${error.message}`) : ok('Ravens mark DEMO_ACADEMY 5/4/2 with a note about a parent')
   const { error: m2 } = await marcus.rpc('give_respect_marks', { p_fixture: fx.id, p_about_entry: rav.id, p_players: 4, p_coaches: 5, p_spectators: 5 })
-  m2 ? bad(`nrifa mark: ${m2.message}`) : ok('NRIFA\'s coach marks Ravens 4/5/5')
+  m2 ? bad(`nrifa mark: ${m2.message}`) : ok('the Demo Academy\'s coach marks Ravens 4/5/5')
   const { error: r1 } = await referee.rpc('give_respect_marks', { p_fixture: fx.id, p_about_entry: nrifa.id, p_players: 4, p_coaches: 4, p_spectators: 2 })
   const { error: r2 } = await referee.rpc('give_respect_marks', { p_fixture: fx.id, p_about_entry: rav.id, p_players: 5, p_coaches: 5, p_spectators: 4 })
   r1 || r2 ? bad(`referee marks: ${r1?.message ?? r2?.message}`) : ok('the referee marks both sides')
@@ -120,13 +120,13 @@ head('3. Who sees what')
   const { data: league } = await official.rpc('respect_dashboard', { p_competition: comp.id })
   const n = league.find((r) => r.entry_id === nrifa.id)
   const r = league.find((r) => r.entry_id === rav.id)
-  n?.marks === 2 && n.spectators === 2.5 && r?.marks === 2 && r.overall === 4.7 ? ok(`the league: NRIFA crowd ${n.spectators}, Ravens overall ${r.overall}`) : bad(JSON.stringify([n, r]))
+  n?.marks === 2 && n.spectators === 2.5 && r?.marks === 2 && r.overall === 4.7 ? ok(`the league: Demo Academy crowd ${n.spectators}, Ravens overall ${r.overall}`) : bad(JSON.stringify([n, r]))
   league[0]?.entry_id === nrifa.id ? ok('lowest overall first') : bad('not sorted lowest first')
   n.notes.length === 1 && /abusing|Calmed/.test(n.notes[0].note) ? ok(`the league reads the note: "${n.notes[0].note}"`) : bad(JSON.stringify(n.notes))
   // Ravens lifted their crowd mark to 3 on the day; the referee's 2 stands.
   n.low === 1 ? ok('one mark of 2 or less flagged as low') : bad(`low: ${n.low}`)
   const { data: club } = await marcus.rpc('respect_dashboard', { p_competition: comp.id })
-  club?.length === 1 && club[0].entry_id === nrifa.id && club[0].notes.length === 0 ? ok('NRIFA\'s coach sees NRIFA\'s averages only, and no notes') : bad(JSON.stringify(club))
+  club?.length === 1 && club[0].entry_id === nrifa.id && club[0].notes.length === 0 ? ok('the Demo Academy\'s coach sees the Demo Academy\'s averages only, and no notes') : bad(JSON.stringify(club))
   const { data: none } = await parent.rpc('respect_dashboard', { p_competition: comp.id })
   const noneRows = none ?? []
   noneRows.length === 0 ? ok('a parent sees nothing') : bad('a parent read the dashboard')

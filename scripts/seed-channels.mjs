@@ -18,7 +18,7 @@ const admin = createClient(
   { auth: { persistSession: false } }
 )
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const day = 864e5
 const say = (m) => console.log('  ' + m)
 
@@ -28,7 +28,7 @@ const { data: people } = await admin
   // (the member, and whoever invited them), so PostgREST cannot guess which
   // one is meant. Names are not needed here anyway.
   .select('profile_id, role')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .eq('status', 'active')
 
 const staff = people.filter((p) => p.role === 'owner' || p.role === 'admin' || p.role === 'coach')
@@ -70,7 +70,7 @@ const SCRIPTS = {
 const { data: channels } = await admin
   .from('channels')
   .select('id, name, type, academy_id')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
 
 let filled = 0
 const now = Date.now()
@@ -88,11 +88,11 @@ for (const c of channels) {
     // Everyone speaking has to be in the room, or the message is invisible
     // to the very people the demo is showing it to.
     await admin.from('channel_members').upsert(
-      { channel_id: c.id, academy_id: NRIFA, profile_id: sender, role: 'member' },
+      { channel_id: c.id, academy_id: DEMO_ACADEMY, profile_id: sender, role: 'member' },
       { onConflict: 'channel_id,profile_id' }
     )
     await admin.from('messages').insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       channel_id: c.id,
       sender_id: sender,
       body,

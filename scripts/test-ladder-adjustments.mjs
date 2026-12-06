@@ -34,7 +34,7 @@ if (!owner || !parent) {
   process.exit(2)
 }
 
-const { data: comp } = await admin.from('competitions').select('id, public_slug').eq('public_slug', 'nrifa-spring-gala').single()
+const { data: comp } = await admin.from('competitions').select('id, public_slug').eq('public_slug', 'demo-spring-gala').single()
 const { data: divs } = await admin.from('competition_entries').select('division').eq('competition_id', comp.id)
 const division = [...new Set(divs.map((d) => d.division))].sort()[0]
 await admin.from('ladder_adjustments').delete().eq('competition_id', comp.id)

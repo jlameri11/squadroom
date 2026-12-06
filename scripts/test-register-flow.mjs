@@ -67,7 +67,7 @@ const typeInto = async (labelText, value) => {
 
 head('1. Step one: a program and a child')
 try {
-  await page.goto(`${BASE}/nrifa/register`, { waitUntil: 'networkidle2', timeout: 45000 })
+  await page.goto(`${BASE}/demo-academy/register`, { waitUntil: 'networkidle2', timeout: 45000 })
   await sleep(1500)
   ;has(await text(), '1. Who') ? ok('the progress bar shows step 1') : bad('no progress bar')
   // One program open: it is chosen already (the usability pass, 29 Nov 2026). Several: nothing is, and Continue waits.

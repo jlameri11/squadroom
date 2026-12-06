@@ -21,7 +21,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 
@@ -42,11 +42,11 @@ if (!owner || !parent) {
 }
 
 // A program of our own, so nothing here touches the seeded ones.
-await admin.from('programs').delete().eq('academy_id', NRIFA).like('name', 'QTEST %')
+await admin.from('programs').delete().eq('academy_id', DEMO_ACADEMY).like('name', 'QTEST %')
 const { data: program, error: mkErr } = await admin
   .from('programs')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     name: 'QTEST Winter Tour',
     kind: 'tour',
     status: 'open',
@@ -113,7 +113,7 @@ head('3. A parent cannot write the questions')
 head('4. The public form is told the type and the options')
 {
   const anon = createClient(URL_, PUB, { auth: { persistSession: false } })
-  const { data } = await anon.rpc('public_programs', { p_slug: 'nrifa' })
+  const { data } = await anon.rpc('public_programs', { p_slug: 'demo-academy' })
   const p = data?.programs?.find((x) => x.id === PID)
   const swim = p?.questions?.find((q) => q.id === 'swim')
   const size = p?.questions?.find((q) => q.id === 'size')
@@ -130,7 +130,7 @@ head('5. An answer is checked against the question it answers')
 // and the route checks the agreements first.
 const { data: pub } = await createClient(URL_, PUB, { auth: { persistSession: false } }).rpc(
   'public_programs',
-  { p_slug: 'nrifa' }
+  { p_slug: 'demo-academy' }
 )
 const consents = (pub?.consents ?? []).filter((c) => c.required).map((c) => ({ id: c.id, version: c.version }))
 // The sign-up brief (12 Nov 2026): the family registers signed in.
@@ -142,7 +142,7 @@ const submit = (answers) =>
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: family.cookie },
     body: JSON.stringify({
-      slug: 'nrifa',
+      slug: 'demo-academy',
       programId: PID,
       childName: 'Q Test Child',
       childDob: '2016-04-04',

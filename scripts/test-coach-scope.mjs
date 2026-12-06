@@ -33,22 +33,22 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const note = (m) => console.log(`  \x1b[33m!\x1b[0m ${m}`)
 const head = (m) => console.log(`\n${m}`)
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008' // the squad Marcus coaches (the seed)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const marcus = await signInBoth(admin, 'p61400000002@squadroom.invalid')
 if (!marcus) { console.log("  could not sign in — the project's auth rate limit, not a failure"); process.exit(2) }
-const { data: role } = await admin.from('academy_members').select('role').eq('academy_id', NRIFA).eq('profile_id', marcus.session.user.id).single()
-role?.role === 'coach' ? ok('Marcus is a coach and nothing more at NRIFA (the seed)') : bad(`Marcus's role is ${role?.role}`)
+const { data: role } = await admin.from('academy_members').select('role').eq('academy_id', DEMO_ACADEMY).eq('profile_id', marcus.session.user.id).single()
+role?.role === 'coach' ? ok('Marcus is a coach and nothing more at DEMO_ACADEMY (the seed)') : bad(`Marcus's role is ${role?.role}`)
 
 head("1. The database refuses a coach the club's work")
-const { error: season } = await marcus.client.rpc('preview_season_plan', { p_academy: NRIFA, p_from: '2026', p_to: '2027' })
+const { error: season } = await marcus.client.rpc('preview_season_plan', { p_academy: DEMO_ACADEMY, p_from: '2026', p_to: '2027' })
 season?.code === '42501' ? ok('rolling the season over: refused') : bad(`season rollover: ${season?.message ?? 'allowed'}`)
-let { data: venue } = await admin.from('venues').select('id').eq('academy_id', NRIFA).limit(1).maybeSingle()
+let { data: venue } = await admin.from('venues').select('id').eq('academy_id', DEMO_ACADEMY).limit(1).maybeSingle()
 let madeVenue = false
 if (!venue) {
-  const made = await admin.from('venues').insert({ academy_id: NRIFA, name: 'COACHSCOPE Park' }).select('id').single()
+  const made = await admin.from('venues').insert({ academy_id: DEMO_ACADEMY, name: 'COACHSCOPE Park' }).select('id').single()
   venue = made.data
   madeVenue = Boolean(made.data)
 }
@@ -58,10 +58,10 @@ if (venue) {
   await admin.from('pitches').delete().eq('name', 'COACHSCOPE pitch')
   if (madeVenue) await admin.from('venues').delete().eq('id', venue.id)
 } else note('no venue to try a pitch on')
-const { error: program } = await marcus.client.from('programs').insert({ academy_id: NRIFA, name: 'COACHSCOPE program', kind: 'camp', status: 'draft' })
+const { error: program } = await marcus.client.from('programs').insert({ academy_id: DEMO_ACADEMY, name: 'COACHSCOPE program', kind: 'camp', status: 'draft' })
 program?.code === '42501' ? ok('making a program: refused') : bad(`programs insert: ${program?.message ?? 'allowed'}`)
 await admin.from('programs').delete().eq('name', 'COACHSCOPE program')
-const { error: comp } = await marcus.client.from('competitions').insert({ organiser_id: NRIFA, name: 'COACHSCOPE cup', type: 'tournament', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: marcus.session.user.id })
+const { error: comp } = await marcus.client.from('competitions').insert({ organiser_id: DEMO_ACADEMY, name: 'COACHSCOPE cup', type: 'tournament', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: marcus.session.user.id })
 if (comp?.code === '42501') ok('starting a competition: refused')
 else {
   note(`starting a competition is still ALLOWED by the database for a coach (${comp?.message ?? 'row written'}) — the app hides the row; tightening the policy needs a migration (NEEDS JOEY #12)`)
@@ -90,7 +90,7 @@ try {
   const page = await browser.newPage()
   await page.setViewport({ width: 375, height: 812 })
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(marcus.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
   const go = async (path, selector) => {
     await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 60000 }).catch(() => null)
     if (selector) await page.waitForSelector(selector, { timeout: 30000 }).catch(() => null)
@@ -182,7 +182,7 @@ try {
   await collect()
 
   // Import → Fixtures → Add or call off → Import a draw, once the club has added Import a file.
-  const { data: imports } = await admin.from('academy_extras').select('feature').eq('academy_id', NRIFA).eq('feature', 'imports').maybeSingle()
+  const { data: imports } = await admin.from('academy_extras').select('feature').eq('academy_id', DEMO_ACADEMY).eq('feature', 'imports').maybeSingle()
   await go('/', '[data-simple-home]')
   await waitTabs(['Home', 'Fixtures', 'My team', 'Chat'])
   await tap('nav[data-tabs] a[href="/calendar"]')
@@ -212,11 +212,11 @@ try {
 
   head('4. The families waiting on him, and Programs')
   // The database's half: it answers a coach what is waiting on him, and lets him read the programs.
-  const { data: hub, error: hubError } = await marcus.client.rpc('admin_hub', { p_academy: NRIFA })
+  const { data: hub, error: hubError } = await marcus.client.rpc('admin_hub', { p_academy: DEMO_ACADEMY })
   hubError ? bad(`admin_hub refused a coach: ${hubError.message}`) : ok(`the database tells a coach who is waiting on him (${hub.pending} to join, ${hub.pending_registrations} registrations, ${hub.pending_signups} sign-ups)`)
-  const { data: programs, error: programsError } = await marcus.client.from('programs').select('id').eq('academy_id', NRIFA).limit(50)
+  const { data: programs, error: programsError } = await marcus.client.from('programs').select('id').eq('academy_id', DEMO_ACADEMY).limit(50)
   programsError ? bad(`programs refused a coach: ${programsError.message}`) : ok(`and lets him read the club's programs (${programs.length})`)
-  const { data: programsOn } = await admin.from('academy_extras').select('feature').eq('academy_id', NRIFA).eq('feature', 'programs').maybeSingle()
+  const { data: programsOn } = await admin.from('academy_extras').select('feature').eq('academy_id', DEMO_ACADEMY).eq('feature', 'programs').maybeSingle()
 
   // The screens' half: both still open for him at their addresses, with his own numbers.
   await go('/admin/requests', '[data-waiting]')

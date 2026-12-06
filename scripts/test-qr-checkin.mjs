@@ -19,7 +19,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
@@ -58,9 +58,9 @@ if (!ref || !ref2 || !marcus || !parent) {
   process.exit(2)
 }
 const { data: comp } = await admin.from('competitions').insert({ organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: OWNER }).select('id').single()
-await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() })
+await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() })
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'U8' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'U8' },
   { competition_id: comp.id, display_name: 'Visitors U8', division: 'U8' },
 ]).select('id')
 const { data: fx } = await admin.from('fixtures').insert({ competition_id: comp.id, division: 'U8', round: 'R1', home_entry_id: entries[0].id, away_entry_id: entries[1].id, starts_at: new Date(Date.now() + 7 * 864e5).toISOString(), status: 'scheduled', stage: 'group' }).select('id, checkin_key').single()
@@ -71,7 +71,7 @@ await admin.from('referee_appointments').insert({ competition_id: comp.id, fixtu
 head('1. Who gets the code')
 {
   const { data: k } = await marcus.rpc('fixture_checkin_key', { p_fixture: fx.id })
-  k === fx.checkin_key ? ok("NRIFA's coach, managing the home side, gets the code") : bad(`manager key: ${k}`)
+  k === fx.checkin_key ? ok("the Demo Academy's coach, managing the home side, gets the code") : bad(`manager key: ${k}`)
   const { data: pk } = await parent.rpc('fixture_checkin_key', { p_fixture: fx.id })
   pk === null ? ok('a parent does not') : bad('a parent got the check-in key')
   const { data: rk } = await ref.rpc('fixture_checkin_key', { p_fixture: fx.id })

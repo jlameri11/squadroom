@@ -30,7 +30,7 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const TZ = 'Australia/Sydney'
 const started = new Date().toISOString()
@@ -58,7 +58,7 @@ let headId = null
 let flagBefore = null
 
 async function cleanup() {
-  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', NRIFA).like('name', 'Zz Day %')
+  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).like('name', 'Zz Day %')
   for (const t of teams ?? []) {
     const { data: evs } = await admin.from('events').select('id').eq('team_id', t.id)
     for (const e of evs ?? []) {
@@ -71,16 +71,16 @@ async function cleanup() {
     await admin.from('events').delete().eq('team_id', t.id)
     await admin.from('teams').delete().eq('id', t.id)
   }
-  if (flagBefore !== null) await admin.from('academies').update({ miniroos_scores: flagBefore }).eq('id', NRIFA)
+  if (flagBefore !== null) await admin.from('academies').update({ miniroos_scores: flagBefore }).eq('id', DEMO_ACADEMY)
 }
 {
-  const { data: before } = await admin.from('academies').select('miniroos_scores').eq('id', NRIFA).single()
+  const { data: before } = await admin.from('academies').select('miniroos_scores').eq('id', DEMO_ACADEMY).single()
   flagBefore = Boolean(before?.miniroos_scores)
 }
 await cleanup()
-await admin.from('academies').update({ miniroos_scores: false }).eq('id', NRIFA)
+await admin.from('academies').update({ miniroos_scores: false }).eq('id', DEMO_ACADEMY)
 
-const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // NRIFA's owner
+const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // the Demo Academy's owner
 const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent
 const { data: marcusProfile } = await admin.from('profiles').select('phone').eq('id', MARCUS).single()
 const marcus = marcusProfile?.phone ? await signInBoth(admin, `p${String(marcusProfile.phone).replace('+', '')}@squadroom.invalid`) : null
@@ -97,19 +97,19 @@ const tmrw = localDate(new Date(Date.now() + 864e5))
 // midnight and 2 am is yesterday (full run, 1:00 am, 1 Dec).
 const playedOn = localDate(new Date(Date.now() - 2 * 3600e3))
 {
-  const { data: a } = await admin.from('teams').insert({ academy_id: NRIFA, name: 'Zz Day U8', age_group: 'U8', season: '2026', status: 'active' }).select('id').single()
-  const { data: b } = await admin.from('teams').insert({ academy_id: NRIFA, name: 'Zz Day U12', age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
+  const { data: a } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: 'Zz Day U8', age_group: 'U8', season: '2026', status: 'active' }).select('id').single()
+  const { data: b } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: 'Zz Day U12', age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
   u8 = a.id
   u12 = b.id
   const twoHoursAgo = new Date(Date.now() - 2 * 3600e3).toISOString()
   const oneHourAgo = new Date(Date.now() - 3600e3).toISOString()
-  const { data: e8 } = await admin.from('events').insert({ academy_id: NRIFA, team_id: u8, type: 'match', title: 'Zz Day U8 v Rovers', opponent: 'Zz Rovers', starts_at: twoHoursAgo, ends_at: oneHourAgo, venue: 'Zz Oval', source: 'manual' }).select('id').single()
-  const { data: e12 } = await admin.from('events').insert({ academy_id: NRIFA, team_id: u12, type: 'match', title: 'Zz Day U12 v United', opponent: 'Zz United', starts_at: twoHoursAgo, ends_at: oneHourAgo, venue: 'Zz Oval', source: 'manual' }).select('id').single()
-  const { data: et } = await admin.from('events').insert({ academy_id: NRIFA, team_id: u12, type: 'match', title: 'Zz Day U12 v City', opponent: 'Zz City', starts_at: atLocal(tmrw, '09:00').toISOString(), ends_at: atLocal(tmrw, '10:00').toISOString(), venue: 'Zz Oval', source: 'import' }).select('id').single()
+  const { data: e8 } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: u8, type: 'match', title: 'Zz Day U8 v Rovers', opponent: 'Zz Rovers', starts_at: twoHoursAgo, ends_at: oneHourAgo, venue: 'Zz Oval', source: 'manual' }).select('id').single()
+  const { data: e12 } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: u12, type: 'match', title: 'Zz Day U12 v United', opponent: 'Zz United', starts_at: twoHoursAgo, ends_at: oneHourAgo, venue: 'Zz Oval', source: 'manual' }).select('id').single()
+  const { data: et } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: u12, type: 'match', title: 'Zz Day U12 v City', opponent: 'Zz City', starts_at: atLocal(tmrw, '09:00').toISOString(), ends_at: atLocal(tmrw, '10:00').toISOString(), venue: 'Zz Oval', source: 'import' }).select('id').single()
   g8 = e8.id
   g12 = e12.id
   tomorrow = et.id
-  await admin.from('club_roles').insert({ academy_id: NRIFA, profile_id: headId, role: 'team_manager', scope_kind: 'team', team_id: u12, granted_by: headId })
+  await admin.from('club_roles').insert({ academy_id: DEMO_ACADEMY, profile_id: headId, role: 'team_manager', scope_kind: 'team', team_id: u12, granted_by: headId })
 }
 const channelOf = async (teamId) => (await admin.from('channels').select('id').eq('team_id', teamId).eq('type', 'team').maybeSingle()).data?.id ?? null
 
@@ -144,7 +144,7 @@ try {
     const { data: live12 } = await headOf.client.rpc('event_live', { p_event: g12 })
     live12?.scores_shown === true && live12.score ? ok('the U12 live view keeps its score') : bad(`U12 live: ${JSON.stringify(live12).slice(0, 120)}`)
 
-    const { data: ar } = await headOf.client.rpc('academy_results', { p_academy: NRIFA })
+    const { data: ar } = await headOf.client.rpc('academy_results', { p_academy: DEMO_ACADEMY })
     const row8 = (ar ?? []).find((r) => r.team_id === u8)
     const row12 = (ar ?? []).find((r) => r.team_id === u12)
     row8?.scores_shown === false && row8.won === undefined && row12?.scores_shown === true && row12.won === 1 ? ok("the club's results: U8 without numbers, U12 with") : bad(`results: ${JSON.stringify([row8, row12]).slice(0, 240)}`)
@@ -157,20 +157,20 @@ try {
     shown8 === false && shown12 === true ? ok('scores_shown: U8 no, U12 yes') : bad(`scores_shown: ${shown8}/${shown12}`)
 
     // The club that keeps MiniRoos scores turns them on.
-    await admin.from('academies').update({ miniroos_scores: true }).eq('id', NRIFA)
+    await admin.from('academies').update({ miniroos_scores: true }).eq('id', DEMO_ACADEMY)
     const { error: e4 } = await headOf.client.rpc('set_event_result', { p_event: g8, p_ours: 1, p_theirs: 0 })
     const { data: r8on } = await headOf.client.rpc('event_result', { p_event: g8 })
     !e4 && r8on?.[0]?.ours === 1 ? ok('with the setting on, the U8 score is kept and read') : bad(`on: ${e4?.message ?? JSON.stringify(r8on)}`)
     // Taken back, so the U8 game is a game with a goal and no full time for the Saturday view.
     await headOf.client.rpc('set_event_result', { p_event: g8 })
-    await admin.from('academies').update({ miniroos_scores: false }).eq('id', NRIFA)
+    await admin.from('academies').update({ miniroos_scores: false }).eq('id', DEMO_ACADEMY)
     const { data: r8off } = await headOf.client.rpc('event_result', { p_event: g8 })
     ;(r8off ?? []).length === 0 ? ok('and off again, hidden again') : bad(`off: ${JSON.stringify(r8off)}`)
   }
 
   head('2. The Saturday view')
   {
-    const { data: v } = await headOf.client.rpc('saturday_view', { p_academy: NRIFA, p_date: playedOn })
+    const { data: v } = await headOf.client.rpc('saturday_view', { p_academy: DEMO_ACADEMY, p_date: playedOn })
     const games = v?.games ?? []
     const row8 = games.find((g) => g.event_id === g8)
     const row12 = games.find((g) => g.event_id === g12)
@@ -179,13 +179,13 @@ try {
     row12 && row12.finished && row12.ours === 3 && row12.theirs === 2 && row12.manager ? ok(`the U12 row: finished 3–2, manager ${row12.manager}`) : bad(`U12 row: ${JSON.stringify(row12)}`)
     row8 && row8.yes === 0 && row8.min_players === 7 ? ok('U8 needs 7 and nobody has said yes: short') : bad(`U8 roster: ${row8?.yes} of ${row8?.min_players}`)
     typeof v?.counts?.short === 'number' && v.counts.nobody_in_charge >= 1 ? ok(`counts: ${v.counts.short} short, ${v.counts.nobody_in_charge} nobody in charge`) : bad(`counts: ${JSON.stringify(v?.counts)}`)
-    const { data: pv } = await sam.client.rpc('saturday_view', { p_academy: NRIFA, p_date: playedOn })
+    const { data: pv } = await sam.client.rpc('saturday_view', { p_academy: DEMO_ACADEMY, p_date: playedOn })
     pv === null ? ok('a parent gets nothing') : bad('a parent read the Saturday view')
     if (marcus) {
-      const { data: mv } = await marcus.client.rpc('saturday_view', { p_academy: NRIFA, p_date: playedOn })
+      const { data: mv } = await marcus.client.rpc('saturday_view', { p_academy: DEMO_ACADEMY, p_date: playedOn })
       mv === null ? ok('a coach who does not run the club gets nothing') : bad('a coach read it')
     } else note('Marcus could not sign in; skipped')
-    const { data: empty } = await headOf.client.rpc('saturday_view', { p_academy: NRIFA, p_date: '2031-01-01' })
+    const { data: empty } = await headOf.client.rpc('saturday_view', { p_academy: DEMO_ACADEMY, p_date: '2031-01-01' })
     empty?.games?.length === 0 ? ok('an empty day says so') : bad(`empty: ${JSON.stringify(empty).slice(0, 120)}`)
   }
 
@@ -213,7 +213,7 @@ try {
     await page.setViewport({ width: 375, height: 812 })
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
     await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
     await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
     if (waitFor) await page.waitForSelector(waitFor, { timeout: 30000 }).catch(() => null)
     await sleep(300)
@@ -272,8 +272,8 @@ try {
   }
 } finally {
   await cleanup()
-  const { count: t } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('name', 'Zz Day %')
-  const { data: a } = await admin.from('academies').select('miniroos_scores').eq('id', NRIFA).single()
+  const { count: t } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('name', 'Zz Day %')
+  const { data: a } = await admin.from('academies').select('miniroos_scores').eq('id', DEMO_ACADEMY).single()
   t === 0 && a?.miniroos_scores === flagBefore ? ok(`the demo is as it was (MiniRoos scores ${flagBefore ? 'on' : 'off'}, as before)`) : bad(`left behind: ${t} squads; miniroos_scores ${a?.miniroos_scores} (was ${flagBefore})`)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mgame day: MiniRoos keep no score, results reach the chat, the sheet is asked for, the club sees its Saturday\x1b[0m\n')

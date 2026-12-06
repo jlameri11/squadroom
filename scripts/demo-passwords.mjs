@@ -24,7 +24,7 @@ const admin = createClient(
 )
 
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'squadroom-demo'
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 
 // The ref comes from _project.mjs, which is the only place in scripts/ that
 // names a project. test-project-guard.mjs scans the whole directory for a
@@ -49,7 +49,7 @@ if (!process.env.NEXT_PUBLIC_SUPABASE_URL?.includes(PROJECT_REF)) {
 const { data: members, error: membersError } = await admin
   .from('academy_members')
   .select('profile_id, role')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .eq('status', 'active')
 if (membersError) throw new Error(`reading members: ${membersError.message}`)
 

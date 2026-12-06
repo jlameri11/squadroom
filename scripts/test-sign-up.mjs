@@ -47,7 +47,7 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const LEO = '00000000-0000-0000-0000-0000000e0001' // born 2018: under 13
@@ -68,13 +68,13 @@ async function tidy() {
   for (const email of [E.api, E.flow, ...E.split, E.nopw, E.adopt]) await deleteAccount(admin, email)
   const { data: strays } = await admin.from('profiles').select('id').in('phone', Object.values(PHONES))
   for (const s of strays ?? []) await admin.auth.admin.deleteUser(s.id).catch(() => null)
-  await admin.from('join_requests').delete().eq('academy_id', NRIFA).in('phone', Object.values(PHONES))
+  await admin.from('join_requests').delete().eq('academy_id', DEMO_ACADEMY).in('phone', Object.values(PHONES))
   await admin.from('join_links').delete().eq('label', LABEL)
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', 'Signup Child%')
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', 'Signup Child%')
 }
 await tidy()
 
-const { data: link, error: linkErr } = await admin.from('join_links').insert({ academy_id: NRIFA, team_id: U8, role: 'parent', label: LABEL, created_by: OWNER }).select('id, token').single()
+const { data: link, error: linkErr } = await admin.from('join_links').insert({ academy_id: DEMO_ACADEMY, team_id: U8, role: 'parent', label: LABEL, created_by: OWNER }).select('id, token').single()
 if (linkErr) { bad(`link: ${linkErr.message}`); process.exit(1) }
 const JOIN = `/join/${link.token}`
 
@@ -192,23 +192,23 @@ try {
     // The club sees the flagged one, and may fix it; a parent may not.
     const owner = await signInBoth(admin, 'head@squadroom-demo.test')
     const jcvd = await accountId(admin, E.split[0])
-    await admin.from('academy_members').insert({ academy_id: NRIFA, profile_id: jcvd, role: 'parent', status: 'active' })
-    const { data: toCheck } = await owner.client.rpc('names_to_check', { p_academy: NRIFA })
+    await admin.from('academy_members').insert({ academy_id: DEMO_ACADEMY, profile_id: jcvd, role: 'parent', status: 'active' })
+    const { data: toCheck } = await owner.client.rpc('names_to_check', { p_academy: DEMO_ACADEMY })
     ;(toCheck ?? []).some((r) => r.profile_id === jcvd) ? ok('the owner\'s list of names to check has him') : bad(`names_to_check: ${JSON.stringify(toCheck)}`)
-    const { error: fixErr } = await owner.client.rpc('set_member_name', { p_academy: NRIFA, p_profile: jcvd, p_first: 'Jean-Claude', p_last: 'Van Damme' })
+    const { error: fixErr } = await owner.client.rpc('set_member_name', { p_academy: DEMO_ACADEMY, p_profile: jcvd, p_first: 'Jean-Claude', p_last: 'Van Damme' })
     const { data: fixed } = await admin.from('profiles').select('full_name, name_check_needed').eq('id', jcvd).maybeSingle()
     !fixErr && fixed?.full_name === 'Jean-Claude Van Damme' && !fixed.name_check_needed ? ok('the owner fixes it: Jean-Claude Van Damme, flag cleared') : bad(`fix: ${fixErr?.message ?? JSON.stringify(fixed)}`)
     const parent = await signInBoth(admin, 'p61400000011@squadroom.invalid')
-    const { error: parentErr } = parent ? await parent.client.rpc('set_member_name', { p_academy: NRIFA, p_profile: jcvd, p_first: 'Not', p_last: 'Yours' }) : { error: { code: 'skip' } }
+    const { error: parentErr } = parent ? await parent.client.rpc('set_member_name', { p_academy: DEMO_ACADEMY, p_profile: jcvd, p_first: 'Not', p_last: 'Yours' }) : { error: { code: 'skip' } }
     parentErr?.code === '42501' || parentErr?.code === 'skip' ? ok('a parent cannot') : bad(`a parent set a member's name: ${parentErr?.message ?? 'allowed'}`)
-    await admin.from('academy_members').delete().eq('academy_id', NRIFA).eq('profile_id', jcvd)
+    await admin.from('academy_members').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', jcvd)
   }
 
   head('5. The terms line, on every path')
   {
     const terms = await fetch(`${BASE}/terms`)
     terms.ok && /Terms of use/.test(await terms.text()) ? ok('/terms is a page') : bad(`/terms: ${terms.status}`)
-    for (const [label, path] of [['club sign-up', '/signup'], ['a coach\'s link', `/signup?next=${encodeURIComponent(JOIN)}`], ['registration', `/signup?next=${encodeURIComponent('/nrifa/register')}`]]) {
+    for (const [label, path] of [['club sign-up', '/signup'], ['a coach\'s link', `/signup?next=${encodeURIComponent(JOIN)}`], ['registration', `/signup?next=${encodeURIComponent('/demo-academy/register')}`]]) {
       const { context, page } = await open(path)
       await page.waitForSelector('[data-create-account]', { timeout: 20000 }).catch(() => null)
       const line = await page.$eval('[data-terms-line]', (e) => ({ text: e.innerText, links: [...e.querySelectorAll('a')].map((a) => a.getAttribute('href')) })).catch(() => null)
@@ -233,7 +233,7 @@ try {
     const { context, page } = await open(JOIN)
     await page.waitForSelector('[data-join-landing]', { timeout: 20000 })
     const what = await page.$eval('[data-join-what]', (e) => e.innerText.replace(/\s+/g, ' '))
-    ;/^Join U8 SPL at NRIFA/.test(what) ? ok(`the landing: crest and "${what}"`) : bad(`landing: "${what}"`)
+    ;/^Join U8 SPL at DEMO_ACADEMY/.test(what) ? ok(`the landing: crest and "${what}"`) : bad(`landing: "${what}"`)
     ;(await page.$('[data-join-crest]')) ? ok('with the club\'s crest') : bad('no crest')
     const links = await page.$$eval('[data-join-landing] a', (as) => as.map((a) => [a.innerText.trim(), a.getAttribute('href')]))
     links.some(([t, h]) => t === 'Create account' && h?.startsWith('/signup?next=')) && links.some(([t, h]) => t === 'Sign in' && h?.startsWith('/signin?next='))
@@ -245,7 +245,7 @@ try {
     await page.waitForSelector('[data-create-account]', { timeout: 20000 })
     ;/\/signup\?next=/.test(page.url()) ? ok('Create account opens the one plain screen') : bad(`url: ${page.url()}`)
     const why = await page.$eval('[data-create-why]', (e) => e.innerText).catch(() => '')
-    ;/^Join U8 SPL at NRIFA/.test(why) ? ok(`and says what for: "${why}"`) : bad(`why: "${why}"`)
+    ;/^Join U8 SPL at DEMO_ACADEMY/.test(why) ? ok(`and says what for: "${why}"`) : bad(`why: "${why}"`)
     await type(page, '[data-first]', 'Signup')
     await type(page, '[data-last]', 'Parent')
     await type(page, '[data-email]', E.flow)
@@ -270,7 +270,7 @@ try {
     await page.waitForSelector('[data-join-form]', { timeout: 30000 }).catch(() => null)
     page.url().endsWith(JOIN) && (await page.$('[data-join-form]')) ? ok('…and lands straight back on the join request for that team') : bad(`landed on ${page.url()}`)
     const heading = await page.$eval('[data-join-form]', (e) => e.innerText.replace(/\s+/g, ' ')).catch(() => '')
-    ;/Join U8 SPL/.test(heading) && /as Signup Parent/.test(heading) ? ok('"Join U8 SPL · NRIFA · as Signup Parent" — no name, mobile or email asked again') : bad(`form: ${heading.slice(0, 160)}`)
+    ;/Join U8 SPL/.test(heading) && /as Signup Parent/.test(heading) ? ok('"Join U8 SPL · DEMO_ACADEMY · as Signup Parent" — no name, mobile or email asked again') : bad(`form: ${heading.slice(0, 160)}`)
     ;(await page.$('[data-join-email]')) || (await page.$('input[autocomplete="name"]')) ? bad('the form asks for the name or email again') : ok('nothing repeated')
     await type(page, '[data-join-child-name]', 'Signup Child')
     await page.$eval('[data-join-child-dob]', (i) => {
@@ -334,7 +334,7 @@ try {
   head('9. Set a password next time — once, with "Not now" allowed once')
   {
     const { data: u } = await admin.auth.admin.createUser({ email: E.nopw, email_confirm: true, user_metadata: { full_name: 'No Password' } })
-    await admin.from('academy_members').insert({ academy_id: NRIFA, profile_id: u.user.id, role: 'parent', status: 'active' })
+    await admin.from('academy_members').insert({ academy_id: DEMO_ACADEMY, profile_id: u.user.id, role: 'parent', status: 'active' })
     const mint = async () => {
       const { data: l } = await admin.auth.admin.generateLink({ type: 'magiclink', email: E.nopw })
       const { data } = await anonClient().auth.verifyOtp({ token_hash: l.properties.hashed_token, type: 'email' })

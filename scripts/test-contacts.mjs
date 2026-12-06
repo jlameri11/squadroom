@@ -33,7 +33,7 @@ const HAS_MOBILE = /TEL;TYPE=CELL:\+61/
 const HAS_ANY_TEL = /TEL/
 const HAS_EMAIL = /EMAIL/i
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const TAG = 'TESTCONTACT'
 // A number nobody real has, in a range that parses as Australian.
 const PHONE = '0400555901'
@@ -95,7 +95,7 @@ head('1. Saving somebody to your phone')
   const { data: staff } = await admin
     .from('academy_members')
     .select('profile_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('role', 'coach')
     .limit(1)
     .single()
@@ -131,7 +131,7 @@ head("2. A parent saving another parent gets no number")
   const { data: other } = await admin
     .from('academy_members')
     .select('profile_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('role', 'parent')
     .neq('profile_id', parent.id)
     .limit(1)
@@ -153,7 +153,7 @@ head('2b. Saving the WHOLE directory follows exactly the same rules')
   // at a time does it three times and then stops, so the button matters —
   // but it is a bulk export of families' numbers onto a device, and it must
   // not become a second rule that drifts from the single-card one.
-  const res = await fetch(`${SITE}/api/contacts/all?academy=${NRIFA}`, {
+  const res = await fetch(`${SITE}/api/contacts/all?academy=${DEMO_ACADEMY}`, {
     headers: { cookie: parent.cookie },
   })
   const body = await res.text()
@@ -172,7 +172,7 @@ head('2b. Saving the WHOLE directory follows exactly the same rules')
   const { data: parents } = await admin
     .from('academy_members')
     .select('profile_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('role', 'parent')
     .neq('profile_id', parent.id)
   const { data: phones } = await admin
@@ -204,13 +204,13 @@ head('2b. Saving the WHOLE directory follows exactly the same rules')
   const { data: nrifaMembers } = await admin
     .from('academy_members')
     .select('profile_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
   const here = new Set((nrifaMembers ?? []).map((m) => m.profile_id))
 
   const { data: elsewhere } = await admin
     .from('academy_members')
     .select('profile_id')
-    .neq('academy_id', NRIFA)
+    .neq('academy_id', DEMO_ACADEMY)
     .limit(100)
   const outsiders = [...new Set((elsewhere ?? []).map((m) => m.profile_id))].filter(
     (id) => !here.has(id)
@@ -248,7 +248,7 @@ head('4. A parent cannot add people')
   const res = await fetch(`${SITE}/api/contacts/add`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: parent.cookie },
-    body: JSON.stringify({ academyId: NRIFA, fullName: `${TAG} Nope`, phone: PHONE }),
+    body: JSON.stringify({ academyId: DEMO_ACADEMY, fullName: `${TAG} Nope`, phone: PHONE }),
   })
   res.status === 403 ? ok(`refused (${res.status})`) : bad(`a parent added somebody (${res.status})`)
 }
@@ -258,7 +258,7 @@ head('5. A coach adds the grandparent who does the driving')
   const { data: team } = await admin
     .from('teams')
     .select('id, name')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('status', 'active')
     .limit(1)
     .single()
@@ -267,7 +267,7 @@ head('5. A coach adds the grandparent who does the driving')
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: coach.cookie },
     body: JSON.stringify({
-      academyId: NRIFA,
+      academyId: DEMO_ACADEMY,
       fullName: `${TAG} Nan Driver`,
       phone: PHONE,
       role: 'parent',
@@ -292,7 +292,7 @@ head('5. A coach adds the grandparent who does the driving')
     const { data: member } = await admin
       .from('academy_members')
       .select('role, status')
-      .eq('academy_id', NRIFA)
+      .eq('academy_id', DEMO_ACADEMY)
       .eq('profile_id', payload.profileId)
       .single()
     member.role === 'parent' && member.status === 'active'
@@ -347,7 +347,7 @@ head('6. Adding the same number twice reuses the person')
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: coach.cookie },
     body: JSON.stringify({
-      academyId: NRIFA,
+      academyId: DEMO_ACADEMY,
       fullName: `${TAG} Different Spelling`,
       phone: '0400 555 901',
       role: 'parent',
@@ -380,14 +380,14 @@ head('7. A nonsense number is refused before an account exists')
   const res = await fetch(`${SITE}/api/contacts/add`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: coach.cookie },
-    body: JSON.stringify({ academyId: NRIFA, fullName: `${TAG} Bad`, phone: '12' }),
+    body: JSON.stringify({ academyId: DEMO_ACADEMY, fullName: `${TAG} Bad`, phone: '12' }),
   })
   res.status === 400 ? ok(`refused (${res.status})`) : bad(`accepted "12" (${res.status})`)
 
   const noPhone = await fetch(`${SITE}/api/contacts/add`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: coach.cookie },
-    body: JSON.stringify({ academyId: NRIFA, fullName: `${TAG} No Number` }),
+    body: JSON.stringify({ academyId: DEMO_ACADEMY, fullName: `${TAG} No Number` }),
   })
   noPhone.status === 400
     ? ok('and a name with no number is refused, rather than making an unreachable row')
@@ -403,7 +403,7 @@ head('8. A coach cannot add another coach')
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: marcus.cookie },
     body: JSON.stringify({
-      academyId: NRIFA,
+      academyId: DEMO_ACADEMY,
       fullName: `${TAG} New Coach`,
       phone: '0400555902',
       role: 'coach',
@@ -417,7 +417,7 @@ head('8. A coach cannot add another coach')
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: marcus.cookie },
     body: JSON.stringify({
-      academyId: NRIFA,
+      academyId: DEMO_ACADEMY,
       fullName: `${TAG} A Parent`,
       phone: PHONE,
       role: 'parent',
@@ -440,7 +440,7 @@ head('9. An outsider cannot add into this academy')
   const res = await fetch(`${SITE}/api/contacts/add`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: outsider.cookie },
-    body: JSON.stringify({ academyId: NRIFA, fullName: `${TAG} Hijack`, phone: '0400555903' }),
+    body: JSON.stringify({ academyId: DEMO_ACADEMY, fullName: `${TAG} Hijack`, phone: '0400555903' }),
   })
   res.status === 403 ? ok(`refused (${res.status})`) : bad(`an outsider added somebody (${res.status})`)
 }

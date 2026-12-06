@@ -26,7 +26,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8_TEAM = '00000000-0000-0000-0000-0000000d0008'
 const U12_TEAM = '00000000-0000-0000-0000-0000000d0012'
 const TAG = 'TESTDRAW'
@@ -65,13 +65,13 @@ async function clean() {
   const { data: evs } = await admin
     .from('events')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', `${TAG}%`)
   for (const e of evs ?? []) {
     await admin.from('notification_queue').delete().eq('payload->>event_id', e.id)
     await admin.from('event_rsvps').delete().eq('event_id', e.id)
   }
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
 }
 await clean()
 
@@ -89,7 +89,7 @@ for (const [team, label] of [
   const { data, error } = await admin
     .from('events')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: team,
       type: 'match',
       title: `${TAG} ${label} vs Gladesville`,
@@ -110,7 +110,7 @@ for (const [team, label] of [
 const screen = async (who) => {
   const { data, error } = await who.client.rpc('fixtures_screen', {
     p_days: 60,
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
   })
   if (error) throw new Error(error.message)
   return data
@@ -150,7 +150,7 @@ head('3. The squad list matches what each of them can read')
   const { data: active } = await admin
     .from('teams')
     .select('name')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('status', 'active')
 
   const coachNames = (forCoach.teams ?? []).map((t) => t.name).sort()

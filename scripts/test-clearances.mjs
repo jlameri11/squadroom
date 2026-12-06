@@ -30,7 +30,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const SAM = '00000000-0000-0000-0000-0000000000b1'
@@ -74,26 +74,26 @@ const marcusWasInU8 = await admin
   .eq('profile_id', MARCUS)
   .maybeSingle()
   .then(({ data }) => data?.role ?? null)
-// The clearances as found. This suite wipes NRIFA's register to test it and
+// The clearances as found. This suite wipes the Demo Academy's register to test it and
 // used to put nothing back — so every suite after it in a full run found
 // Marcus coaching the U8s with a lapsed check, and failed on his behalf.
-const clearancesBefore = (await admin.from('staff_clearances').select('*').eq('academy_id', NRIFA)).data ?? []
+const clearancesBefore = (await admin.from('staff_clearances').select('*').eq('academy_id', DEMO_ACADEMY)).data ?? []
 
 async function clean() {
   await admin.from('team_members').delete().eq('team_id', U8).eq('profile_id', MARCUS)
   await admin.from('notification_queue').delete().eq('kind', 'wwcc_expiring')
-  await admin.from('staff_clearances').delete().eq('academy_id', NRIFA)
+  await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY)
   await admin
     .from('academy_members')
     .update({ role: 'coach' })
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('profile_id', MARCUS)
 }
 await clean()
 
 const record = (who, profile, outcome, expiresOn, extra = {}) =>
   who.client.rpc('record_clearance', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_profile: profile,
     p_number: 'WWC1234567E',
     p_outcome: outcome,
@@ -104,7 +104,7 @@ const record = (who, profile, outcome, expiresOn, extra = {}) =>
 const addAsTeamCoach = (profile) =>
   admin
     .from('team_members')
-    .insert({ academy_id: NRIFA, team_id: U8, profile_id: profile, role: 'coach' })
+    .insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: profile, role: 'coach' })
 
 head('1. A coach cannot be put in front of a team without one')
 {
@@ -164,7 +164,7 @@ head('4. Nobody verifies themselves')
   const { error: promote } = await admin
     .from('academy_members')
     .update({ role: 'admin' })
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('profile_id', MARCUS)
   if (promote) {
     bad(`could not promote a cleared coach: ${promote.message}`)
@@ -187,7 +187,7 @@ head('5. A coach cannot record anybody’s')
   await admin
     .from('academy_members')
     .update({ role: 'coach' })
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('profile_id', MARCUS)
   const { error } = await record(marcus, SAM, 'cleared', dateIn(400))
   error ? ok(`refused (${error.code})`) : bad('a coach recorded a clearance')
@@ -200,7 +200,7 @@ head('6. A parent cannot read a clearance number')
   const { data } = await parent.client.from('staff_clearances').select('number')
   ;(data ?? []).length === 0 ? ok('no rows for a parent') : bad(`a parent read ${data.length}`)
 
-  const { data: board, error } = await parent.client.rpc('clearance_board', { p_academy: NRIFA })
+  const { data: board, error } = await parent.client.rpc('clearance_board', { p_academy: DEMO_ACADEMY })
   error || (board ?? []).length === 0
     ? ok('and no board either')
     : bad(`a parent read the board: ${board.length} rows`)
@@ -211,7 +211,7 @@ head('7. The row cannot be written around the function')
   // record_clearance holds the self-verification rule, the date rule and the
   // membership rule. A direct insert would skip all three.
   const { error: ins } = await owner.client.from('staff_clearances').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     profile_id: owner.id,
     number: 'DIRECT',
     outcome: 'cleared',
@@ -227,7 +227,7 @@ head('7. The row cannot be written around the function')
   const numberBefore = await admin
     .from('staff_clearances')
     .select('number')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('profile_id', MARCUS)
     .maybeSingle()
     .then(({ data }) => data?.number)
@@ -235,12 +235,12 @@ head('7. The row cannot be written around the function')
   await owner.client
     .from('staff_clearances')
     .update({ number: 'TAMPERED', expires_on: dateIn(900) })
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
 
   const numberAfter = await admin
     .from('staff_clearances')
     .select('number')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('profile_id', MARCUS)
     .maybeSingle()
     .then(({ data }) => data?.number)
@@ -252,13 +252,13 @@ head('7. The row cannot be written around the function')
   const before = await admin
     .from('staff_clearances')
     .select('id', { count: 'exact', head: true })
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .then(({ count }) => count)
-  await owner.client.from('staff_clearances').delete().eq('academy_id', NRIFA)
+  await owner.client.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY)
   const after = await admin
     .from('staff_clearances')
     .select('id', { count: 'exact', head: true })
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .then(({ count }) => count)
   before === after ? ok('and a verification record cannot be deleted') : bad('history was deleted')
 }
@@ -270,12 +270,12 @@ head('8. A clearance cannot be recorded against a stranger')
   const { data: outsider } = await admin
     .from('academy_members')
     .select('profile_id')
-    .neq('academy_id', NRIFA)
+    .neq('academy_id', DEMO_ACADEMY)
     .limit(20)
   const { data: ours } = await admin
     .from('academy_members')
     .select('profile_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
   const mine = new Set((ours ?? []).map((r) => r.profile_id))
   const stranger = (outsider ?? []).find((r) => !mine.has(r.profile_id))
   if (!stranger) {
@@ -288,8 +288,8 @@ head('8. A clearance cannot be recorded against a stranger')
 
 head('9. The board shows the GAP, not the paperwork')
 {
-  await admin.from('staff_clearances').delete().eq('academy_id', NRIFA)
-  const { data, error } = await owner.client.rpc('clearance_board', { p_academy: NRIFA })
+  await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY)
+  const { data, error } = await owner.client.rpc('clearance_board', { p_academy: DEMO_ACADEMY })
   if (error) {
     bad(error.message)
   } else {
@@ -305,7 +305,7 @@ head('9. The board shows the GAP, not the paperwork')
 
     // Worst first.
     await record(owner, MARCUS, 'cleared', dateIn(400))
-    const { data: sorted } = await owner.client.rpc('clearance_board', { p_academy: NRIFA })
+    const { data: sorted } = await owner.client.rpc('clearance_board', { p_academy: DEMO_ACADEMY })
     sorted[sorted.length - 1]?.state === 'current'
       ? ok('the people who are fine sort to the bottom')
       : bad(`last row is ${sorted[sorted.length - 1]?.state}`)
@@ -359,13 +359,13 @@ head('11. An owner can run a club unverified, but cannot coach a team')
   // academy has nobody to verify them, and a product that cannot be started
   // is not a safer product. It is safe only because the place it matters has
   // no exemption at all.
-  await admin.from('staff_clearances').delete().eq('academy_id', NRIFA)
-  const { data: still } = await owner.client.rpc('clearance_board', { p_academy: NRIFA })
+  await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY)
+  const { data: still } = await owner.client.rpc('clearance_board', { p_academy: DEMO_ACADEMY })
   still.length > 0 ? ok('the owner keeps running the club') : bad('the owner lost access')
 
   const { error } = await admin
     .from('team_members')
-    .insert({ academy_id: NRIFA, team_id: U8, profile_id: owner.id, role: 'coach' })
+    .insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: owner.id, role: 'coach' })
   error
     ? ok('and is refused as a team coach, exactly like anybody else')
     : bad('an unverified owner was assigned to a squad')
@@ -382,14 +382,14 @@ if (marcusWasInU8) {
   // gate will not let a plain insert recreate — so a clearance is recorded
   // for the moment of the insert and taken away again.
   await admin.from('staff_clearances').insert({
-    academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'RESTORE', outcome: 'cleared',
+    academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'RESTORE', outcome: 'cleared',
     expires_on: dateIn(365), verified_by: '00000000-0000-0000-0000-0000000000a1',
   })
   const { error } = await admin
     .from('team_members')
-    .insert({ academy_id: NRIFA, team_id: U8, profile_id: MARCUS, role: marcusWasInU8 })
+    .insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: MARCUS, role: marcusWasInU8 })
   if (error) console.log(`  (could not put Marcus back on the U8s: ${error.message})`)
-  await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('number', 'RESTORE')
+  await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('number', 'RESTORE')
 }
 if (clearancesBefore.length) {
   const { error } = await admin.from('staff_clearances').upsert(clearancesBefore, { onConflict: 'id' })

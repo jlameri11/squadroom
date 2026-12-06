@@ -20,7 +20,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 const OUTSIDER = '00000000-0000-0000-0000-0000000000c2'
 
@@ -37,8 +37,8 @@ const { data: g } = await admin.from('player_guardians').select('player_id, play
 const kid = g.player_id
 const kidName = g.players.full_name
 const wasHidden = g.players.public_name_hidden
-const { data: club } = await admin.from('academies').select('public_player_names').eq('id', NRIFA).single()
-const { data: pubComp } = await admin.from('competitions').select('public_slug, name').eq('public_slug', 'nrifa-spring-gala').maybeSingle()
+const { data: club } = await admin.from('academies').select('public_player_names').eq('id', DEMO_ACADEMY).single()
+const { data: pubComp } = await admin.from('competitions').select('public_slug, name').eq('public_slug', 'demo-spring-gala').maybeSingle()
 
 head(`1. The facts, for ${kidName}`)
 {

@@ -21,7 +21,7 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 
 async function person(email) {
@@ -38,7 +38,7 @@ async function person(email) {
 
 const coach = await person('joeylameri@outlook.com')                 // owner, hosts U8
 const parent = await person('p61400000011@squadroom.invalid')        // Sam Whitfield, U8 parent
-const stranger = await person('p61400000091@squadroom.invalid')      // Ravens owner, not in NRIFA
+const stranger = await person('p61400000091@squadroom.invalid')      // Ravens owner, not in DEMO_ACADEMY
 
 const { data: u8 } = await admin.from('channels').select('id').eq('team_id', U8).eq('type', 'team').single()
 await admin.from('channels').update({ posting_mode: 'open' }).eq('id', u8.id)
@@ -48,7 +48,7 @@ await admin.from('link_previews').delete().like('url', '%TEST-polish%')
 // ---------------------------------------------------------------- 1. ticks
 head('1. Ticks: who has seen my message')
 const { data: sent, error: se } = await coach.client.from('messages')
-  .insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id, body: 'TEST::polish ticks' })
+  .insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id, body: 'TEST::polish ticks' })
   .select('id').single()
 if (se) { bad(`the coach could not post: ${se.message}`); process.exit(1) }
 
@@ -66,7 +66,7 @@ const { data: r2 } = await parent.client.rpc('read_receipts', { p_channel: u8.id
 ;(r2 ?? []).length === 0 ? ok("a parent cannot ask who has seen the coach's message") : bad('a parent read receipts for a message that is not theirs')
 
 const { data: mine } = await parent.client.from('messages')
-  .insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: parent.id, body: 'TEST::polish mine' })
+  .insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: parent.id, body: 'TEST::polish mine' })
   .select('id').single()
 const { data: r3 } = await parent.client.rpc('read_receipts', { p_channel: u8.id, p_message_ids: [mine.id] })
 ;(r3 ?? []).length === 1 ? ok('a parent sees the receipt for their own message') : bad('a parent got no receipt for their own message')
@@ -166,7 +166,7 @@ try {
     const page = await browser.newPage()
     await page.setViewport({ width: 375, height: 812, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
     await page.setCookie(cookieFor(who))
-    await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+    await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
     await page.goto(`${BASE}/chat/${u8.id}`, { waitUntil: 'networkidle2', timeout: 60000 })
     await page.waitForSelector('textarea', { timeout: 45000 })
     return page
@@ -212,7 +212,7 @@ try {
   // A link in a message becomes a tappable link and, when the page answers,
   // a preview card.
   await parentPage.click('button[aria-label="Cancel reply"], button::-p-text(✕)').catch(() => null)
-  await admin.from('messages').insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id, body: 'TEST::polish link https://example.com/TEST-polish-cached ok?' })
+  await admin.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id, body: 'TEST::polish link https://example.com/TEST-polish-cached ok?' })
   const anchor = await parentPage.waitForSelector('a[href="https://example.com/TEST-polish-cached"]', { timeout: 15000 }).catch(() => null)
   anchor ? ok('a link in a message is a link, without the trailing punctuation') : bad('the link in the message was not linked')
   const card = await parentPage.waitForSelector('[data-link-preview]', { timeout: 15000 }).catch(() => null)

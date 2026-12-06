@@ -27,7 +27,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 
@@ -59,10 +59,10 @@ async function sess(email) {
 }
 
 // Since 16 Nov 2026 nobody in the demo owns two organisations (Joey owns
-// NRIFA only; the League organiser owns the SPL), so the state this suite is
+// Demo Academy only; the League organiser owns the SPL), so the state this suite is
 // about — one person, several organisations — is made here and removed at
 // the end: the organiser founds a throwaway academy and so sits in both the
-// league and an academy. Sam is a parent at NRIFA only.
+// league and an academy. Sam is a parent at Demo Academy only.
 const org = await sess('organiser@squadroom-demo.test')
 const sam = await sess('p61400000011@squadroom.invalid')
 
@@ -157,7 +157,7 @@ if (stolenError) {
   bad(stolenError.message)
 } else if (stolen?.academy?.id === RAVENS) {
   bad(`a parent read Ravens FC by asking for it — "${stolen.academy.name}" leaked`)
-} else if (stolen?.academy?.id === NRIFA) {
+} else if (stolen?.academy?.id === DEMO_ACADEMY) {
   ok(`fell back to their own academy; "${ravens.name}" never appeared`)
 } else {
   bad(`unexpected: ${JSON.stringify(stolen?.academy)}`)
@@ -186,10 +186,10 @@ joeyBadges?.org_count >= 2 ? ok(`org_count ${joeyBadges.org_count} — switcher 
 samBadges?.org_count === 1 ? ok('org_count 1 — switcher hidden') : bad(`org_count ${samBadges?.org_count} for a single-club parent`)
 // The counts have to be FOR the organisation served, or the tab bar shows a
 // league's unread count under an academy's name.
-samBadges?.academy_id === NRIFA ? ok('and names the organisation the counts are for') : bad('no academy_id on the badges')
+samBadges?.academy_id === DEMO_ACADEMY ? ok('and names the organisation the counts are for') : bad('no academy_id on the badges')
 
 head('7. Being in a competition together is still not membership')
-// The rule CLAUDE.md says must never be blurred. NRIFA and Ravens are both
+// The rule CLAUDE.md says must never be blurred. Demo Academy and Ravens are both
 // entered in SPL Season 3, and that must not make Sam a member of the league.
 const samBody = JSON.stringify(samOrgs ?? [])
 samBody.includes(SPL)

@@ -14,7 +14,7 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
@@ -28,11 +28,11 @@ if (!coach || !parent || !ravens) {
   console.log("  could not sign in — the project's auth rate limit, not a failure")
   process.exit(2)
 }
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 const addedClearance = !cl
-if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 const { data: mc } = await admin.from('team_members').select('role').eq('team_id', U8).eq('profile_id', MARCUS).maybeSingle()
-if (!mc) await admin.from('team_members').insert({ academy_id: NRIFA, team_id: U8, profile_id: MARCUS, role: 'coach' })
+if (!mc) await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: MARCUS, role: 'coach' })
 const { data: chan } = await admin.from('channels').select('id').eq('team_id', U8).eq('type', 'team').single()
 
 const tidy = async () => {
@@ -44,11 +44,11 @@ const tidy = async () => {
     await admin.from('messages').delete().eq('event_id', e.id)
   }
   await admin.from('events').delete().like('title', 'TEST:: live%')
-  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 }
 await tidy()
 const started = new Date(Date.now() - 20 * 60e3)
-const { data: ev } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: 'TEST:: live v Hornsby', opponent: 'Hornsby Heat', starts_at: started.toISOString(), ends_at: new Date(started.getTime() + 3600e3).toISOString(), created_by: OWNER }).select('id').single()
+const { data: ev } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: 'TEST:: live v Hornsby', opponent: 'Hornsby Heat', starts_at: started.toISOString(), ends_at: new Date(started.getTime() + 3600e3).toISOString(), created_by: OWNER }).select('id').single()
 const chat = async () => (await admin.from('messages').select('id, body, deleted_at').eq('event_id', ev.id).eq('channel_id', chan.id).order('created_at')).data ?? []
 
 head('1. Kick-off, a goal, a goal against')
@@ -84,7 +84,7 @@ const { error: ve } = await ravens.rpc('event_live', { p_event: ev.id })
 ve?.code === '42501' ? ok("another club's owner cannot read it") : bad(`Ravens: ${ve?.code ?? 'allowed'}`)
 const { error: stranger } = await coach.rpc('live_tick', { p_event: ev.id, p_kind: 'goal_for', p_player: '00000000-0000-0000-0000-0000000e0099' })
 stranger ? ok('a scorer not on the squad is refused') : bad('a stranger scored')
-const { data: future } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: 'TEST:: live next week', opponent: 'X', starts_at: new Date(Date.now() + 5 * 864e5).toISOString(), created_by: OWNER }).select('id').single()
+const { data: future } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: 'TEST:: live next week', opponent: 'X', starts_at: new Date(Date.now() + 5 * 864e5).toISOString(), created_by: OWNER }).select('id').single()
 const { error: early } = await coach.rpc('live_tick', { p_event: future.id, p_kind: 'kick_off' })
 early && /half an hour/.test(early.message) ? ok('the ticker opens half an hour before kick-off, not before') : bad(`early: ${early?.message ?? 'allowed'}`)
 

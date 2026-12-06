@@ -18,7 +18,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const LEAGUE_OWNER = '3ec941d6-6d58-456e-99c6-b7898c0dfc10' // organiser@squadroom-demo.test — owns the SPL since the ownership fix of 16 Nov 2026 (docs/DEMO.md)
@@ -41,17 +41,17 @@ if (!owner || !parent) {
   process.exit(2)
 }
 const { data: comp } = await admin.from('competitions').insert({ organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: LEAGUE_OWNER }).select('id').single()
-await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() })
+await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() })
 
 const rows = [
-  { division: 'U8', round: 'Round 1', local_date: '2027-03-06', local_time: '09:00', home: 'NRIFA Football Academy', away: 'Hills Hawks', venue: 'ELS Hall', field: 'Field 1', external_ref: 'M-1001' },
+  { division: 'U8', round: 'Round 1', local_date: '2027-03-06', local_time: '09:00', home: 'Demo Academy', away: 'Hills Hawks', venue: 'ELS Hall', field: 'Field 1', external_ref: 'M-1001' },
   { division: 'U8', round: 'Round 1', local_date: '2027-03-06', local_time: '10:00', home: 'Carlingford Cobras', away: 'West Pennant Hills', venue: 'ELS Hall', field: 'Field 2', external_ref: 'M-1002' },
-  { division: 'U10', round: 'Round 1', local_date: '2027-03-06', local_time: '11:00', home: 'Hills Hawks', away: 'NRIFA U10', home_club: 'Hills Hawks', away_club: 'NRIFA Football Academy', external_ref: 'M-2001' },
+  { division: 'U10', round: 'Round 1', local_date: '2027-03-06', local_time: '11:00', home: 'Hills Hawks', away: 'Demo U10', home_club: 'Hills Hawks', away_club: 'Demo Academy', external_ref: 'M-2001' },
   { division: 'U10', round: 'Round 1', local_date: '2027-03-06', local_time: '', home: 'Carlingford Cobras', away: 'Thornleigh Thunder' },
   { division: 'U8', round: 'Round 2', local_date: '2027-03-13', local_time: '09:00', home: 'Hills Hawks', away: '', external_ref: 'M-1003' },
   { division: 'U8', round: 'Round 2', local_date: '2027-03-13', local_time: '09:00', home: 'West Pennant Hills', away: 'bye', bye: 'yes' },
   { division: '', round: 'Round 2', local_date: '2027-03-13', local_time: '10:00', home: 'A', away: 'B' },
-  { division: 'U8', round: 'Round 2', local_date: '13/03/2027', local_time: '10:00', home: 'Carlingford Cobras', away: 'NRIFA Football Academy', external_ref: 'M-1004' },
+  { division: 'U8', round: 'Round 2', local_date: '13/03/2027', local_time: '10:00', home: 'Carlingford Cobras', away: 'Demo Academy', external_ref: 'M-1004' },
 ]
 
 head('1. Only the organiser imports')
@@ -72,10 +72,10 @@ head('2. The first import: entries, fixtures, local time, skips')
     : bad(`skips: ${whys}`)
   const { data: entries } = await admin.from('competition_entries').select('display_name, division, academy_id').eq('competition_id', comp.id).order('division').order('display_name')
   entries.length === 8 ? ok('eight entries, four per division') : bad(`entries: ${entries.map((e) => `${e.division}/${e.display_name}`).join(', ')}`)
-  const nrifaU8 = entries.find((e) => e.division === 'U8' && e.display_name === 'NRIFA Football Academy')
-  const nrifaU10 = entries.find((e) => e.division === 'U10' && e.display_name === 'NRIFA U10')
-  nrifaU8?.academy_id === NRIFA ? ok('"NRIFA Football Academy" linked to the entered club by name') : bad('NRIFA U8 entry not linked')
-  nrifaU10?.academy_id === NRIFA ? ok('"NRIFA U10" linked through its club column') : bad('NRIFA U10 entry not linked')
+  const nrifaU8 = entries.find((e) => e.division === 'U8' && e.display_name === 'Demo Academy')
+  const nrifaU10 = entries.find((e) => e.division === 'U10' && e.display_name === 'Demo U10')
+  nrifaU8?.academy_id === DEMO_ACADEMY ? ok('"Demo Academy" linked to the entered club by name') : bad('Demo U8 entry not linked')
+  nrifaU10?.academy_id === DEMO_ACADEMY ? ok('"Demo U10" linked through its club column') : bad('Demo U10 entry not linked')
   entries.find((e) => e.display_name === 'Hills Hawks' && e.division === 'U8')?.academy_id === null ? ok('a club not on Squadroom is a name on the draw') : bad('Hills Hawks got an academy')
   const { data: fx } = await admin.from('fixtures').select('external_ref, starts_at, venue_label, field_label, round').eq('competition_id', comp.id).eq('external_ref', 'M-1001').single()
   fx?.starts_at === '2027-03-05T22:00:00+00:00' ? ok('9:00 on 6 March in Sydney is 22:00 UTC the day before — local time honoured') : bad(`starts_at: ${fx?.starts_at}`)
@@ -91,7 +91,7 @@ head('3. A re-import: a moved game moves, a played game stays, nothing doubles')
     { ...rows[0], local_time: '14:00', field: 'Field 3' },
     { ...rows[1], local_time: '15:00' },
     rows[2],
-    { division: 'U8', round: 'Round 3', local_date: '2027-03-20', local_time: '09:00', home: 'NRIFA Football Academy', away: 'Carlingford Cobras', external_ref: 'M-1005' },
+    { division: 'U8', round: 'Round 3', local_date: '2027-03-20', local_time: '09:00', home: 'Demo Academy', away: 'Carlingford Cobras', external_ref: 'M-1005' },
   ]
   const { data, error } = await owner.rpc('import_league_draw', { p_competition: comp.id, p_rows: again })
   error ? bad(`re-import: ${error.message}`) : ok(`created ${data.created}, updated ${data.updated}`)

@@ -51,7 +51,7 @@ const SCREENS = [
   ['admin-clearances', '/admin/clearances'],
   ['admin-registrations', '/admin/registrations'],
   ['admin-import', '/admin/import'],
-  ['register', '/nrifa/register'],
+  ['register', '/demo-academy/register'],
 ]
 
 const wanted = process.argv.slice(2)

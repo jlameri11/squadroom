@@ -17,17 +17,17 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 const TAG = 'EDGESWEEP'
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const EMAIL = 'edge.sweep@squadroom-demo.test'
 const ERROR_TEXT = /couldn.t load|something went wrong|application error|internal server error/i
 
 async function tidy() {
   const { data: acads } = await admin.from('academies').select('id').like('name', `${TAG}%`)
   for (const a of acads ?? []) { await admin.from('academy_members').delete().eq('academy_id', a.id); await admin.from('academies').delete().eq('id', a.id) }
-  await admin.from('registration_requests').delete().eq('academy_id', NRIFA).like('child_name', `%${TAG}%`)
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', `%${TAG}%`)
-  await admin.from('programs').delete().eq('academy_id', NRIFA).like('name', `${TAG}%`)
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('registration_requests').delete().eq('academy_id', DEMO_ACADEMY).like('child_name', `%${TAG}%`)
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', `%${TAG}%`)
+  await admin.from('programs').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
   await deleteAccount(admin, EMAIL).catch(() => null)
 }
 await tidy()
@@ -79,29 +79,29 @@ for (const path of ['/', '/chat', '/calendar', '/team', '/admin', '/settings', '
 
 head('3. The same registration twice, and a very long name')
 {
-  const { data: program } = await admin.from('programs').insert({ academy_id: NRIFA, name: `${TAG} Clinic`, kind: 'camp', status: 'open', season: '2027' }).select('id').single()
-  const { data: pub } = await createClient(URL_, PUB, { auth: { persistSession: false } }).rpc('public_programs', { p_slug: 'nrifa' })
+  const { data: program } = await admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Clinic`, kind: 'camp', status: 'open', season: '2027' }).select('id').single()
+  const { data: pub } = await createClient(URL_, PUB, { auth: { persistSession: false } }).rpc('public_programs', { p_slug: 'demo-academy' })
   const consents = (pub?.consents ?? []).map((c) => ({ id: c.id, version: c.version }))
-  const body = { slug: 'nrifa', programId: program.id, childName: `Maximilian Bartholomew Fitzgerald-Worthington ${TAG}`, childDob: '2017-02-02', consents, notes: 'x'.repeat(900) }
+  const body = { slug: 'demo-academy', programId: program.id, childName: `Maximilian Bartholomew Fitzgerald-Worthington ${TAG}`, childDob: '2017-02-02', consents, notes: 'x'.repeat(900) }
   const post = () => fetch(`${BASE}/api/register/request`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: acct.cookie }, body: JSON.stringify(body) })
   const first = await post(); const firstBody = await first.json().catch(() => ({}))
   first.status < 500 ? ok(`a 55-character child name with 900 characters of notes: ${first.status}${first.ok ? '' : ` — ${firstBody.error}`}`) : bad(`long registration → ${first.status}`)
   const second = await post(); const secondBody = await second.json().catch(() => ({}))
   second.status < 500 && (second.status === 409 || secondBody.requestId === firstBody.requestId || second.ok) ? ok(`sent twice: ${second.status}${second.status === 409 ? ' — refused as a repeat' : secondBody.requestId === firstBody.requestId ? ' — the same request' : ' — accepted (two requests the club will see together)'}`) : bad(`second send → ${second.status} ${JSON.stringify(secondBody).slice(0, 100)}`)
-  const { count } = await admin.from('registration_requests').select('*', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('child_name', `%${TAG}%`)
+  const { count } = await admin.from('registration_requests').select('*', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('child_name', `%${TAG}%`)
   count <= 2 ? ok(`${count} request(s) on record`) : bad(`${count} requests from two sends`)
 }
 
 head('4. An answer to a game that was called off')
 {
-  const { data: team } = await admin.from('teams').select('id').eq('academy_id', NRIFA).eq('id', '00000000-0000-0000-0000-0000000d0008').single()
-  const { data: ev } = await admin.from('events').insert({ academy_id: NRIFA, team_id: team.id, type: 'match', title: `${TAG} v Nobody`, starts_at: new Date(Date.now() + 3 * 864e5).toISOString(), ends_at: new Date(Date.now() + 3 * 864e5 + 3600e3).toISOString(), cancelled_at: new Date().toISOString(), cancellation_reason: 'wet_weather' }).select('id').single()
+  const { data: team } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).eq('id', '00000000-0000-0000-0000-0000000d0008').single()
+  const { data: ev } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: team.id, type: 'match', title: `${TAG} v Nobody`, starts_at: new Date(Date.now() + 3 * 864e5).toISOString(), ends_at: new Date(Date.now() + 3 * 864e5 + 3600e3).toISOString(), cancelled_at: new Date().toISOString(), cancellation_reason: 'wet_weather' }).select('id').single()
   const { data: guardian } = await admin.from('player_guardians').select('profile_id, player_id').eq('player_id', (await admin.from('players').select('id').eq('team_id', team.id).limit(1).single()).data.id).limit(1).single()
   const { data: u } = await admin.auth.admin.getUserById(guardian.profile_id)
   const { data: s2 } = await createClient(URL_, PUB, { auth: { persistSession: false } }).auth.signInWithPassword({ email: u.user.email, password: 'squadroom-demo' })
   if (s2?.session) {
     const parent = createClient(URL_, PUB, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${s2.session.access_token}` } } })
-    const { error } = await parent.from('event_rsvps').upsert({ academy_id: NRIFA, event_id: ev.id, profile_id: guardian.profile_id, player_id: guardian.player_id, status: 'yes' }, { onConflict: 'event_id,profile_id,player_id' })
+    const { error } = await parent.from('event_rsvps').upsert({ academy_id: DEMO_ACADEMY, event_id: ev.id, profile_id: guardian.profile_id, player_id: guardian.player_id, status: 'yes' }, { onConflict: 'event_id,profile_id,player_id' })
     error ? ok(`an answer to a called-off game is refused: "${error.message.slice(0, 90)}"`) : bad('a parent answered a game that was called off')
   } else ok('(the demo parent has no password here — the called-off check is in the simulation)')
 }

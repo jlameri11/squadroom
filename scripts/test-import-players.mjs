@@ -26,7 +26,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SEASON = 'TESTIMP-2027'
 const TAG = 'TESTIMP'
 
@@ -64,21 +64,21 @@ async function clean() {
   const { data: made } = await admin
     .from('players')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('full_name', `${TAG}%`)
   for (const p of made ?? []) {
     await admin.from('squad_numbers').delete().eq('player_id', p.id)
     await admin.from('event_attendance').delete().eq('player_id', p.id)
   }
-  await admin.from('squad_numbers').delete().eq('academy_id', NRIFA).eq('season', SEASON)
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', `${TAG}%`)
-  await admin.from('teams').delete().eq('academy_id', NRIFA).eq('name', `${TAG} Squad`)
+  await admin.from('squad_numbers').delete().eq('academy_id', DEMO_ACADEMY).eq('season', SEASON)
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', `${TAG}%`)
+  await admin.from('teams').delete().eq('academy_id', DEMO_ACADEMY).eq('name', `${TAG} Squad`)
 }
 await clean()
 
 const { data: team } = await admin
   .from('teams')
-  .insert({ academy_id: NRIFA, name: `${TAG} Squad`, age_group: 'U11', season: SEASON })
+  .insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Squad`, age_group: 'U11', season: SEASON })
   .select('id')
   .single()
 
@@ -96,7 +96,7 @@ const FIRST_EXPORT = [
 head('1. A parent cannot import a roster')
 {
   const { error } = await parent.client.rpc('import_players', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: team.id,
     p_rows: [{ full_name: `${TAG} Intruder`, dob: '2016-01-01' }],
     p_season: SEASON,
@@ -107,7 +107,7 @@ head('1. A parent cannot import a roster')
 head('2. The first import')
 {
   const { data, error } = await coach.client.rpc('import_players', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: team.id,
     p_rows: FIRST_EXPORT,
     p_season: SEASON,
@@ -133,7 +133,7 @@ head('2. The first import')
   const { data: rows } = await admin
     .from('players')
     .select('full_name, preferred_name, ff_number, school, team_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('full_name', `${TAG}%`)
   rows.length === 4 ? ok('4 on the roster') : bad(`${rows.length} on the roster`)
   rows.every((r) => r.team_id === team.id) ? ok('all in the squad') : bad('some have no team')
@@ -146,7 +146,7 @@ head('3. Re-importing the same file creates nothing')
 {
   // The whole point. A club exports again after adding players.
   const { data, error } = await coach.client.rpc('import_players', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: team.id,
     p_rows: FIRST_EXPORT,
     p_season: SEASON,
@@ -160,7 +160,7 @@ head('3. Re-importing the same file creates nothing')
   const { count } = await admin
     .from('players')
     .select('id', { count: 'exact', head: true })
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('full_name', `${TAG}%`)
   count === 4 ? ok('still 4 children, not 8') : bad(`${count} children after re-import`)
 }
@@ -172,7 +172,7 @@ head("4. A coach's edits survive the next export")
   const { data: cara } = await admin
     .from('players')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('full_name', `${TAG} Cara%`)
     .single()
   await admin
@@ -181,7 +181,7 @@ head("4. A coach's edits survive the next export")
     .eq('id', cara.id)
 
   await coach.client.rpc('import_players', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: team.id,
     p_rows: FIRST_EXPORT,
     p_season: SEASON,
@@ -204,7 +204,7 @@ head("4. A coach's edits survive the next export")
 head('5. A date read the wrong way round is caught')
 {
   const { data } = await coach.client.rpc('import_players', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: team.id,
     // 2040 is what you get reading a two-digit year wrongly, and a child born
     // in the future is worth stopping on rather than importing.
@@ -221,12 +221,12 @@ head('6. A clashing shirt number costs one row, not the import')
   const { data: taken } = await admin
     .from('squad_numbers')
     .select('number')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('season', SEASON)
     .limit(1)
     .single()
   const { data, error } = await coach.client.rpc('import_players', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: team.id,
     p_rows: [
       { full_name: `${TAG} Gina Hall`, dob: '2016-05-05', squad_number: String(taken.number) },
@@ -251,7 +251,7 @@ head('7. No guardian is ever imported')
   // parent phone numbers is that upload wearing a different hat. Asserted so
   // that nobody adds it later without reading why.
   const { data } = await coach.client.rpc('import_players', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: team.id,
     p_rows: [
       {
@@ -268,7 +268,7 @@ head('7. No guardian is ever imported')
   const { data: child } = await admin
     .from('players')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('full_name', `${TAG} Ivy%`)
     .single()
   const { count: guardians } = await admin
@@ -296,7 +296,7 @@ head('8. An outsider cannot import into this academy')
   const { data: u } = await admin.auth.admin.getUserById(ravens.profile_id)
   const outsider = await sess(u.user.email)
   const { error } = await outsider.client.rpc('import_players', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: team.id,
     p_rows: [{ full_name: `${TAG} Hijack`, dob: '2016-01-01' }],
   })

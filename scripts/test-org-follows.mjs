@@ -6,15 +6,15 @@
 // Members, Invites, the roster importer, Scan, the Admin hub or their own
 // Payments and got whichever sorted first. A throwaway organisation that
 // sorts before everything ("AAA …") with Joey as its owner makes the old
-// behaviour visible: with NRIFA Football Academy remembered in the browser,
-// every page must show NRIFA Football Academy; switched, every page must
+// behaviour visible: with Demo Academy remembered in the browser,
+// every page must show Demo Academy; switched, every page must
 // follow; a remembered id that is not theirs falls back and is corrected.
 //
 // In the lean app (the app since 1 Dec 2026) the Admin hub is gone: the old
 // /admin address shows More, which carries the organisation it is showing
 // (`data-org`) but no "Running <club>" line. The club's name is said on
 // Home's top bar, so that is where "which club am I running" is read.
-// The owner is NRIFA's demo owner (head@squadroom-demo.test) with a
+// The owner is the Demo Academy's demo owner (head@squadroom-demo.test) with a
 // throwaway second organisation — never Joey's own account.
 import { createClient } from '@supabase/supabase-js'
 import puppeteer from 'puppeteer-core'
@@ -30,7 +30,7 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const OWNER_EMAIL = 'head@squadroom-demo.test'
 const TAG = 'ORGFOLLOW'
@@ -93,31 +93,31 @@ async function open(path, remembered, waitFor = null) {
 }
 
 try {
-  head('1. NRIFA Football Academy remembered: every page shows it, none shows the organisation that sorts first')
+  head('1. Demo Academy remembered: every page shows it, none shows the organisation that sorts first')
   for (const p of PAGES) {
-    const s = await open(p.path, NRIFA)
-    const attrOk = p.noAttr ? true : s.org === NRIFA
+    const s = await open(p.path, DEMO_ACADEMY)
+    const attrOk = p.noAttr ? true : s.org === DEMO_ACADEMY
     const textOk = !s.text.includes(AAA_NAME)
-    const named = s.text.includes('NRIFA Football Academy')
-    attrOk && textOk && (p.noAttr ? named || true : true) ? ok(`${p.label}: ${p.noAttr ? (named ? 'NRIFA Football Academy named' : 'nothing of the other organisation') : 'NRIFA Football Academy'}`) : bad(`${p.label}: data-org ${s.org}, mentions AAA ${!textOk} — ${s.text.slice(0, 140)}`)
+    const named = s.text.includes('Demo Academy')
+    attrOk && textOk && (p.noAttr ? named || true : true) ? ok(`${p.label}: ${p.noAttr ? (named ? 'Demo Academy named' : 'nothing of the other organisation') : 'Demo Academy'}`) : bad(`${p.label}: data-org ${s.org}, mentions AAA ${!textOk} — ${s.text.slice(0, 140)}`)
   }
 
   head('2. Switched to the new organisation: the pages follow')
   for (const p of PAGES.filter((x) => !x.noAttr)) {
     const s = await open(p.path, aaa.id)
-    s.org === aaa.id && !s.text.includes('NRIFA Football Academy') ? ok(`${p.label}: ${AAA_NAME}`) : bad(`${p.label}: data-org ${s.org} — ${s.text.slice(0, 140)}`)
+    s.org === aaa.id && !s.text.includes('Demo Academy') ? ok(`${p.label}: ${AAA_NAME}`) : bad(`${p.label}: data-org ${s.org} — ${s.text.slice(0, 140)}`)
   }
   const hub = await open('/admin', aaa.id)
   hub.shell === 'lean' && hub.more && hub.org === aaa.id ? ok('the old Admin address is More in the lean app, for the organisation showing') : bad(`/admin: ${hub.shell}, More ${hub.more}, data-org ${hub.org} — ${hub.text.slice(0, 120)}`)
   // Which club it is running is said on Home's top bar now (the hub's "Running <club>" line went with the hub).
   const homeAaa = await open('/', aaa.id, '[data-simple-home]')
-  homeAaa.home === 'owner' && homeAaa.bar.includes(AAA_NAME) && !homeAaa.text.includes('NRIFA Football Academy') ? ok(`Home says which club it is running: "${homeAaa.bar.slice(0, 60)}"`) : bad(`Home for the new organisation: ${homeAaa.home} — bar "${homeAaa.bar.slice(0, 120)}"`)
-  const homeNrifa = await open('/', NRIFA, '[data-simple-home]')
-  homeNrifa.bar.includes('NRIFA Football Academy') && !homeNrifa.text.includes(AAA_NAME) ? ok('and NRIFA Football Academy when that is the one remembered') : bad(`Home for NRIFA: bar "${homeNrifa.bar.slice(0, 120)}"`)
+  homeAaa.home === 'owner' && homeAaa.bar.includes(AAA_NAME) && !homeAaa.text.includes('Demo Academy') ? ok(`Home says which club it is running: "${homeAaa.bar.slice(0, 60)}"`) : bad(`Home for the new organisation: ${homeAaa.home} — bar "${homeAaa.bar.slice(0, 120)}"`)
+  const homeNrifa = await open('/', DEMO_ACADEMY, '[data-simple-home]')
+  homeNrifa.bar.includes('Demo Academy') && !homeNrifa.text.includes(AAA_NAME) ? ok('and Demo Academy when that is the one remembered') : bad(`Home for DEMO_ACADEMY: bar "${homeNrifa.bar.slice(0, 120)}"`)
 
   head("3. A remembered organisation that is not this person's: fall back, and correct the memory")
   const s = await open('/admin/payments', RAVENS)
-  s.org && s.org !== RAVENS ? ok(`Admin → Payments fell back to one of theirs (${s.org === NRIFA ? 'NRIFA Football Academy' : s.org === aaa.id ? AAA_NAME : s.org})`) : bad(`fallback: data-org ${s.org}`)
+  s.org && s.org !== RAVENS ? ok(`Admin → Payments fell back to one of theirs (${s.org === DEMO_ACADEMY ? 'Demo Academy' : s.org === aaa.id ? AAA_NAME : s.org})`) : bad(`fallback: data-org ${s.org}`)
   s.stored === s.org ? ok('and the browser now remembers the organisation actually shown') : bad(`stored ${s.stored} vs shown ${s.org}`)
 
   head('4. Nothing remembered: the first of theirs, by name')

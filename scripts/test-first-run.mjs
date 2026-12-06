@@ -2,7 +2,7 @@
 //
 // The first five minutes of a brand-new club, which nothing else covers.
 //
-// Every other test runs against NRIFA, which has three seasons of data in it.
+// Every other test runs against DEMO_ACADEMY, which has three seasons of data in it.
 // A prospect being shown "and here is how you start your own club" sees
 // something quite different: every screen empty, every list at zero. That is
 // the state most likely to look broken, and the one nobody ever looks at.
@@ -216,7 +216,7 @@ try {
   }
 
   head('5. And the club they founded is theirs alone')
-  // Checked against an ORDINARY club owner, not NRIFA's.
+  // Checked against an ORDINARY club owner, not the Demo Academy's.
   //
   // The first version used Joey, on the reasoning that he is the most
   // privileged person in the demo data — which is exactly why he was the

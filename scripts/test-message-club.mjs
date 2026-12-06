@@ -2,7 +2,7 @@
 //   (needs the app running — npm run dev, or serve:test; SHOTS=1 saves the
 //   screens at 375px, light and dark, in .shots/)
 //
-// Message the club (Big Club Mode item 4; 0243). On squadroom-dev, at NRIFA:
+// Message the club (Big Club Mode item 4; 0243). On squadroom-dev, at DEMO_ACADEMY:
 // the Head of academy sees "This will reach N people" and sends to the
 // whole club, pinned; the worker tells everyone in a batch; Sam finds it
 // in Club messages (unread, then read on opening); the sender sees "Seen by
@@ -27,7 +27,7 @@ const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const HANA_PARENT = '00000000-0000-0000-0000-0000000000b4'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const TAG = 'TEST:: message the club'
@@ -51,10 +51,10 @@ if (!owner || !sam || !hana || !marcus) {
 }
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const { data: clearancesBefore } = await admin.from('staff_clearances').select('profile_id').eq('academy_id', NRIFA).in('profile_id', [HANA_PARENT, MARCUS])
+const { data: clearancesBefore } = await admin.from('staff_clearances').select('profile_id').eq('academy_id', DEMO_ACADEMY).in('profile_id', [HANA_PARENT, MARCUS])
 const hadClearance = new Set((clearancesBefore ?? []).map((c) => c.profile_id))
 for (const pid of [HANA_PARENT, MARCUS]) {
-  if (!hadClearance.has(pid)) await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: pid, kind: 'wwcc', number: `TEST-MSG-${pid.slice(-2)}`, outcome: 'cleared', expires_on: new Date(Date.now() + 300 * 864e5).toISOString().slice(0, 10), verified_by: owner.session.user.id })
+  if (!hadClearance.has(pid)) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: pid, kind: 'wwcc', number: `TEST-MSG-${pid.slice(-2)}`, outcome: 'cleared', expires_on: new Date(Date.now() + 300 * 864e5).toISOString().slice(0, 10), verified_by: owner.session.user.id })
 }
 const made = []
 async function tidy() {
@@ -63,9 +63,9 @@ async function tidy() {
     await admin.from('notification_queue').delete().like('dedupe_key', `clubreping:${id}:%`)
     await admin.from('club_messages').delete().eq('id', id)
   }
-  const { data: roles } = await admin.from('club_roles').select('id').eq('academy_id', NRIFA).in('profile_id', [HANA_PARENT, MARCUS])
+  const { data: roles } = await admin.from('club_roles').select('id').eq('academy_id', DEMO_ACADEMY).in('profile_id', [HANA_PARENT, MARCUS])
   for (const r of roles ?? []) await admin.from('club_roles').delete().eq('id', r.id)
-  for (const pid of [HANA_PARENT, MARCUS]) if (!hadClearance.has(pid)) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', pid)
+  for (const pid of [HANA_PARENT, MARCUS]) if (!hadClearance.has(pid)) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', pid)
 }
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
@@ -75,7 +75,7 @@ async function open(who, path, waitFor) {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
   if (waitFor) await page.waitForSelector(waitFor, { timeout: 20000 }).catch(() => null)
   await sleep(300)
@@ -96,12 +96,12 @@ async function bothThemes(page, name) {
 
 try {
   head('1. The reach, the send, the batch')
-  const { data: preview } = await owner.client.rpc('preview_club_message', { p_academy: NRIFA, p_audience: { kind: 'club' } })
-  const { count: members } = await admin.from('academy_members').select('*', { count: 'exact', head: true }).eq('academy_id', NRIFA).eq('status', 'active')
+  const { data: preview } = await owner.client.rpc('preview_club_message', { p_academy: DEMO_ACADEMY, p_audience: { kind: 'club' } })
+  const { count: members } = await admin.from('academy_members').select('*', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('status', 'active')
   preview?.allowed && preview.count === (members ?? 0) - 1 ? ok(`"This will reach ${preview.count} people" — every member but the sender`) : bad(`preview ${JSON.stringify(preview)} vs members ${members}`)
-  const { error: parentSend } = await sam.client.rpc('send_club_message', { p_academy: NRIFA, p_body: `${TAG} nope`, p_audience: { kind: 'club' } })
+  const { error: parentSend } = await sam.client.rpc('send_club_message', { p_academy: DEMO_ACADEMY, p_body: `${TAG} nope`, p_audience: { kind: 'club' } })
   parentSend?.code === '42501' ? ok('a parent cannot send') : bad(`parent sent: ${parentSend?.message ?? 'allowed'}`)
-  const { data: msgId, error: sendErr } = await owner.client.rpc('send_club_message', { p_academy: NRIFA, p_body: `${TAG} Presentation day is Sunday 14 Dec at the clubhouse, 10 am.`, p_audience: { kind: 'club' }, p_pinned: true })
+  const { data: msgId, error: sendErr } = await owner.client.rpc('send_club_message', { p_academy: DEMO_ACADEMY, p_body: `${TAG} Presentation day is Sunday 14 Dec at the clubhouse, 10 am.`, p_audience: { kind: 'club' }, p_pinned: true })
   if (msgId) made.push(msgId)
   sendErr ? bad(`send: ${sendErr.message}`) : ok('the Head sends to the whole club, pinned — the tap returns at once')
   const { data: row } = await admin.from('club_messages').select('status, recipient_count').eq('id', msgId).single()
@@ -112,7 +112,7 @@ try {
   told === row.recipient_count && after?.status === 'sent' && queued === row.recipient_count ? ok(`the worker told ${told} people in one pass and marked it sent`) : bad(`worker ${told}, status ${after?.status}, queued ${queued}`)
 
   head('2. A parent reads it; the sender sees who has')
-  const { data: mine } = await sam.client.rpc('my_club_messages', { p_academy: NRIFA })
+  const { data: mine } = await sam.client.rpc('my_club_messages', { p_academy: DEMO_ACADEMY })
   const got = (mine ?? []).find((m) => m.id === msgId)
   got && got.pinned && !got.seen_at ? ok("it is in Sam's Club messages, pinned, unread") : bad(`sam's list: ${JSON.stringify(mine).slice(0, 160)}`)
   {
@@ -132,7 +132,7 @@ try {
     seenRow?.seen_at ? ok('and the database has it seen') : bad('seen_at never landed')
     await context.close()
   }
-  const { data: sentList } = await owner.client.rpc('club_messages_sent', { p_academy: NRIFA })
+  const { data: sentList } = await owner.client.rpc('club_messages_sent', { p_academy: DEMO_ACADEMY })
   const sentRow = (sentList ?? []).find((m) => m.id === msgId)
   sentRow?.seen === 1 ? ok(`the sender sees "Seen by 1 of ${sentRow.recipients}"`) : bad(`sent row: ${JSON.stringify(sentRow)}`)
   const { data: repinged } = await owner.client.rpc('reping_club_message', { p_message: msgId })
@@ -148,15 +148,15 @@ try {
   }
 
   head('3. Each role its own audience')
-  await owner.client.rpc('grant_club_role', { p_academy: NRIFA, p_profile: HANA_PARENT, p_role: 'treasurer' })
-  const { data: tClub } = await hana.client.rpc('preview_club_message', { p_academy: NRIFA, p_audience: { kind: 'club' } })
-  const { data: tUnpaid } = await hana.client.rpc('preview_club_message', { p_academy: NRIFA, p_audience: { kind: 'unpaid' } })
+  await owner.client.rpc('grant_club_role', { p_academy: DEMO_ACADEMY, p_profile: HANA_PARENT, p_role: 'treasurer' })
+  const { data: tClub } = await hana.client.rpc('preview_club_message', { p_academy: DEMO_ACADEMY, p_audience: { kind: 'club' } })
+  const { data: tUnpaid } = await hana.client.rpc('preview_club_message', { p_academy: DEMO_ACADEMY, p_audience: { kind: 'unpaid' } })
   !tClub?.allowed && tUnpaid?.allowed ? ok(`the Treasurer may message the unpaid (${tUnpaid.count}) and not the whole club`) : bad(`treasurer: club ${JSON.stringify(tClub)}, unpaid ${JSON.stringify(tUnpaid)}`)
-  await owner.client.rpc('grant_club_role', { p_academy: NRIFA, p_profile: MARCUS, p_role: 'coordinator', p_scope_kind: 'age_group', p_age_group: 'U8' })
-  const { data: cU8 } = await marcus.client.rpc('preview_club_message', { p_academy: NRIFA, p_audience: { kind: 'age_groups', age_groups: ['U8'] } })
-  const { data: cU12 } = await marcus.client.rpc('preview_club_message', { p_academy: NRIFA, p_audience: { kind: 'age_groups', age_groups: ['U12'] } })
+  await owner.client.rpc('grant_club_role', { p_academy: DEMO_ACADEMY, p_profile: MARCUS, p_role: 'coordinator', p_scope_kind: 'age_group', p_age_group: 'U8' })
+  const { data: cU8 } = await marcus.client.rpc('preview_club_message', { p_academy: DEMO_ACADEMY, p_audience: { kind: 'age_groups', age_groups: ['U8'] } })
+  const { data: cU12 } = await marcus.client.rpc('preview_club_message', { p_academy: DEMO_ACADEMY, p_audience: { kind: 'age_groups', age_groups: ['U12'] } })
   cU8?.allowed && cU8.count >= 1 && !cU12?.allowed ? ok(`the U8 coordinator reaches U8 (${cU8.count}) and not U12`) : bad(`coordinator: U8 ${JSON.stringify(cU8)}, U12 ${JSON.stringify(cU12)}`)
-  const { data: staffMsg } = await owner.client.rpc('send_club_message', { p_academy: NRIFA, p_body: `${TAG} staff only: keys are in the canteen`, p_audience: { kind: 'staff' } })
+  const { data: staffMsg } = await owner.client.rpc('send_club_message', { p_academy: DEMO_ACADEMY, p_body: `${TAG} staff only: keys are in the canteen`, p_audience: { kind: 'staff' } })
   if (staffMsg) made.push(staffMsg)
   const { data: samStaff } = await sam.client.from('club_messages').select('id').eq('id', staffMsg)
   ;(samStaff ?? []).length === 0 ? ok('a staff-only message is not a parent\'s to read') : bad('a parent read a staff message')

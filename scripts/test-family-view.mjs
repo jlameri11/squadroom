@@ -27,7 +27,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const LEO = '00000000-0000-0000-0000-0000000e0001'
 const ZOE = '00000000-0000-0000-0000-0000000e0006'
 const ARJUN = '00000000-0000-0000-0000-0000000e0002'
@@ -63,7 +63,7 @@ const owner = await sess('joeylameri@outlook.com')
 const sam = await sess('p61400000011@squadroom.invalid')
 
 const children = async (who) => {
-  const { data, error } = await who.client.rpc('home_screen', { p_academy: NRIFA })
+  const { data, error } = await who.client.rpc('home_screen', { p_academy: DEMO_ACADEMY })
   if (error) throw new Error(error.message)
   return data?.children ?? []
 }
@@ -97,7 +97,7 @@ head('2. Somebody with no children gets an empty list, not the roster')
   const { count } = await admin
     .from('players')
     .select('id', { count: 'exact', head: true })
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
 
   theirs.length === 0
     ? ok(`the owner of a ${count}-player academy gets 0 children`)
@@ -110,7 +110,7 @@ head('3. The owner of the academy, who is also a parent, gets ONE child')
   // return it" — true about the roster screen and wrong about this one. Set
   // up, asserted, torn down, because no seeded person is both.
   const { error: linkError } = await admin.from('player_guardians').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     player_id: ARJUN,
     profile_id: owner.id,
     relationship: 'parent',
@@ -142,7 +142,7 @@ head('4. A child in another academy is not in this list')
   const { data: other } = await admin
     .from('players')
     .select('id, academy_id')
-    .neq('academy_id', NRIFA)
+    .neq('academy_id', DEMO_ACADEMY)
     .limit(1)
     .maybeSingle()
 
@@ -161,7 +161,7 @@ head('4. A child in another academy is not in this list')
     } else {
       const mine = await children(sam)
       mine.some((c) => c.id === other.id)
-        ? bad("another academy's child appeared in the NRIFA list")
+        ? bad("another academy's child appeared in the Demo Academy list")
         : ok(`${mine.length} children — the other academy's child stayed there`)
       await admin
         .from('player_guardians')
@@ -177,7 +177,7 @@ head('5. Nothing else on the home screen moved')
   // 0114 replaced home_screen, and 0071 replaced a function like this one and
   // silently dropped a column for three weeks. Cheap to check, expensive to
   // miss.
-  const { data } = await sam.client.rpc('home_screen', { p_academy: NRIFA })
+  const { data } = await sam.client.rpc('home_screen', { p_academy: DEMO_ACADEMY })
   const want = [
     'profile',
     'academy',

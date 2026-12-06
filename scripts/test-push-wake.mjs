@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
-const NRIFA='00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001'
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 
 const { data: who } = await admin.from('profiles').select('id').limit(1).single()
@@ -10,7 +10,7 @@ const { data: who } = await admin.from('profiles').select('id').limit(1).single(
 async function enqueue(key, scheduledFor) {
   await admin.from('notification_queue').delete().eq('dedupe_key', key)
   const { data, error } = await admin.from('notification_queue').insert({
-    academy_id: NRIFA, profile_id: who.id, kind: 'announcement',
+    academy_id: DEMO_ACADEMY, profile_id: who.id, kind: 'announcement',
     title: 'wake probe', body: 'probe', url: '/', scheduled_for: scheduledFor,
     dedupe_key: key,
   }).select('id').single()
@@ -139,7 +139,7 @@ woke === 0
 head('4. A burst of notifications wakes it once, not once per row')
 const burstBefore = newest(await netCalls())
 const rows = Array.from({length: 40}, (_, i) => ({
-  academy_id: NRIFA, profile_id: who.id, kind: 'announcement',
+  academy_id: DEMO_ACADEMY, profile_id: who.id, kind: 'announcement',
   title: 'burst', body: 'b', url: '/', scheduled_for: new Date().toISOString(),
   dedupe_key: `wake-burst-${i}`,
 }))

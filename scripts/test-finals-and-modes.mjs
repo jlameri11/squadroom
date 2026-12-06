@@ -5,7 +5,7 @@ const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
 const SPL_ORG='00000000-0000-0000-0000-0000000a0003'
-const NRIFA='00000000-0000-0000-0000-0000000a0001', RAVENS='00000000-0000-0000-0000-0000000a0002'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001', RAVENS='00000000-0000-0000-0000-0000000a0002'
 
 async function sess(email){
   const { data:l } = await admin.auth.admin.generateLink({type:'magiclink', email})
@@ -98,7 +98,7 @@ const { data: league } = await spl.client.from('competitions').insert({
   organiser_id: SPL_ORG, name:'Dribl League', type:'season', season:'2026', mode:'comms_only',
 }).select('id').single()
 await admin.from('competition_clubs').insert([
-  { competition_id: league.id, academy_id: NRIFA, status:'active' },
+  { competition_id: league.id, academy_id: DEMO_ACADEMY, status:'active' },
   { competition_id: league.id, academy_id: RAVENS, status:'active' },
 ])
 

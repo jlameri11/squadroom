@@ -14,7 +14,7 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'   // the platform admin, in the seed
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 
@@ -35,7 +35,7 @@ const tidy = async () => {
 await tidy()
 
 head('1. A parent asks')
-const { data: reqId, error: oe } = await parent.rpc('open_support_request', { p_subject: 'TEST:: push not arriving', p_body: 'I get no push for U8 announcements since Sunday.', p_academy: NRIFA })
+const { data: reqId, error: oe } = await parent.rpc('open_support_request', { p_subject: 'TEST:: push not arriving', p_body: 'I get no push for U8 announcements since Sunday.', p_academy: DEMO_ACADEMY })
 if (oe) { bad(`open: ${oe.message}`); await tidy(); process.exit(1) }
 ok('a request is opened')
 const { data: mine } = await parent.rpc('support_threads', { p_inbox: false })

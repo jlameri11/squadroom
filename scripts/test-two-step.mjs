@@ -41,7 +41,7 @@ const CLAIM_SLUG = 'twostep-claim-zzz'
 const CLAIM_EMAIL = 'twostep-claimer@squadroom.invalid'
 // At least 32 characters, like the token the wall makes (lib/two-step/device.ts) — a shorter one is replaced.
 const DEVICE = 'test-device-' + randomBytes(16).toString('hex')
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 
 const { error: no0232 } = await admin.from('two_step_passes').select('session_id').limit(1)
 if (no0232) {
@@ -283,9 +283,9 @@ try {
 
   head('6. A club from before the rule: its owner is reminded the switch is theirs, and nothing is pressed')
   {
-    // Read only, and by the service role: nobody is signed in as NRIFA's owner.
-    const { data: nrifa } = await admin.from('academies').select('two_step_required').eq('id', NRIFA).single()
-    nrifa?.two_step_required === false ? ok('NRIFA, here before the rule, does not require it yet') : bad(`NRIFA two_step_required: ${JSON.stringify(nrifa)}`)
+    // Read only, and by the service role: nobody is signed in as the Demo Academy's owner.
+    const { data: nrifa } = await admin.from('academies').select('two_step_required').eq('id', DEMO_ACADEMY).single()
+    nrifa?.two_step_required === false ? ok('DEMO_ACADEMY, here before the rule, does not require it yet') : bad(`Demo Academy two_step_required: ${JSON.stringify(nrifa)}`)
     // The look is taken on a throwaway club in the same state — made by hand
     // as not requiring it, like a club from before 9 Nov — with a throwaway
     // owner, so no real owner's account is opened by a test.

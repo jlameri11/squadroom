@@ -3,7 +3,7 @@
 // M9 ACCEPTANCE: a simulated SPL season, end to end, without Dribl.
 //
 // Six age groups, eight clubs, a round-robin draw on real venues. A league
-// official, two club managers (NRIFA and Ravens), a referee and a parent.
+// official, two club managers (Demo Academy and Ravens), a referee and a parent.
 // A referee is appointed and checks in. Both sides sheet, confirm, score;
 // a red card suspends a player and blocks them from next week's sheet. A
 // washout postpones a round and every affected family is told why; one
@@ -27,7 +27,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n\x1b[1m${m}\x1b[0m`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
@@ -99,7 +99,7 @@ let comp
   comp = c
   await admin.from('venues').insert([{ academy_id: SPL, name: `${TAG} Nolan Reserve`, address: 'Nolan Reserve, North Manly' }, { academy_id: SPL, name: `${TAG} ELS Hall`, address: 'ELS Hall Park, North Ryde' }])
   await admin.from('competition_clubs').insert([
-    { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
+    { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() },
     { competition_id: comp.id, academy_id: RAVENS, status: 'active', joined_at: new Date().toISOString() },
   ])
   for (const d of DIVISIONS) {
@@ -108,12 +108,12 @@ let comp
   }
   const rows = []
   for (const d of DIVISIONS) {
-    rows.push({ competition_id: comp.id, academy_id: NRIFA, team_id: d === 'U8' ? U8 : null, display_name: `NRIFA ${d}`, division: d })
+    rows.push({ competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: d === 'U8' ? U8 : null, display_name: `DEMO_ACADEMY ${d}`, division: d })
     rows.push({ competition_id: comp.id, academy_id: RAVENS, team_id: d === 'U8' ? RAVENS_U8 : null, display_name: `Ravens ${d}`, division: d })
     for (const club of CLUBS) rows.push({ competition_id: comp.id, display_name: `${club} ${d}`, division: d })
   }
   const { error: ee } = await admin.from('competition_entries').insert(rows)
-  ee ? bad(`entries: ${ee.message}`) : ok('48 entries: NRIFA, Ravens and six visiting clubs in every division')
+  ee ? bad(`entries: ${ee.message}`) : ok('48 entries: DEMO_ACADEMY, Ravens and six visiting clubs in every division')
   await official.rpc('set_referee_fee', { p_competition: comp.id, p_role: 'referee', p_fee_cents: 4500 })
   await official.rpc('grant_league_role', { p_competition: comp.id, p_profile: offUser.user.id, p_role: 'competition_manager' })
 }
@@ -135,41 +135,41 @@ let round1, round2
   }
   total === 168 ? ok('168 games: 7 rounds of 4 in each of 6 divisions') : bad(`${total} games drawn`)
   const { data: sheet } = await nrifa.rpc('competition_run_sheet', { p_competition: comp.id, p_division: 'U8' })
-  const home = sheet.filter((f) => f.home_name === 'NRIFA U8').length
-  const away = sheet.filter((f) => f.away_name === 'NRIFA U8').length
-  home > 0 && away > 0 && home + away === 7 ? ok(`NRIFA U8 plays ${home} at home and ${away} away`) : bad(`home ${home}, away ${away}`)
+  const home = sheet.filter((f) => f.home_name === 'Demo U8').length
+  const away = sheet.filter((f) => f.away_name === 'Demo U8').length
+  home > 0 && away > 0 && home + away === 7 ? ok(`Demo U8 plays ${home} at home and ${away} away`) : bad(`home ${home}, away ${away}`)
   const r1 = sheet.filter((f) => f.round === 'Round 1')
   const r2 = sheet.filter((f) => f.round === 'Round 2')
   round1 = r1
   round2 = r2
   new Set(r1.map((f) => f.starts_at.slice(0, 10))).size === 1 && r2[0].starts_at.slice(0, 10) > r1[0].starts_at.slice(0, 10) ? ok('round 1 on one Saturday, round 2 the next') : bad('rounds are not weekly')
-  const { count } = await admin.from('events').select('id', { count: 'exact', head: true }).eq('competition_id', comp.id).eq('academy_id', NRIFA)
-  count >= 7 ? ok(`${count} games mirrored into NRIFA's calendar for the families`) : bad(`mirrored events: ${count}`)
+  const { count } = await admin.from('events').select('id', { count: 'exact', head: true }).eq('competition_id', comp.id).eq('academy_id', DEMO_ACADEMY)
+  count >= 7 ? ok(`${count} games mirrored into the Demo Academy's calendar for the families`) : bad(`mirrored events: ${count}`)
 }
 
-head('3. A referee joins the pool and is appointed to NRIFA v Ravens')
+head('3. A referee joins the pool and is appointed to Demo Academy v Ravens')
 let game, nrifaEntry, ravensEntry, poolId, apptId
 {
-  game = round1.find((f) => [f.home_name, f.away_name].includes('NRIFA U8') && [f.home_name, f.away_name].includes('Ravens U8'))
-    ?? round2.find((f) => [f.home_name, f.away_name].includes('NRIFA U8') && [f.home_name, f.away_name].includes('Ravens U8'))
+  game = round1.find((f) => [f.home_name, f.away_name].includes('Demo U8') && [f.home_name, f.away_name].includes('Ravens U8'))
+    ?? round2.find((f) => [f.home_name, f.away_name].includes('Demo U8') && [f.home_name, f.away_name].includes('Ravens U8'))
   if (!game) {
     const { data: any } = await admin.from('fixtures').select('id').eq('competition_id', comp.id).eq('division', 'U8').limit(1).single()
     // Force the pairing: the draw's rotation may put them in a later round.
-    const n = (await admin.from('competition_entries').select('id').eq('competition_id', comp.id).eq('display_name', 'NRIFA U8').single()).data.id
+    const n = (await admin.from('competition_entries').select('id').eq('competition_id', comp.id).eq('display_name', 'Demo U8').single()).data.id
     const r = (await admin.from('competition_entries').select('id').eq('competition_id', comp.id).eq('display_name', 'Ravens U8').single()).data.id
     await admin.from('fixtures').update({ home_entry_id: n, away_entry_id: r }).eq('id', any.id)
     game = (await nrifa.rpc('competition_run_sheet', { p_competition: comp.id, p_division: 'U8' })).data.find((f) => f.fixture_id === any.id)
   }
-  // The draw's rotation sometimes puts NRIFA v Ravens in round 2 (it follows the entries' ids). The game
+  // The draw's rotation sometimes puts Demo Academy v Ravens in round 2 (it follows the entries' ids). The game
   // played here must not be in the round that section 6 washes out — a played game is not called off or
   // moved, and its family hears nothing — so the washout takes round 3 then.
   if (round2.some((f) => f.fixture_id === game.fixture_id)) {
     const { data: again } = await nrifa.rpc('competition_run_sheet', { p_competition: comp.id, p_division: 'U8' })
     round2 = again.filter((f) => f.round === 'Round 3')
-    console.log('  … NRIFA v Ravens fell in round 2: the washout below is round 3')
+    console.log('  … Demo Academy v Ravens fell in round 2: the washout below is round 3')
   }
-  nrifaEntry = game.home_name === 'NRIFA U8' ? game.home_entry_id : game.away_entry_id
-  ravensEntry = game.home_name === 'NRIFA U8' ? game.away_entry_id : game.home_entry_id
+  nrifaEntry = game.home_name === 'Demo U8' ? game.home_entry_id : game.away_entry_id
+  ravensEntry = game.home_name === 'Demo U8' ? game.away_entry_id : game.home_entry_id
   // Kick-off was half an hour ago, so check-in and the report are open.
   await admin.from('fixtures').update({ starts_at: new Date(Date.now() - 30 * 60_000).toISOString() }).eq('id', game.fixture_id)
   const { data: pid } = await official.rpc('add_referee', { p_competition: comp.id, p_full_name: `Pat Whistle ${TAG}`, p_grade: 'Level 3', p_profile: refUser.user.id })
@@ -204,14 +204,14 @@ let redCarded
   const { error: c2 } = await nrifa.rpc('confirm_match_sheet', { p_fixture: game.fixture_id, p_entry: ravensEntry })
   c1 || c2 ? bad(`confirm: ${c1?.message ?? c2?.message}`) : ok("each confirms the other's")
   await admin.from('fixtures').update({ starts_at: new Date(Date.now() - 30 * 60_000).toISOString() }).eq('id', game.fixture_id)
-  // (NRIFA's owner also runs the SPL, so for them the lock does not apply —
+  // (the Demo Academy's owner also runs the SPL, so for them the lock does not apply —
   // test-sheet-rules proves the refusal with a coach who only coaches.)
   const { data: lockedView } = await ravens.rpc('match_sheet_view', { p_fixture: game.fixture_id })
   lockedView?.fixture?.locked === true ? ok('after kick-off the sheets are locked (L-17)') : bad(`locked: ${lockedView?.fixture?.locked}`)
   redCarded = nsq[1].player_id
   const { error: g } = await nrifa.rpc('record_match_event', { p_fixture: game.fixture_id, p_entry: nrifaEntry, p_kind: 'goal', p_player: nsq[0].player_id, p_minute: 12 })
   const { error: r } = await ravens.rpc('record_match_event', { p_fixture: game.fixture_id, p_entry: nrifaEntry, p_kind: 'red', p_player: redCarded, p_minute: 33, p_note: 'violent conduct' })
-  g || r ? bad(`events: ${g?.message ?? r?.message}`) : ok('a goal for NRIFA; a NRIFA player is sent off')
+  g || r ? bad(`events: ${g?.message ?? r?.message}`) : ok('a goal for DEMO_ACADEMY; a Demo Academy player is sent off')
   const { error: e1 } = await nrifa.rpc('enter_sheet_score', { p_fixture: game.fixture_id, p_entry: nrifaEntry, p_ours: 1, p_theirs: 0 })
   const { error: e2 } = await ravens.rpc('enter_sheet_score', { p_fixture: game.fixture_id, p_entry: ravensEntry, p_ours: 0, p_theirs: 1 })
   e1 || e2 ? bad(`scores: ${e1?.message ?? e2?.message}`) : ok('both enter 1–0')
@@ -223,12 +223,12 @@ let redCarded
   rep ? bad(`report: ${rep.message}`) : ok("the referee's report is in")
 }
 
-head("5. Next week: the suspended player cannot be on NRIFA's sheet")
+head("5. Next week: the suspended player cannot be on the Demo Academy's sheet")
 let nextGame
 {
   const { data: sheet } = await nrifa.rpc('competition_run_sheet', { p_competition: comp.id, p_division: 'U8' })
-  nextGame = sheet.find((f) => f.fixture_id !== game.fixture_id && f.status === 'scheduled' && [f.home_name, f.away_name].includes('NRIFA U8'))
-  const nrifaNext = nextGame.home_name === 'NRIFA U8' ? nextGame.home_entry_id : nextGame.away_entry_id
+  nextGame = sheet.find((f) => f.fixture_id !== game.fixture_id && f.status === 'scheduled' && [f.home_name, f.away_name].includes('Demo U8'))
+  const nrifaNext = nextGame.home_name === 'Demo U8' ? nextGame.home_entry_id : nextGame.away_entry_id
   const { data: nsq } = await admin.from('entry_squads').select('player_id').eq('entry_id', nrifaNext)
   const withBanned = nsq.slice(0, 9).map((x, i) => ({ player_id: x.player_id, number: i + 1, starting: true }))
   if (!withBanned.some((p) => p.player_id === redCarded)) withBanned[0] = { player_id: redCarded, number: 1, starting: true }
@@ -242,7 +242,7 @@ let nextGame
 head('6. A washout: round 2 is called off, every family hears why, one game is rescheduled')
 {
   const r2date = new Date(round2[0].starts_at).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' })
-  const { data: evBefore } = await admin.from('events').select('id').eq('competition_id', comp.id).eq('academy_id', NRIFA)
+  const { data: evBefore } = await admin.from('events').select('id').eq('competition_id', comp.id).eq('academy_id', DEMO_ACADEMY)
   const { data: res, error } = await official.rpc('call_off_fixtures', { p_competition: comp.id, p_date: r2date, p_reason: 'wet_weather', p_cancel: false, p_note: 'Grounds closed by council' })
   error ? bad(`call off: ${error.message}`) : ok(`the official calls off ${r2date}: ${JSON.stringify(res)}`)
   const { count: postponed } = await admin.from('fixtures').select('id', { count: 'exact', head: true }).eq('competition_id', comp.id).eq('status', 'postponed')
@@ -251,10 +251,10 @@ head('6. A washout: round 2 is called off, every family hears why, one game is r
   const { data: pushes } = await admin.from('notification_queue').select('profile_id, body, payload').eq('kind', 'event_cancelled').in('payload->>event_id', evIds)
   const toParent = (pushes ?? []).filter((p) => p.profile_id === PARENT)
   toParent.length >= 1 && /wet|rain|weather|council/i.test(toParent[0].body ?? '') ? ok(`the U8 parent is told: "${toParent[0].body}"`) : bad(`pushes to the parent: ${JSON.stringify(toParent).slice(0, 200)}`)
-  const r2game = round2.find((f) => [f.home_name, f.away_name].includes('NRIFA U8'))
+  const r2game = round2.find((f) => [f.home_name, f.away_name].includes('Demo U8'))
   const newAt = new Date(new Date(round2[0].starts_at).getTime() + 3 * 864e5).toISOString()
   const { error: re } = await official.rpc('reschedule_fixture', { p_fixture: r2game.fixture_id, p_starts_at: newAt, p_venue_label: `${TAG} ELS Hall`, p_field: 'Field 2' })
-  re ? bad(`reschedule: ${re.message}`) : ok("NRIFA's game is rescheduled to the Tuesday at ELS Hall")
+  re ? bad(`reschedule: ${re.message}`) : ok("the Demo Academy's game is rescheduled to the Tuesday at ELS Hall")
   // A postponed game that gets a new time is 'back on' (0064), not merely 'changed'.
   const { data: changed } = await admin.from('notification_queue').select('body, kind').in('kind', ['event_back_on', 'event_changed']).in('payload->>event_id', evIds).eq('profile_id', PARENT)
   const changedRows = changed ?? []
@@ -264,7 +264,7 @@ head('6. A washout: round 2 is called off, every family hears why, one game is r
 head('7. Ladders, then finals seeded from them')
 {
   const { data: ladder } = await nrifa.rpc('competition_ladder', { p_competition: comp.id, p_division: 'U8' })
-  ladder?.[0]?.team_name === 'NRIFA U8' && ladder[0].points === 3 ? ok('NRIFA U8 tops the U8 ladder on 3 points') : bad(JSON.stringify(ladder?.slice(0, 2)))
+  ladder?.[0]?.team_name === 'Demo U8' && ladder[0].points === 3 ? ok('Demo U8 tops the U8 ladder on 3 points') : bad(JSON.stringify(ladder?.slice(0, 2)))
   // The rest of the U8 season, in a hurry: every remaining group game a 2–1 home win.
   await admin.from('fixtures').update({ status: 'final', home_score: 2, away_score: 1 }).eq('competition_id', comp.id).eq('division', 'U8').eq('stage', 'group').in('status', ['scheduled', 'postponed'])
   const finalsAt = new Date(Date.now() + 60 * 864e5).toISOString()

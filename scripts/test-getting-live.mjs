@@ -32,7 +32,7 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const TEAM_A = 'Zz Import A'
@@ -46,9 +46,9 @@ let guardianPlayer = null
 
 async function cleanup() {
   if (guardianPlayer) await admin.from('player_guardians').delete().eq('player_id', guardianPlayer)
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', 'Zz Import %')
-  await admin.from('teams').delete().eq('academy_id', NRIFA).in('name', [TEAM_A, TEAM_B])
-  const { data: left } = await admin.from('import_batches').select('id').eq('academy_id', NRIFA).or(`id.in.(${batches.join(',') || '00000000-0000-0000-0000-000000000000'}),file_name.eq.getting-live.csv`)
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', 'Zz Import %')
+  await admin.from('teams').delete().eq('academy_id', DEMO_ACADEMY).in('name', [TEAM_A, TEAM_B])
+  const { data: left } = await admin.from('import_batches').select('id').eq('academy_id', DEMO_ACADEMY).or(`id.in.(${batches.join(',') || '00000000-0000-0000-0000-000000000000'}),file_name.eq.getting-live.csv`)
   const ids = (left ?? []).map((b) => b.id)
   if (ids.length) {
     await admin.from('activity_log').delete().in('subject_id', ids)
@@ -57,8 +57,8 @@ async function cleanup() {
 }
 await cleanup()
 
-const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // NRIFA's owner
-const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent at NRIFA
+const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // the Demo Academy's owner
+const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent at DEMO_ACADEMY
 const { data: marcusProfile } = await admin.from('profiles').select('phone').eq('id', MARCUS).single()
 const marcus = marcusProfile?.phone ? await signInBoth(admin, `p${String(marcusProfile.phone).replace('+', '')}@squadroom.invalid`) : null
 if (!headOf || !sam) {
@@ -68,7 +68,7 @@ if (!headOf || !sam) {
 
 // Two squads nobody coaches.
 for (const name of [TEAM_A, TEAM_B]) {
-  const { data, error } = await admin.from('teams').insert({ academy_id: NRIFA, name, age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
+  const { data, error } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name, age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
   if (error) { bad(`could not make ${name}: ${error.message}`); await cleanup(); process.exit(1) }
   if (name === TEAM_A) teamA = data.id
   else teamB = data.id
@@ -86,14 +86,14 @@ const rows = (from, to) => {
 try {
   head('1. 1,200 rows, three calls, one batch, a squad per row')
   {
-    const { data: batchId, error } = await headOf.client.rpc('start_import_batch', { p_academy: NRIFA, p_kind: 'players', p_file: 'whole-club.xlsx' })
+    const { data: batchId, error } = await headOf.client.rpc('start_import_batch', { p_academy: DEMO_ACADEMY, p_kind: 'players', p_file: 'whole-club.xlsx' })
     if (error || !batchId) { bad(`start: ${error?.message}`); throw new Error('no batch') }
     batches.push(batchId)
     ok(`a batch starts: ${batchId.slice(0, 8)}…`)
     let created = 0, matched = 0, problems = 0
     const t0 = Date.now()
     for (let at = 0; at < 1200; at += 400) {
-      const { data, error: e } = await headOf.client.rpc('import_players', { p_academy: NRIFA, p_team: null, p_rows: rows(at, at + 400), p_season: null, p_batch: batchId })
+      const { data, error: e } = await headOf.client.rpc('import_players', { p_academy: DEMO_ACADEMY, p_team: null, p_rows: rows(at, at + 400), p_season: null, p_batch: batchId })
       if (e) { bad(`chunk at ${at}: ${e.message}`); break }
       created += data.created; matched += data.matched; problems += (data.problems ?? []).length
     }
@@ -107,15 +107,15 @@ try {
     b && b.rows_sent === 1200 && b.created_players === 1200 && !b.undone_at ? ok('the batch counts 1,200 sent, 1,200 created') : bad(`batch: ${JSON.stringify(b)}`)
 
     // The same rows again: matched, not doubled. A squad from another club: a problem, not a player.
-    const { data: again, error: e2 } = await headOf.client.rpc('start_import_batch', { p_academy: NRIFA, p_kind: 'players', p_file: 'again.xlsx' })
+    const { data: again, error: e2 } = await headOf.client.rpc('start_import_batch', { p_academy: DEMO_ACADEMY, p_kind: 'players', p_file: 'again.xlsx' })
     if (!e2 && again) batches.push(again)
     const stray = ravensTeam ? [{ full_name: 'Zz Import Stray', dob: '2014-02-02', team_id: ravensTeam.id }] : []
-    const { data: r2, error: e3 } = await headOf.client.rpc('import_players', { p_academy: NRIFA, p_team: null, p_rows: [...rows(0, 10), ...stray], p_season: null, p_batch: again })
+    const { data: r2, error: e3 } = await headOf.client.rpc('import_players', { p_academy: DEMO_ACADEMY, p_team: null, p_rows: [...rows(0, 10), ...stray], p_season: null, p_batch: again })
     !e3 && r2.created === 0 && r2.matched === 10 ? ok('the same ten rows again: ten matched, none added') : bad(`again: ${e3?.message ?? JSON.stringify(r2).slice(0, 160)}`)
     if (ravensTeam) {
       ;(r2?.problems ?? []).some((p) => /not in this club/.test(p.problem)) ? ok("a row naming another club's squad is a problem on that row") : bad(`stray: ${JSON.stringify(r2?.problems)}`)
     }
-    const { count: total } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('full_name', 'Zz Import %')
+    const { count: total } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('full_name', 'Zz Import %')
     total === 1200 ? ok('still 1,200 players') : bad(`${total} players`)
     const { data: u2 } = await headOf.client.rpc('undo_import_batch', { p_batch: again })
     u2?.removed === 0 ? ok('undoing the second batch removes nothing — it added nothing') : bad(`undo 2: ${JSON.stringify(u2)}`)
@@ -124,7 +124,7 @@ try {
   head('2. Club health, while two squads have nobody in front of them')
   let clubMode = false
   {
-    const { data: h, error } = await headOf.client.rpc('club_health', { p_academy: NRIFA })
+    const { data: h, error } = await headOf.client.rpc('club_health', { p_academy: DEMO_ACADEMY })
     if (error || !h) bad(`health: ${error?.message ?? 'null'}`)
     else {
       ok(`families: ${h.families.with_family} of ${h.families.players} players (${h.families.pct}%)`)
@@ -136,16 +136,16 @@ try {
       typeof h.playfootball_not_done === 'number' ? ok(`PlayFootball not done: ${h.playfootball_not_done}`) : bad('no PlayFootball count')
       h.setup && typeof h.setup.total === 'number' ? ok(`setup: ${h.setup.done} of ${h.setup.total}`) : bad(`setup: ${JSON.stringify(h.setup)}`)
     }
-    const { data: ph } = await sam.client.rpc('club_health', { p_academy: NRIFA })
+    const { data: ph } = await sam.client.rpc('club_health', { p_academy: DEMO_ACADEMY })
     ph === null ? ok('a parent gets nothing') : bad(`a parent read: ${JSON.stringify(ph).slice(0, 100)}`)
     if (marcus) {
-      const { data: ch } = await marcus.client.rpc('club_health', { p_academy: NRIFA })
+      const { data: ch } = await marcus.client.rpc('club_health', { p_academy: DEMO_ACADEMY })
       ch === null ? ok('a coach who is not staff gets nothing') : bad(`a coach read: ${JSON.stringify(ch).slice(0, 100)}`)
     } else note('Marcus could not sign in; the coach check is skipped')
 
-    const { data: setup } = await headOf.client.rpc('setup_progress', { p_academy: NRIFA })
+    const { data: setup } = await headOf.client.rpc('setup_progress', { p_academy: DEMO_ACADEMY })
     const ids = (setup?.steps ?? []).map((s) => s.id)
-    const { data: acad } = await admin.from('academies').select('club_mode').eq('id', NRIFA).single()
+    const { data: acad } = await admin.from('academies').select('club_mode').eq('id', DEMO_ACADEMY).single()
     clubMode = Boolean(acad?.club_mode)
     ;['managers', 'grounds', 'families'].every((k) => ids.includes(k)) ? ok(`the setup steps: ${ids.join(', ')}`) : bad(`steps: ${ids.join(', ')}`)
     const managers = (setup?.steps ?? []).find((s) => s.id === 'managers')
@@ -160,8 +160,8 @@ try {
   head('3. Undo keeps a child a family has since claimed, and removes the rest')
   {
     const { data: one } = await admin.from('players').select('id, full_name').eq('team_id', teamA).like('full_name', 'Zz Import %').limit(1).single()
-    const { data: samProfile } = await admin.from('academy_members').select('profile_id').eq('academy_id', NRIFA).eq('role', 'parent').eq('status', 'active').limit(1).single()
-    await admin.from('player_guardians').insert({ academy_id: NRIFA, player_id: one.id, profile_id: samProfile.profile_id, relationship: 'parent' })
+    const { data: samProfile } = await admin.from('academy_members').select('profile_id').eq('academy_id', DEMO_ACADEMY).eq('role', 'parent').eq('status', 'active').limit(1).single()
+    await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: one.id, profile_id: samProfile.profile_id, relationship: 'parent' })
     guardianPlayer = one.id
     const { data: u, error } = await headOf.client.rpc('undo_import_batch', { p_batch: batches[0] })
     !error && u.removed === 1199 && u.kept === 1 && u.kept_names.includes(one.full_name)
@@ -189,7 +189,7 @@ try {
     await page.setViewport({ width: 375, height: 812 })
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
     await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
     await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
     if (waitFor) await page.waitForSelector(waitFor, { timeout: 30000 }).catch(() => null)
     await sleep(300)
@@ -251,13 +251,13 @@ try {
       await page.waitForSelector('[data-import-result]', { timeout: 60000 }).catch(() => null)
       const result = await page.$eval('[data-import-result]', (e) => e.innerText.replace(/\s+/g, ' ')).catch(() => '')
       result.includes('10 added') ? ok('ten added through the screen') : bad(`result: ${result.slice(0, 200) || 'missing'}`)
-      const { count: made } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('full_name', 'Zz Import 9%')
+      const { count: made } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('full_name', 'Zz Import 9%')
       made === 10 ? ok('ten players on the roster, in their two squads') : bad(`${made} players`)
       await page.click('[data-import-undo]')
       await page.waitForSelector('[data-import-undone]', { timeout: 30000 }).catch(() => null)
       const undone = await page.$eval('[data-import-undone]', (e) => e.innerText.replace(/\s+/g, ' ')).catch(() => '')
       undone.includes('10 players removed') ? ok('Undo this import: ten removed') : bad(`undone: ${undone.slice(0, 160) || 'missing'}`)
-      const { count: after } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('full_name', 'Zz Import 9%')
+      const { count: after } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('full_name', 'Zz Import 9%')
       after === 0 ? ok('and the roster is as it was') : bad(`${after} players left`)
       await shots(page, 'import-undone')
       await context.close()
@@ -267,8 +267,8 @@ try {
   }
 } finally {
   await cleanup()
-  const { count: players } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('full_name', 'Zz Import %')
-  const { count: teams } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).in('name', [TEAM_A, TEAM_B])
+  const { count: players } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('full_name', 'Zz Import %')
+  const { count: teams } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).in('name', [TEAM_A, TEAM_B])
   players === 0 && teams === 0 ? ok('the demo is as it was: no throwaway squads or players left') : bad(`left behind: ${players} players, ${teams} squads`)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mgetting live: a whole club in one file, undo that keeps what families claimed, club health for the committee\x1b[0m\n')

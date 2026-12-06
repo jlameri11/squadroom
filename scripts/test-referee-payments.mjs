@@ -19,7 +19,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
@@ -60,11 +60,11 @@ const refId = await makeUser(REF_EMAIL, `Pat Whistle ${TAG}`)
 
 const { data: comp } = await admin.from('competitions').insert({ organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: OWNER }).select('id').single()
 await admin.from('competition_clubs').insert([
-  { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() },
   { competition_id: comp.id, academy_id: RAVENS, status: 'active', joined_at: new Date().toISOString() },
 ])
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'U8' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'U8' },
   { competition_id: comp.id, academy_id: RAVENS, team_id: null, display_name: 'Ravens U8', division: 'U8' },
 ]).select('id')
 const [home, away] = entries

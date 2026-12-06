@@ -36,7 +36,7 @@ const fail = (m) => {
 }
 const head = (m) => console.log(`\n\x1b[1m${m}\x1b[0m`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 
 async function sess(email) {
   const { data: link } = await admin.auth.admin.generateLink({ type: 'magiclink', email })
@@ -151,7 +151,7 @@ head('Teams and players')
   const { data: teams } = await coach
     .from('teams')
     .select('id, name, status, players(count)')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('status', 'active')
   const active = teams ?? []
   active.length > 0 ? ok(`${active.length} active squads`) : fail('no active teams')
@@ -163,7 +163,7 @@ head('Teams and players')
   const { data: links } = await coach
     .from('join_links')
     .select('code, expires_at, revoked_at, team_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
   const live = (links ?? []).filter(
     (l) => !l.revoked_at && new Date(l.expires_at) > new Date()
   )
@@ -212,7 +212,7 @@ head('Programs and registrations')
   const { data: programs } = await coach
     .from('programs')
     .select('id, name, status, capacity, program_registrations(status)')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
   const all = programs ?? []
   all.length > 0 ? ok(`${all.length} programs`) : fail('no programs — /admin/programs is empty')
   const open = all.filter((p) => p.status === 'open')
@@ -233,13 +233,13 @@ head('Attendance')
   const { data: teams } = await coach
     .from('teams')
     .select('id, name')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('status', 'active')
     .order('name')
   let anyMarked = false
   for (const t of teams ?? []) {
     const { data, error } = await coach.rpc('attendance_summary', {
-      p_academy: NRIFA,
+      p_academy: DEMO_ACADEMY,
       p_team: t.id,
     })
     if (error) {
@@ -262,7 +262,7 @@ head('Attendance')
   const { data: past } = await coach
     .from('events')
     .select('id, title')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .not('team_id', 'is', null)
     .is('cancelled_at', null)
     .lt('starts_at', new Date().toISOString())
@@ -313,7 +313,7 @@ head('Sign-up screen (parent)')
   const { data: programs } = await parent
     .from('programs')
     .select('id, name, status')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('status', 'open')
   ;(programs ?? []).length > 0
     ? ok(`${programs.length} programs a parent can sign up to`)
@@ -321,7 +321,7 @@ head('Sign-up screen (parent)')
   const { data: drafts } = await parent
     .from('programs')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('status', 'draft')
   ;(drafts ?? []).length === 0
     ? ok('and drafts are invisible to them')
@@ -330,7 +330,7 @@ head('Sign-up screen (parent)')
 
 head('Directory (parent)')
 {
-  const { data, error } = await parent.rpc('member_directory', { p_academy: NRIFA })
+  const { data, error } = await parent.rpc('member_directory', { p_academy: DEMO_ACADEMY })
   if (error) {
     fail(`academy_directory: ${error.message}`)
   } else {
@@ -353,7 +353,7 @@ head('Directory (parent)')
 
 head('Payments (parent)')
 {
-  const { data, error } = await parent.rpc('my_payment_requests', { p_academy: NRIFA })
+  const { data, error } = await parent.rpc('my_payment_requests', { p_academy: DEMO_ACADEMY })
   if (error) {
     fail(`my_payment_requests: ${error.message}`)
   } else {
@@ -396,7 +396,7 @@ head('Search')
     const { data, error } = await coach.rpc('search_chat', {
       p_query: q,
       p_limit: 20,
-      p_academy: NRIFA,
+      p_academy: DEMO_ACADEMY,
     })
     if (error) {
       fail(`search_chat "${q}": ${error.message}`)
@@ -474,7 +474,7 @@ head('Public pages (no account)')
   const { data: link } = await admin
     .from('join_links')
     .select('code')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .is('revoked_at', null)
     .gt('expires_at', new Date().toISOString())
     .limit(1)
@@ -513,7 +513,7 @@ head('Every route answers')
 
 head('League mode (four people: league admin, club manager, referee, parent)')
 {
-  // The coach session is NRIFA's owner and, in the seed, an owner of the
+  // The coach session is the Demo Academy's owner and, in the seed, an owner of the
   // SPL — so it stands for both the league admin and the club manager here.
   const { data: leagues } = await admin.from('competitions').select('id, name, organiser_id').eq('organiser_id', '00000000-0000-0000-0000-0000000a0003').eq('mode', 'managed')
   if ((leagues ?? []).length === 0) {
@@ -534,7 +534,7 @@ head('League mode (four people: league admin, club manager, referee, parent)')
     const { data: disc } = await coach.rpc('discipline_report', { p_competition: spl.id })
     disc ? ok(`  discipline: ${disc.players.length} carded players`) : warn('  discipline report not readable')
     const mine = games.filter((g) => g.can_score)
-    mine.length > 0 ? ok(`club manager: may score ${mine.length} of NRIFA's games`) : warn('club manager: no game to score')
+    mine.length > 0 ? ok(`club manager: may score ${mine.length} of the Demo Academy's games`) : warn('club manager: no game to score')
     const { count: appts } = await admin.from('referee_appointments').select('id', { count: 'exact', head: true }).eq('competition_id', spl.id).in('status', ['offered', 'accepted'])
     appts > 0 ? ok(`referee: ${appts} appointment(s) standing — open /referee as that referee`) : warn('referee: nobody is appointed to anything — appoint one from the Refs tab before the demo')
     const { data: pSheet } = await parent.rpc('competition_run_sheet', { p_competition: spl.id })
@@ -550,7 +550,7 @@ head('Known gaps')
   const { data: billing } = await admin
     .from('academy_billing')
     .select('stripe_account_id, charges_enabled')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .maybeSingle()
   billing?.charges_enabled
     ? ok('Stripe is connected — payments can be demoed')

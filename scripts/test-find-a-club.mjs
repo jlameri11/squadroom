@@ -27,8 +27,8 @@ const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode 
 const head = (m) => console.log(`\n${m}`)
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
-const SLUG = 'nrifa'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
+const SLUG = 'demo-academy'
 const TAG = 'Zz FC'
 const SUBURB = 'Zz Rydeville'
 const until = async (fn, ms = 15000, every = 500) => {
@@ -39,18 +39,18 @@ const until = async (fn, ms = 15000, every = 500) => {
 
 const owner = await signInBoth(admin, 'head@squadroom-demo.test')
 if (!owner) { console.log("  could not sign in — the project's auth rate limit, not a failure"); process.exit(2) }
-const { data: before } = await admin.from('academies').select('suburb').eq('id', NRIFA).single()
-const { data: switchBefore } = await admin.from('academy_features').select('enabled').eq('academy_id', NRIFA).eq('feature', 'find_a_club').maybeSingle()
+const { data: before } = await admin.from('academies').select('suburb').eq('id', DEMO_ACADEMY).single()
+const { data: switchBefore } = await admin.from('academy_features').select('enabled').eq('academy_id', DEMO_ACADEMY).eq('feature', 'find_a_club').maybeSingle()
 
 async function cleanup() {
-  await admin.from('programs').delete().eq('academy_id', NRIFA).like('name', `${TAG} %`)
-  await admin.from('academies').update({ suburb: before?.suburb ?? null }).eq('id', NRIFA)
-  await owner.client.rpc('set_feature', { p_academy: NRIFA, p_feature: 'find_a_club', p_enabled: switchBefore ? switchBefore.enabled : true })
+  await admin.from('programs').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG} %`)
+  await admin.from('academies').update({ suburb: before?.suburb ?? null }).eq('id', DEMO_ACADEMY)
+  await owner.client.rpc('set_feature', { p_academy: DEMO_ACADEMY, p_feature: 'find_a_club', p_enabled: switchBefore ? switchBefore.enabled : true })
 }
 await cleanup()
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
-async function open(who, path, scheme, org = NRIFA) {
+async function open(who, path, scheme, org = DEMO_ACADEMY) {
   const context = await browser.createBrowserContext()
   const page = await context.newPage()
   await page.setViewport({ width: 375, height: 812 })
@@ -73,7 +73,7 @@ const shot = (page, name) => SHOTS ? page.screenshot({ path: `.shots/find-a-club
 const tap = async (h) => { await h.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await h.click() }
 
 try {
-  await admin.from('programs').insert({ academy_id: NRIFA, name: `${TAG} Autumn Squad`, kind: 'squad', status: 'open', season: '2026', created_by: owner.session.user.id, born_from_year: 2015, born_to_year: 2018 })
+  await admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Autumn Squad`, kind: 'squad', status: 'open', season: '2026', created_by: owner.session.user.id, born_from_year: 2015, born_to_year: 2018 })
 
   head('1. The owner says where the club is')
   {
@@ -84,7 +84,7 @@ try {
       await field.click({ clickCount: 3 })
       await page.type('[data-suburb]', SUBURB, { delay: 5 })
       await tap(await page.$('[data-suburb-save]'))
-      const saved = await until(async () => { const { data } = await admin.from('academies').select('suburb').eq('id', NRIFA).single(); return data?.suburb === SUBURB ? data : null })
+      const saved = await until(async () => { const { data } = await admin.from('academies').select('suburb').eq('id', DEMO_ACADEMY).single(); return data?.suburb === SUBURB ? data : null })
       saved && (await fits(page)) ? ok(`saved: academies.suburb = "${SUBURB}", 375px light`) : bad(`suburb after save: ${JSON.stringify(saved)}`)
       await shot(page, 'settings-light')
     }
@@ -100,7 +100,7 @@ try {
     !/phone|guardian|email|full_name/i.test(text) ? ok('nothing about anyone in what the page reads') : bad('the public list carries personal fields')
     !(all ?? []).some((c) => c.type === 'league') ? ok('no league is listed as a club') : bad('a league is listed')
     const { data: bySuburb } = await anon.rpc('public_find_clubs', { p_query: 'rydevil' })
-    const { data: byName } = await anon.rpc('public_find_clubs', { p_query: 'nrifa' })
+    const { data: byName } = await anon.rpc('public_find_clubs', { p_query: 'demo academy' })
     const { data: none } = await anon.rpc('public_find_clubs', { p_query: 'zzzqqq-nothing' })
     ;(bySuburb ?? []).some((c) => c.slug === SLUG) && (byName ?? []).some((c) => c.slug === SLUG) && (none ?? []).length === 0 ? ok('found by suburb and by name; nothing for nonsense') : bad(`suburb ${bySuburb?.length}, name ${byName?.length}, none ${none?.length}`)
 
@@ -129,15 +129,15 @@ try {
 
   head('3. Switched off: not listed, no field')
   {
-    await owner.client.rpc('set_feature', { p_academy: NRIFA, p_feature: 'find_a_club', p_enabled: false })
-    const { data: off } = await anon.rpc('public_find_clubs', { p_query: 'nrifa' })
+    await owner.client.rpc('set_feature', { p_academy: DEMO_ACADEMY, p_feature: 'find_a_club', p_enabled: false })
+    const { data: off } = await anon.rpc('public_find_clubs', { p_query: 'demo academy' })
     ;(off ?? []).length === 0 ? ok('the club is not listed') : bad(`listed with the switch off: ${off.length}`)
     const { page, context } = await open(owner, '/settings/academy', 'light')
     await waitFor(page, '[data-photo-required]')
     ;(await page.$('[data-find-a-club-section]')) === null ? ok('no Find a club field on Settings → Club') : bad('the field shows with the feature off')
     await context.close()
-    await owner.client.rpc('set_feature', { p_academy: NRIFA, p_feature: 'find_a_club', p_enabled: true })
-    const { data: back } = await anon.rpc('public_find_clubs', { p_query: 'nrifa' })
+    await owner.client.rpc('set_feature', { p_academy: DEMO_ACADEMY, p_feature: 'find_a_club', p_enabled: true })
+    const { data: back } = await anon.rpc('public_find_clubs', { p_query: 'demo academy' })
     ;(back ?? []).some((c) => c.slug === SLUG) ? ok('back on, listed again') : bad('not back')
   }
 
@@ -165,8 +165,8 @@ try {
 } finally {
   await browser.close()
   await cleanup()
-  const { data: after } = await admin.from('academies').select('suburb').eq('id', NRIFA).single()
-  const { count } = await admin.from('programs').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('name', `${TAG} %`)
+  const { data: after } = await admin.from('academies').select('suburb').eq('id', DEMO_ACADEMY).single()
+  const { count } = await admin.from('programs').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('name', `${TAG} %`)
   ;(after?.suburb ?? null) === (before?.suburb ?? null) && count === 0 ? ok('everything made here is gone; the club\'s suburb and switch as they were') : bad(`suburb ${after?.suburb}, ${count} programs left`)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mFind a club: by name or suburb, to the registration page, nothing about anyone\x1b[0m\n')

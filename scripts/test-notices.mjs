@@ -29,16 +29,16 @@ const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode 
 const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const TAG = 'TEST:: notices'
 
 const { data: spl } = await admin.from('competitions').select('id, name, organiser_id').eq('name', 'SPL Season 4').single()
 const { error: no0213 } = await admin.from('channels').select('competition_id').limit(1)
 const has0213 = !no0213
 
-const league = await signInBoth(admin, 'p61400000301@squadroom.invalid') // owner of the Sydney Premier League
-const parent = await signInBoth(admin, 'p61400000011@squadroom.invalid') // Sam, NRIFA U8
-const coach = await signInBoth(admin, 'p61400000002@squadroom.invalid') // Marcus, NRIFA U8 coach
+const league = await signInBoth(admin, 'p61400000301@squadroom.invalid') // owner of the Demo Premier League
+const parent = await signInBoth(admin, 'p61400000011@squadroom.invalid') // Sam, Demo U8
+const coach = await signInBoth(admin, 'p61400000002@squadroom.invalid') // Marcus, Demo U8 coach
 const ravens = await signInBoth(admin, 'p61400000092@squadroom.invalid') // a Ravens U8 parent
 if (!league || !parent || !coach || !ravens) { console.log("  could not sign in — the project's auth rate limit, not a failure"); process.exit(2) }
 
@@ -127,7 +127,7 @@ try {
     head('4. Who reads what')
     {
       // Sam: a family in the competition — the first, never the second.
-      const { context, page } = await open(parent, '/chat', NRIFA)
+      const { context, page } = await open(parent, '/chat', DEMO_ACADEMY)
       // The chat list is one list by latest message since the usability pass (29 Nov 2026):
       // a competition's room is a row with its own mark and the word "Competition".
       const listed = await page.evaluate(() => { const n = document.querySelector('[data-notices]'); return !!n && /Competition/.test(n.closest('a')?.textContent ?? '') })
@@ -142,7 +142,7 @@ try {
       await context.close()
     }
     {
-      const { context, page } = await open(coach, `/chat/${ch.id}`, NRIFA)
+      const { context, page } = await open(coach, `/chat/${ch.id}`, DEMO_ACADEMY)
       const text = await page.evaluate(() => document.body.innerText)
       text.includes('Team sheets due') && text.toLowerCase().includes('club staff only') ? ok('Marcus, an entered club\'s coach, reads the staff notice, marked for club staff') : bad('the coach does not read the staff notice')
       await context.close()

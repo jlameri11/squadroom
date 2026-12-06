@@ -19,7 +19,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 const RAVENS_OWNER = '00000000-0000-0000-0000-0000000000c1'
@@ -30,7 +30,7 @@ const PREFIX = 'media-test-'
 // longer trips the auth rate limit.
 const signInEmail = (email) => signInClient(admin, email)
 const { data: ch } = await admin.from('channels').select('id, name').eq('team_id', U8).eq('status', 'active').limit(1).single()
-const folder = `${NRIFA}/${ch.id}/${PARENT}`
+const folder = `${DEMO_ACADEMY}/${ch.id}/${PARENT}`
 const made = []
 async function cleanup() {
   const { data: files } = await admin.storage.from('attachments').list(folder)
@@ -74,7 +74,7 @@ const videoPath = `${folder}/${PREFIX}${crypto.randomUUID()}.mp4`
   e2 ? bad(`video: ${e2.message}`) : ok('and a video')
   const { error: e3 } = await parent.storage.from('attachments').upload(`${folder}/${PREFIX}${crypto.randomUUID()}.txt`, bytes, { contentType: 'text/plain' })
   e3 ? ok('a text file is refused by the bucket') : bad('a text file went up')
-  const { error: e4 } = await parent.storage.from('attachments').upload(`${NRIFA}/${ch.id}/${MARCUS}/${PREFIX}${crypto.randomUUID()}.webm`, bytes, { contentType: 'audio/webm' })
+  const { error: e4 } = await parent.storage.from('attachments').upload(`${DEMO_ACADEMY}/${ch.id}/${MARCUS}/${PREFIX}${crypto.randomUUID()}.webm`, bytes, { contentType: 'audio/webm' })
   e4 ? ok('nobody uploads under another person\'s name') : bad('a parent wrote into the coach\'s folder')
   const { data: s1, error: s1e } = await parent.storage.from('attachments').createSignedUrl(audioPath, 60)
   s1?.signedUrl && !s1e ? ok('the parent gets a playable link') : bad(`own link: ${s1e?.message}`)
@@ -86,7 +86,7 @@ const videoPath = `${folder}/${PREFIX}${crypto.randomUUID()}.mp4`
 
 head('3. What the list and the push say')
 {
-  const { data: m1, error: e1 } = await parent.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: PARENT, body: null, attachments: [{ path: audioPath, mime: 'audio/webm', size: 4096, width: 0, height: 0, name: 'voice-note.webm', duration: 7.2 }] }).select('id').single()
+  const { data: m1, error: e1 } = await parent.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: PARENT, body: null, attachments: [{ path: audioPath, mime: 'audio/webm', size: 4096, width: 0, height: 0, name: 'voice-note.webm', duration: 7.2 }] }).select('id').single()
   if (e1) bad(`post: ${e1.message}`)
   else {
     made.push(m1.id)
@@ -94,17 +94,17 @@ head('3. What the list and the push say')
     const { data: q } = await admin.from('notification_queue').select('body').filter('payload->>message_id', 'eq', m1.id).eq('profile_id', MARCUS).maybeSingle()
     const said = q?.body ?? ''
     said.endsWith('sent a voice note') ? ok(`the coach's push says "${said}"`) : bad(`push body: ${said}`)
-    const { data: list } = await marcus.rpc('my_channels', { p_academy: NRIFA })
+    const { data: list } = await marcus.rpc('my_channels', { p_academy: DEMO_ACADEMY })
     const row = list?.find((c) => c.channel_id === ch.id)
     row?.last_message_body === '🎙 Voice note' ? ok('the chat list says "🎙 Voice note"') : bad(`list says: ${row?.last_message_body}`)
   }
-  const { data: m2 } = await parent.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: PARENT, body: null, attachments: [{ path: videoPath, mime: 'video/mp4', size: 4096, width: 1920, height: 1080, name: 'goal.mp4', duration: 12 }] }).select('id').single()
+  const { data: m2 } = await parent.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: PARENT, body: null, attachments: [{ path: videoPath, mime: 'video/mp4', size: 4096, width: 1920, height: 1080, name: 'goal.mp4', duration: 12 }] }).select('id').single()
   if (m2) {
     made.push(m2.id)
     const { data: q } = await admin.from('notification_queue').select('body').filter('payload->>message_id', 'eq', m2.id).eq('profile_id', MARCUS).maybeSingle()
     const said = q?.body ?? ''
     said.endsWith('sent a video') ? ok(`and for the clip, "${said}"`) : bad(`push body: ${said}`)
-    const { data: list } = await marcus.rpc('my_channels', { p_academy: NRIFA })
+    const { data: list } = await marcus.rpc('my_channels', { p_academy: DEMO_ACADEMY })
     const row = list?.find((c) => c.channel_id === ch.id)
     row?.last_message_body === '🎬 Video' ? ok('the chat list says "🎬 Video"') : bad(`list says: ${row?.last_message_body}`)
     const { data: feed } = await marcus.rpc('channel_messages', { p_channel: ch.id, p_limit: 5 })

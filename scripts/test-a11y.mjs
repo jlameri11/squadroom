@@ -31,7 +31,7 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 
 const people = {
@@ -66,9 +66,9 @@ const SCREENS = [
   { who: 'owner', path: '/admin/members' },
   { who: 'owner', path: '/competitions' },
   { who: null, path: '/signin' },
-  { who: null, path: '/nrifa' },
-  { who: null, path: '/nrifa/register' },
-  { who: null, path: '/c/nrifa-spring-gala' },
+  { who: null, path: '/demo-academy' },
+  { who: null, path: '/demo-academy/register' },
+  { who: null, path: '/c/demo-spring-gala' },
 ]
 
 const cookieFor = (s) => ({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(s.session)).toString('base64'), domain: 'localhost', path: '/' })
@@ -172,7 +172,7 @@ try {
     await page.setViewport({ width: 375, height: 812 })
     if (s.who) {
       await page.setCookie(cookieFor(people[s.who]))
-      await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+      await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
     }
     await page.goto(`${BASE}${s.path}`, { waitUntil: 'networkidle2', timeout: 60000 }).catch(() => null)
     await page.waitForFunction(() => !document.querySelector('[data-skeleton]'), { timeout: 30000 }).catch(() => null)

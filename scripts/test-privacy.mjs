@@ -41,7 +41,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const TAG = 'TESTPRIV'
@@ -86,7 +86,7 @@ async function clean() {
   const { data: kids } = await admin
     .from('players')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('full_name', `${TAG}%`)
   for (const k of kids ?? []) {
     await admin.from('player_medical').delete().eq('player_id', k.id)
@@ -94,9 +94,9 @@ async function clean() {
     await admin.from('event_rsvps').delete().eq('player_id', k.id)
     await admin.from('payments').delete().eq('player_id', k.id)
   }
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', `${TAG}%`)
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', `${TAG}%`)
   await admin.from('notification_queue').delete().eq('kind', 'guardian_erased')
-  await admin.from('payment_requests').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('payment_requests').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
   await purgeTestMessages(admin, [TAG])
 }
 await clean()
@@ -118,14 +118,14 @@ const ME = created.user.id
 await admin
   .from('academy_members')
   .upsert(
-    { academy_id: NRIFA, profile_id: ME, role: 'parent', status: 'active' },
+    { academy_id: DEMO_ACADEMY, profile_id: ME, role: 'parent', status: 'active' },
     { onConflict: 'academy_id,profile_id' }
   )
 
 const { data: child } = await admin
   .from('players')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     team_id: U8,
     full_name: `${TAG} Child`,
     dob: '2017-03-03',
@@ -136,10 +136,10 @@ const { data: child } = await admin
 
 await admin
   .from('player_guardians')
-  .insert({ academy_id: NRIFA, player_id: child.id, profile_id: ME, relationship: 'parent' })
+  .insert({ academy_id: DEMO_ACADEMY, player_id: child.id, profile_id: ME, relationship: 'parent' })
 
 await admin.from('player_medical').insert({
-  academy_id: NRIFA,
+  academy_id: DEMO_ACADEMY,
   player_id: child.id,
   allergies: 'peanuts',
   coach_note: 'blue inhaler in the side pocket',
@@ -154,12 +154,12 @@ const { data: u8channel } = await admin
   .single()
 await admin
   .from('channel_members')
-  .upsert({ academy_id: NRIFA, channel_id: u8channel.id, profile_id: ME }, { onConflict: 'channel_id,profile_id' })
+  .upsert({ academy_id: DEMO_ACADEMY, channel_id: u8channel.id, profile_id: ME }, { onConflict: 'channel_id,profile_id' })
 
 const { data: myMessage } = await admin
   .from('messages')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     channel_id: u8channel.id,
     sender_id: ME,
     body: `${TAG} what time is kick-off?`,
@@ -172,7 +172,7 @@ const { data: myMessage } = await admin
 const { data: theirMessage } = await admin
   .from('messages')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     channel_id: u8channel.id,
     sender_id: OWNER,
     body: `${TAG} something worth reporting`,
@@ -181,7 +181,7 @@ const { data: theirMessage } = await admin
   .single()
 
 await admin.from('message_reports').insert({
-  academy_id: NRIFA,
+  academy_id: DEMO_ACADEMY,
   channel_id: u8channel.id,
   message_id: theirMessage.id,
   reported_by: ME,
@@ -193,7 +193,7 @@ await admin.from('message_reports').insert({
 const { data: fee } = await admin
   .from('payment_requests')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     team_id: U8,
     title: `${TAG} Season Fee`,
     amount_cents: 25000,
@@ -204,7 +204,7 @@ const { data: fee } = await admin
   .select('id')
   .single()
 await admin.from('payments').insert({
-  academy_id: NRIFA,
+  academy_id: DEMO_ACADEMY,
   request_id: fee.id,
   profile_id: ME,
   player_id: child.id,
@@ -256,7 +256,7 @@ head('2. And nobody else’s')
   const { data: others } = await admin
     .from('players')
     .select('full_name')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .not('full_name', 'like', `${TAG}%`)
     .limit(20)
   const leaked = (others ?? []).filter((p) => blob.includes(p.full_name))
@@ -319,7 +319,7 @@ head('4. What went')
     .from('academy_members')
     .select('status, removed_at')
     .eq('profile_id', ME)
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .maybeSingle()
   member?.status === 'removed' && member.removed_at
     ? ok('membership ended, with the row kept so a club knows they left')
@@ -389,7 +389,7 @@ head('6. The club is TOLD a child has nobody to ring')
   const { data: staff } = await admin
     .from('academy_members')
     .select('profile_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .in('role', ['owner', 'admin'])
     .eq('status', 'active')
   const staffIds = new Set((staff ?? []).map((s) => s.profile_id))

@@ -9,7 +9,7 @@
 //     Home/Fixtures/My team/Chat, parent Home/Fixtures/Chat, organiser
 //     Home/Fixtures/Teams/Chat — More in the top corner;
 //   · every feature outside the core is off until added under More → Add
-//     features (one tap), for NRIFA and the SPL as for a new club;
+//     features (one tap), for Demo Academy and the SPL as for a new club;
 //   · safeguarding stays on, under More.
 //
 // A real browser at 375px, signed in as each of the four.
@@ -35,7 +35,7 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const STARTED = new Date().toISOString()
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 
 const PEOPLE = {
@@ -125,7 +125,7 @@ try {
     {
       // The organisation this phone is showing — the parent's own, whichever it is.
       const shown = await page.$eval('[data-more][data-org]', (e) => e.dataset.org).catch(() => null)
-      const { data: a } = await admin.from('academies').select('name').eq('id', shown ?? NRIFA).single()
+      const { data: a } = await admin.from('academies').select('name').eq('id', shown ?? DEMO_ACADEMY).single()
       const named = await page.$eval('[data-more-org]', (e) => ({ text: e.textContent.trim(), first: e.parentElement.firstElementChild === e })).catch(() => null)
       check(named?.text === a?.name && named.first, `More says whose it is first: "${named?.text}"`, `the organisation on More: ${JSON.stringify(named)} (wanted ${a?.name})`)
     }
@@ -148,8 +148,8 @@ try {
     check(Boolean(await page.$('[data-more-group]')), 'the old Settings address shows More')
   }
 
-  head('4. Add features: everything outside the core is off for NRIFA and the SPL, one tap to add')
-  for (const [name, org] of [['NRIFA', NRIFA], ['the SPL', SPL]]) {
+  head('4. Add features: everything outside the core is off for Demo Academy and the SPL, one tap to add')
+  for (const [name, org] of [['Demo Academy', DEMO_ACADEMY], ['the SPL', SPL]]) {
     const { count } = await admin.from('academy_extras').select('feature', { count: 'exact', head: true }).eq('academy_id', org)
     check((count ?? 0) === 0, `${name} has added nothing: it sees what a new club sees`, `${name} has ${count} added features`)
   }
@@ -167,7 +167,7 @@ try {
       let row = null
       for (let i = 0; i < 20 && !row; i++) {
         await sleep(300)
-        ;({ data: row } = await admin.from('academy_extras').select('feature').eq('academy_id', NRIFA).eq('feature', 'kit').maybeSingle())
+        ;({ data: row } = await admin.from('academy_extras').select('feature').eq('academy_id', DEMO_ACADEMY).eq('feature', 'kit').maybeSingle())
       }
       check(Boolean(row), 'one tap adds the kit list')
       await go(page, '/more')
@@ -180,14 +180,14 @@ try {
       let gone = false
       for (let i = 0; i < 20 && !gone; i++) {
         await sleep(300)
-        const { data } = await admin.from('academy_extras').select('feature').eq('academy_id', NRIFA).eq('feature', 'kit').maybeSingle()
+        const { data } = await admin.from('academy_extras').select('feature').eq('academy_id', DEMO_ACADEMY).eq('feature', 'kit').maybeSingle()
         gone = !data
       }
       check(gone, 'one tap takes it away again')
     } finally {
-      // Leave NRIFA as it was found: nothing added.
-      await admin.from('academy_extras').delete().eq('academy_id', NRIFA).eq('feature', 'kit')
-      await admin.from('activity_log').delete().eq('academy_id', NRIFA).in('action', ['feature.added', 'feature.removed']).eq('subject_name', 'kit').gte('at', STARTED)
+      // Leave Demo Academy as it was found: nothing added.
+      await admin.from('academy_extras').delete().eq('academy_id', DEMO_ACADEMY).eq('feature', 'kit')
+      await admin.from('activity_log').delete().eq('academy_id', DEMO_ACADEMY).in('action', ['feature.added', 'feature.removed']).eq('subject_name', 'kit').gte('at', STARTED)
     }
   }
   {

@@ -20,11 +20,11 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
-// NRIFA's owner also owns the SPL in the seed, so the club in these checks is Ravens.
+// the Demo Academy's owner also owns the SPL in the seed, so the club in these checks is Ravens.
 const RAVENS_OWNER = '00000000-0000-0000-0000-0000000000c1'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
@@ -68,17 +68,17 @@ if (memErr) console.log('  (official membership:', memErr.message + ')')
 const refAId = await makeUser(REF_A_EMAIL, `Pat Whistle ${TAG}`)
 await makeUser(REF_B_EMAIL, `Sam Flag ${TAG}`)
 
-// A season with NRIFA and Ravens, two games an hour apart on Saturday.
+// A season with Demo Academy and Ravens, two games an hour apart on Saturday.
 const { data: comp } = await admin.from('competitions').insert({
   organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: OWNER,
 }).select('id').single()
 await admin.from('competition_clubs').insert([
-  { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() },
   { competition_id: comp.id, academy_id: RAVENS, status: 'active', joined_at: new Date().toISOString() },
 ])
 const { data: ravTeam } = await admin.from('teams').select('id').eq('academy_id', RAVENS).limit(1).maybeSingle()
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'U8' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'U8' },
   { competition_id: comp.id, academy_id: RAVENS, team_id: ravTeam?.id ?? null, display_name: 'Ravens U8', division: 'U8' },
   { competition_id: comp.id, academy_id: null, team_id: null, display_name: 'Visitors U8', division: 'U8' },
 ]).select('id')
@@ -155,7 +155,7 @@ let appt1
   const { error: notOwner } = await owner.rpc('appoint_referee', { p_fixture: game1, p_referee: poolA })
   notOwner?.code === '42501' ? ok('a club owner cannot appoint') : bad('a club owner appointed a referee')
   const { data, error } = await official.rpc('appoint_referee', { p_fixture: game1, p_referee: poolA })
-  error ? bad(`appoint: ${error.message}`) : ok('Pat is asked to referee NRIFA v Ravens')
+  error ? bad(`appoint: ${error.message}`) : ok('Pat is asked to referee Demo Academy v Ravens')
   appt1 = data
   const { data: q } = await admin.from('notification_queue').select('title, body, url, kind').eq('profile_id', refAId).eq('kind', 'referee_appointment')
   q?.length === 1 && q[0].url === '/referee' ? ok(`the push: "${q[0].title}" — ${q[0].body}`) : bad(`pushes to Pat: ${JSON.stringify(q)}`)
@@ -177,7 +177,7 @@ head('4. Answered: Pat says yes, Sam says no, and the official hears both')
   error ? bad(`accept: ${error.message}`) : ok('Pat accepts')
   const { data: mine } = await refA.rpc('my_appointments')
   const a1 = mine.appointments.find((a) => a.id === appt1)
-  a1?.status === 'accepted' && a1.home === 'NRIFA U8' && a1.field === 'Field 1' ? ok(`Pat's page: ${a1.home} v ${a1.away}, ${a1.field}, ${a1.status}`) : bad(JSON.stringify(a1))
+  a1?.status === 'accepted' && a1.home === 'Demo U8' && a1.field === 'Field 1' ? ok(`Pat's page: ${a1.home} v ${a1.away}, ${a1.field}, ${a1.status}`) : bad(JSON.stringify(a1))
   mine.pools.length === 1 && mine.appointments.length === 2 ? ok('one pool, two games on Pat\'s page') : bad(`pools ${mine.pools.length}, games ${mine.appointments.length}`)
   const { data: samMine } = await refB.rpc('my_appointments')
   const samAppt = samMine.appointments.find((a) => a.fixture_id === game3)
@@ -204,7 +204,7 @@ head('5. Who sees what')
   // A parent at an entered club sees the draw, and the referee's name is
   // part of the draw — the same as Dribl's public page. Not the pool.
   const { data: pa } = await parent.rpc('competition_appointments', { p_competition: comp.id })
-  pa?.fixtures?.length === 3 && pa.summary.length === 0 ? ok('a parent at NRIFA sees names on the draw, no summary') : bad(`parent: ${JSON.stringify(pa)?.slice(0, 120)}`)
+  pa?.fixtures?.length === 3 && pa.summary.length === 0 ? ok('a parent at Demo Academy sees names on the draw, no summary') : bad(`parent: ${JSON.stringify(pa)?.slice(0, 120)}`)
   const { data: ra } = await refB.rpc('competition_appointments', { p_competition: comp.id })
   ra === null ? ok('a referee outside the clubs gets nothing from the competition view (their own page has their games)') : bad('a referee read the whole competition')
   const { data: pp } = await parent.rpc('referee_pool', { p_competition: comp.id })

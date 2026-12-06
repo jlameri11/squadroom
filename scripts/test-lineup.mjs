@@ -47,7 +47,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const U12 = '00000000-0000-0000-0000-0000000d0012'
 const LEO = '00000000-0000-0000-0000-0000000e0001'
@@ -84,14 +84,14 @@ async function clean() {
   const { data: evs } = await admin
     .from('events')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', `${TAG}%`)
   for (const e of evs ?? []) {
     await admin.from('notification_queue').delete().eq('payload->>event_id', e.id)
     await admin.from('event_rsvps').delete().eq('event_id', e.id)
     await admin.from('event_lineups').delete().eq('event_id', e.id)
   }
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
 }
 await clean()
 
@@ -99,7 +99,7 @@ const make = async (extra = {}) => {
   const { data, error } = await admin
     .from('events')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: U8,
       type: 'match',
       title: `${TAG} vs Gladesville`,
@@ -274,7 +274,7 @@ head('8. A starter whose family said no is shown, not refused')
   // the form does not, and a product that refuses the sheet sends them back
   // to paper.
   await admin.from('event_rsvps').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     event_id: event,
     profile_id: parent.id,
     player_id: LEO,
@@ -327,7 +327,7 @@ head('11. Nothing of this is public')
   const { error } = await stranger.rpc('event_lineup', { p_event: event })
   error ? ok(`anon cannot call it (${error.code})`) : bad('anon read a team sheet')
 
-  const { data: centre } = await stranger.rpc('public_match_centre', { p_slug: 'nrifa' })
+  const { data: centre } = await stranger.rpc('public_match_centre', { p_slug: 'demo-academy' })
   const blob = JSON.stringify(centre ?? {})
   const named = (squad ?? [])
     .map((p) => p.full_name.split(' ')[0])

@@ -20,7 +20,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
@@ -45,7 +45,7 @@ async function cleanup() {
 }
 await cleanup()
 
-// An SPL official who is not at NRIFA; a visiting club with its owner.
+// An SPL official who is not at DEMO_ACADEMY; a visiting club with its owner.
 const { data: off } = await admin.auth.admin.createUser({ email: OFFICIAL_EMAIL, email_confirm: true })
 await admin.from('profiles').upsert({ id: off.user.id, full_name: 'Olive Official' })
 // Nobody holds a staff role without a clearance (0120) — a league official included.
@@ -67,11 +67,11 @@ const { data: comp } = await admin.from('competitions').insert({
   public_slug: 'lpubtest-league', published_at: new Date().toISOString(),
 }).select('id').single()
 await admin.from('competition_clubs').insert([
-  { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() },
   { competition_id: comp.id, academy_id: club.id, status: 'active', joined_at: new Date().toISOString() },
 ])
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'U8' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'U8' },
   { competition_id: comp.id, academy_id: club.id, team_id: vteam.id, display_name: `${TAG} U8`, division: 'U8' },
 ]).select('id')
 const [home, away] = entries
@@ -90,7 +90,7 @@ await owner.rpc('seed_entry_squad', { p_entry: home.id })
 await visitor.rpc('seed_entry_squad', { p_entry: away.id })
 const { data: sq } = await admin.from('entry_squads').select('player_id').eq('entry_id', home.id)
 const kid = sq[0].player_id
-const { data: other } = await admin.from('players').select('id').eq('academy_id', NRIFA).not('id', 'in', `(${sq.map((s) => s.player_id).join(',')})`).limit(1).maybeSingle()
+const { data: other } = await admin.from('players').select('id').eq('academy_id', DEMO_ACADEMY).not('id', 'in', `(${sq.map((s) => s.player_id).join(',')})`).limit(1).maybeSingle()
 
 head('1. The league\'s official opens a card for a child on a season squad, and no other')
 {
@@ -99,7 +99,7 @@ head('1. The league\'s official opens a card for a child on a season squad, and 
   data?.can_edit === false ? ok('and cannot change anything on it') : bad('an official could edit the card')
   if (other) {
     const { error: no } = await official.rpc('player_card', { p_player: other.id })
-    no?.code === '42501' ? ok('but not a NRIFA child who is on no SPL squad') : bad('an official opened an unrelated child\'s card')
+    no?.code === '42501' ? ok('but not a Demo Academy child who is on no SPL squad') : bad('an official opened an unrelated child\'s card')
   }
 }
 
@@ -108,7 +108,7 @@ head('2. The opposition opens it on match day, once the child is on the sheet �
   const { error: before } = await visitor.rpc('player_card', { p_player: kid })
   before?.code === '42501' ? ok('before the sheet: refused') : bad('the opposition opened a card with no sheet')
   const { error: s } = await owner.rpc('submit_match_sheet', { p_fixture: fxToday, p_entry: home.id, p_players: sq.slice(0, 9).map((x, i) => ({ player_id: x.player_id, number: i + 1, starting: true })) })
-  s ? bad(`sheet: ${s.message}`) : ok('NRIFA submits today\'s sheet')
+  s ? bad(`sheet: ${s.message}`) : ok('Demo Academy submits today\'s sheet')
   const { data, error } = await visitor.rpc('player_card', { p_player: kid })
   error ? bad(`opposition on match day: ${error.message}`) : ok(`the visiting manager opens ${data.full_name}'s card`)
   await admin.from('fixtures').update({ starts_at: new Date(Date.now() - 5 * 864e5).toISOString() }).eq('id', fxToday)
@@ -133,17 +133,17 @@ head('3. Top scorers on the public page, by each club\'s own naming rule')
   const list = centre?.top_scorers?.U8 ?? []
   const { data: names } = await admin.from('players').select('id, full_name').in('id', [a, b])
   const fullA = names.find((n) => n.id === a).full_name
-  list[0]?.goals === 2 && list[0]?.team === 'NRIFA U8' ? ok(`top: ${list[0].name} (${list[0].team}) — 2`) : bad(JSON.stringify(list))
-  const { data: setting } = await admin.from('academies').select('public_player_names').eq('id', NRIFA).single()
+  list[0]?.goals === 2 && list[0]?.team === 'Demo U8' ? ok(`top: ${list[0].name} (${list[0].team}) — 2`) : bad(JSON.stringify(list))
+  const { data: setting } = await admin.from('academies').select('public_player_names').eq('id', DEMO_ACADEMY).single()
   const expectFull = setting.public_player_names === 'full'
   const expectInitials = setting.public_player_names === 'initials'
-  expectFull ? (list[0]?.name === fullA ? ok('named in full — NRIFA publishes full names') : bad(`name "${list[0]?.name}"`))
-    : expectInitials ? (list[0]?.name !== fullA ? ok('initialled — NRIFA publishes initials') : bad('full name shown under the initials setting'))
-    : (list[0]?.name === 'A NRIFA U8 player' ? ok('unnamed — NRIFA publishes no names') : bad(`name "${list[0]?.name}"`))
+  expectFull ? (list[0]?.name === fullA ? ok('named in full — Demo Academy publishes full names') : bad(`name "${list[0]?.name}"`))
+    : expectInitials ? (list[0]?.name !== fullA ? ok('initialled — Demo Academy publishes initials') : bad('full name shown under the initials setting'))
+    : (list[0]?.name === 'A Demo U8 player' ? ok('unnamed — Demo Academy publishes no names') : bad(`name "${list[0]?.name}"`))
   await admin.from('players').update({ public_name_hidden: true }).eq('id', a)
   ;({ data: centre } = await anon.rpc('public_match_centre', { p_slug: 'lpubtest-league' }))
   const hidden = (centre?.top_scorers?.U8 ?? []).find((r) => r.goals === 2)
-  hidden?.name === 'A NRIFA U8 player' ? ok('a family\'s opt-out wins: "A NRIFA U8 player", still 2 goals') : bad(`after opt-out: ${JSON.stringify(hidden)}`)
+  hidden?.name === 'A Demo U8 player' ? ok('a family\'s opt-out wins: "A Demo U8 player", still 2 goals') : bad(`after opt-out: ${JSON.stringify(hidden)}`)
   await admin.from('players').update({ public_name_hidden: false }).eq('id', a)
   await admin.from('competition_divisions').upsert({ competition_id: comp.id, division: 'U8', scores_public: false, allow_playing_up: true }, { onConflict: 'competition_id,division' })
   ;({ data: centre } = await anon.rpc('public_match_centre', { p_slug: 'lpubtest-league' }))

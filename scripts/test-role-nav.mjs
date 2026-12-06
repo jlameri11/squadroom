@@ -46,10 +46,10 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
-const OWNER = '00000000-0000-0000-0000-0000000000a1'   // owns NRIFA (and, since 16 Nov 2026, NRIFA only)
+const OWNER = '00000000-0000-0000-0000-0000000000a1'   // owns DEMO_ACADEMY (and, since 16 Nov 2026, Demo Academy only)
 const LEAGUE_OWNER = '3ec941d6-6d58-456e-99c6-b7898c0dfc10' // organiser@squadroom-demo.test owns the SPL
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'  // U8 coach
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
@@ -72,7 +72,7 @@ const DRAW = /check the draw|a field is out|round tools/i
 // pattern on the address) and `control` what must be waiting there.
 const ROLES = [
   {
-    persona: 'parent', kind: 'parent', profile: PARENT, org: NRIFA,
+    persona: 'parent', kind: 'parent', profile: PARENT, org: DEMO_ACADEMY,
     tabs: ['Home', 'Fixtures', 'Chat'],
     blocks: ['next', 'todo'], needs: ['next'], never: ['registrations', 'teams', 'fixtures', 'weekend', 'results'],
     more: { groups: ['YOU', 'SAFETY'], never: ['requests', 'collect', 'members', 'settings', 'add'] },
@@ -89,7 +89,7 @@ const ROLES = [
     },
   },
   {
-    persona: 'coach', kind: 'coach', profile: MARCUS, org: NRIFA,
+    persona: 'coach', kind: 'coach', profile: MARCUS, org: DEMO_ACADEMY,
     tabs: ['Home', 'Fixtures', 'My team', 'Chat'],
     blocks: ['next'], needs: ['next'], never: ['registrations', 'teams', 'todo', 'weekend', 'results'],
     // 'requests' is theirs while a family is waiting on their squads (the row opens Waiting on you); the club's rows never are.
@@ -333,7 +333,7 @@ try {
   head('the switch — somebody in two organisations')
   {
     // Since 16 Nov 2026 nobody in the demo is in two organisations (Joey owns
-    // NRIFA only; the organiser owns the SPL), so the switcher's state is made
+    // Demo Academy only; the organiser owns the SPL), so the switcher's state is made
     // here: the organiser is given a throwaway academy for the length of this
     // check — two-step-free, or it walls their every other session — and it
     // goes at the end.
@@ -348,7 +348,7 @@ try {
     // back on reload and the test would be testing itself.
     const start = await page.evaluateOnNewDocument((org) => {
       try { localStorage.setItem('squadroom.org', org) } catch {}
-    }, ROLENAV?.id ?? NRIFA)
+    }, ROLENAV?.id ?? DEMO_ACADEMY)
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle2', timeout: 60000 })
     await page.waitForSelector('[data-simple-home][data-persona="owner"]', { timeout: 45000 }).catch(() => null)
     const before = await page.$eval('[data-simple-home]', (e) => e.getAttribute('data-simple-home')).catch(() => null)
@@ -360,7 +360,7 @@ try {
     await tap(page, '[data-home-switch]')
     await waitShowing(page, `[data-home-switch-sheet] [data-switch="${SPL}"]`, 15000)
     const chips = await page.$$eval('[data-home-switch-sheet] [data-switch]', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()))
-    chips.some((c) => /Sydney Premier League/.test(c)) ? ok(`tap one: the league is named, with who they are there: ${chips.join(' | ')}`) : bad(`chips: ${chips.join(' | ')}`)
+    chips.some((c) => /Demo Premier League/.test(c)) ? ok(`tap one: the league is named, with who they are there: ${chips.join(' | ')}`) : bad(`chips: ${chips.join(' | ')}`)
     // …and tap two is the organisation.
     await page.removeScriptToEvaluateOnNewDocument(start.identifier)
     await tap(page, `[data-switch="${SPL}"]`)

@@ -47,7 +47,7 @@ const note = (m) => console.log(`  \x1b[33m!\x1b[0m ${m}`)
 const head = (m) => console.log(`\n${m}`)
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
@@ -257,7 +257,7 @@ async function tidy() {
 // run starts where a real club would: before "Set up payments".
 async function preClean() {
   const accounts = await openAccounts()
-  const { data: rows } = await admin.from('academy_billing').select('academy_id, stripe_account_id').in('academy_id', [NRIFA, SPL])
+  const { data: rows } = await admin.from('academy_billing').select('academy_id, stripe_account_id').in('academy_id', [DEMO_ACADEMY, SPL])
   for (const row of rows ?? []) {
     const held = accounts.find((a) => a.id === row.stripe_account_id)
     if (!held || !isHarness(held)) continue
@@ -275,19 +275,19 @@ try {
 head('0. Test mode, and the clubs connected')
 const bal = await stripeApi('/balance')
 bal.livemode === false ? ok('Stripe says livemode: false — test money only') : bad(`livemode is ${bal.livemode} — STOP`)
-const nrifaAcct = await ensureConnected(NRIFA, owner, 'NRIFA', 'NRIFA Football Academy')
-const splAcct = await ensureConnected(SPL, owner, 'the SPL', 'Sydney Premier League')
-if (!nrifaAcct) { console.log('\n  Stopping: NRIFA is not connected.'); await tidy(); process.exit(process.exitCode ?? 1) }
+const nrifaAcct = await ensureConnected(DEMO_ACADEMY, owner, 'Demo Academy', 'Demo Academy')
+const splAcct = await ensureConnected(SPL, owner, 'the SPL', 'Demo Premier League')
+if (!nrifaAcct) { console.log('\n  Stopping: Demo Academy is not connected.'); await tidy(); process.exit(process.exitCode ?? 1) }
 
 head('1. A registration fee, paid with the test card')
-const { data: req } = await admin.from('payment_requests').insert({ academy_id: NRIFA, team_id: U8, title: `${TAG} Term 4 fee`, amount_cents: 4500, per_player: true, due_on: new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10), created_by: OWNER }).select('id').single()
+const { data: req } = await admin.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, team_id: U8, title: `${TAG} Term 4 fee`, amount_cents: 4500, per_player: true, due_on: new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10), created_by: OWNER }).select('id').single()
 let co = await api(parent, '/api/payments/checkout', { requestId: req.id, playerId: LEO })
 co.status === 200 && co.url ? ok(`a Checkout Session for Leo: ${co.amount_cents} cents`) : bad(`checkout: ${co.status} ${co.error ?? co.raw ?? ''}`)
 if (co.url) {
   await payOnCheckout(co.url, 'Leo')
   const paid = await until(async () => { const { data } = await admin.from('payments').select('status, stripe_payment_intent').eq('stripe_session_id', co.session_id).maybeSingle(); return data?.status === 'paid' ? data : null }, 30000, 1500)
   paid ? ok(`the webhook marked it paid (${paid.stripe_payment_intent})`) : bad('the payment never became paid — is stripe listen forwarding to this server?')
-  const { data: mine } = await parent.client.rpc('my_payment_requests', { p_academy: NRIFA })
+  const { data: mine } = await parent.client.rpc('my_payment_requests', { p_academy: DEMO_ACADEMY })
   mine?.find((r) => r.request_id === req.id && r.player_id === LEO)?.status === 'paid' ? ok("the parent's list shows Leo's fee paid") : bad("the parent's list does not show it paid")
   const pi = paid?.stripe_payment_intent ? await stripeApi(`/payment_intents/${paid.stripe_payment_intent}`, { account: nrifaAcct }) : null
   pi?.amount === co.amount_cents && pi.status === 'succeeded' ? ok(`Stripe has the charge on the club's own account: ${pi.amount} cents, ${pi.status}, no application fee`) : bad(`Stripe intent: ${JSON.stringify(pi).slice(0, 160)}`)
@@ -297,9 +297,9 @@ if (co.url) {
 head('2. Two children in one checkout, with the sibling discount')
 // The club's ladder (academies.sibling_discount_bps, one entry per extra
 // child) as the seed left it; the quote applies it to the second child.
-const { data: ladderRow } = await admin.from('academies').select('sibling_discount_bps').eq('id', NRIFA).single()
+const { data: ladderRow } = await admin.from('academies').select('sibling_discount_bps').eq('id', DEMO_ACADEMY).single()
 ok(`the club's sibling ladder: ${JSON.stringify(ladderRow?.sibling_discount_bps)} bps`)
-const { data: req2 } = await admin.from('payment_requests').insert({ academy_id: NRIFA, team_id: U8, title: `${TAG} Gala day`, amount_cents: 3000, per_player: true, created_by: OWNER }).select('id').single()
+const { data: req2 } = await admin.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, team_id: U8, title: `${TAG} Gala day`, amount_cents: 3000, per_player: true, created_by: OWNER }).select('id').single()
 const q1 = await parent.client.rpc('quote_payment', { p_request: req2.id, p_player: LEO })
 const q2 = await parent.client.rpc('quote_payment', { p_request: req2.id, p_player: ZOE })
 const a1 = q1.data?.schedule?.[0]?.amount_cents, a2 = q2.data?.schedule?.[0]?.amount_cents
@@ -314,8 +314,8 @@ if (co.url) {
 }
 
 head('3. A voucher, and an instalment')
-const { data: req3 } = await admin.from('payment_requests').insert({ academy_id: NRIFA, team_id: U8, title: `${TAG} Camp`, amount_cents: 8000, per_player: true, instalments: 4, instalment_every_days: 30, created_by: OWNER }).select('id').single()
-const { error: vErr } = await admin.from('vouchers').insert({ academy_id: NRIFA, code: `${TAG.replace('-', '')}20`, label: 'E2E twenty off', kind: 'club', amount_cents: 2000, created_by: OWNER })
+const { data: req3 } = await admin.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, team_id: U8, title: `${TAG} Camp`, amount_cents: 8000, per_player: true, instalments: 4, instalment_every_days: 30, created_by: OWNER }).select('id').single()
+const { error: vErr } = await admin.from('vouchers').insert({ academy_id: DEMO_ACADEMY, code: `${TAG.replace('-', '')}20`, label: 'E2E twenty off', kind: 'club', amount_cents: 2000, created_by: OWNER })
 if (vErr) bad(`voucher insert: ${vErr.message}`)
 const red = await parent.client.rpc('redeem_voucher', { p_code: `${TAG.replace('-', '')}20`, p_request: req3.id, p_player: LEO })
 red.error ? bad(`redeem: ${red.error.message}`) : ok(`voucher applied: ${JSON.stringify(red.data).slice(0, 120)}`)
@@ -341,10 +341,10 @@ head('4. A refund, issued by the club, confirmed by Stripe')
 // so the paid fee gets a program and Leo a place on it.
 const { data: paidRow } = await admin.from('payments').select('id, amount_cents, stripe_payment_intent').eq('request_id', req.id).eq('status', 'paid').maybeSingle()
 if (paidRow?.stripe_payment_intent) {
-  const { data: program } = await admin.from('programs').insert({ academy_id: NRIFA, name: `${TAG} Term 4`, kind: 'term_class', status: 'open', payment_request_id: req.id, payment_required: true, created_by: OWNER }).select('id').single()
-  const { data: rego, error: regoErr } = await admin.from('program_registrations').insert({ academy_id: NRIFA, program_id: program.id, player_id: LEO, submitted_by: PARENT, status: 'approved', answers: {} }).select('id').single()
+  const { data: program } = await admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Term 4`, kind: 'term_class', status: 'open', payment_request_id: req.id, payment_required: true, created_by: OWNER }).select('id').single()
+  const { data: rego, error: regoErr } = await admin.from('program_registrations').insert({ academy_id: DEMO_ACADEMY, program_id: program.id, player_id: LEO, submitted_by: PARENT, status: 'approved', answers: {} }).select('id').single()
   if (regoErr) bad(`registration: ${regoErr.message}`)
-  const { data: refund, error: rErr } = await admin.from('refunds').insert({ academy_id: NRIFA, registration_id: rego?.id, player_id: LEO, payment_id: paidRow.id, amount_cents: 1500, reason: 'withdrawn', status: 'requested', requested_by: PARENT }).select('id').single()
+  const { data: refund, error: rErr } = await admin.from('refunds').insert({ academy_id: DEMO_ACADEMY, registration_id: rego?.id, player_id: LEO, payment_id: paidRow.id, amount_cents: 1500, reason: 'withdrawn', status: 'requested', requested_by: PARENT }).select('id').single()
   if (rErr) bad(`refund row: ${rErr.message}`)
   const pr = await api(parent, '/api/payments/refund', { refundId: refund?.id })
   pr.status === 403 || pr.status === 404 ? ok(`a parent cannot issue one (${pr.status})`) : bad(`parent refund: ${pr.status} ${pr.error ?? ''}`)
@@ -365,7 +365,7 @@ if (splAcct) {
   const made = await admin.from('competitions').insert({ organiser_id: SPL, name: `${TAG} Cup`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', entries_open: true, created_by: OWNER }).select('id').single()
   comp = made.data
   if (!comp) bad(`competition: ${made.error?.message}`)
-  await admin.from('competition_clubs').insert([{ competition_id: comp.id, academy_id: RAVENS, status: 'active', joined_at: new Date().toISOString() }, { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() }])
+  await admin.from('competition_clubs').insert([{ competition_id: comp.id, academy_id: RAVENS, status: 'active', joined_at: new Date().toISOString() }, { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() }])
   const { error: feeErr } = await owner.client.rpc('set_competition_fee', { p_competition: comp.id, p_division: 'U8', p_fee_cents: 12000 })
   if (feeErr) bad(`set_competition_fee: ${feeErr.message}`)
   const { data: entry } = await admin.from('competition_entries').insert({ competition_id: comp.id, academy_id: RAVENS, team_id: null, display_name: 'Ravens U8', division: 'U8' }).select('id').single()

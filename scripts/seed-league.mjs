@@ -3,14 +3,14 @@
 // Makes the "runs a league AND an academy" case real.
 //
 // Squadroom's model has always allowed it — `academies` means ORGANISATION,
-// separated by `type`, and Sydney Premier League has existed as a `league` row
+// separated by `type`, and Demo Premier League has existed as a `league` row
 // since 0021 — but nothing in the demo data expressed it. Joey owned one
 // academy, SPL was owned by a profile nobody signs in as, and SPL Season 3 was
 // four teams and two fixtures. So the product's most distinctive claim against
 // Dribl, that one account can run a league and a club, could not be seen.
 //
 // After this:
-//   · Joey owns NRIFA Football Academy (academy) AND Sydney Premier League
+//   · Joey owns Demo Academy (academy) AND Demo Premier League
 //     (league), so the organisation switcher has something to switch to.
 //   · SPL Season 3 is a mid-season league: three divisions, six clubs each,
 //     home and away, ten rounds on Sunday mornings, seven rounds played.
@@ -38,7 +38,7 @@ const admin = createClient(URL_, process.env.SUPABASE_SERVICE_ROLE_KEY, {
 })
 
 const SPL = '00000000-0000-0000-0000-0000000a0003'
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 
 const say = (m) => console.log('  ' + m)
@@ -46,7 +46,7 @@ const die = (m) => {
   throw new Error(m)
 }
 
-console.log('\nBuilding Sydney Premier League, Season 3\n')
+console.log('\nBuilding Demo Premier League, Season 3\n')
 
 // --- who runs it -----------------------------------------------------------
 const { data: joey } = await admin
@@ -89,7 +89,7 @@ if (compError) die(`creating the season: ${compError.message}`)
 // names — which is the normal case, and why competition_entries.team_id is
 // nullable. Being in a competition together lets them see the DRAW, never
 // each other's people.
-for (const academy_id of [NRIFA, RAVENS]) {
+for (const academy_id of [DEMO_ACADEMY, RAVENS]) {
   const { error } = await admin
     .from('competition_clubs')
     .insert({ competition_id: comp.id, academy_id, status: 'active', invited_by: joey.id })
@@ -101,29 +101,29 @@ for (const academy_id of [NRIFA, RAVENS]) {
 // season: five opponents, played twice.
 const DIVISIONS = {
   'U8s Championship': [
-    'NRIFA U8 SPL', 'Ravens U8', 'Killarney Dragons', 'Joga Bonito U8',
+    'Demo U8 SPL', 'Ravens U8', 'Killarney Dragons', 'Joga Bonito U8',
     'Manly Vale Vipers', 'Lindfield Lions',
   ],
   'U10s Championship': [
-    'NRIFA U10', 'Ravens U10', 'Killarney Dragons', 'Joga Bonito U10',
+    'Demo U10', 'Ravens U10', 'Killarney Dragons', 'Joga Bonito U10',
     'Chatswood Chargers', 'St Ives Strikers',
   ],
   'U12s Championship': [
-    'NRIFA U12', 'Ravens U12', 'Killarney Dragons', 'Joga Bonito U12',
+    'Demo U12', 'Ravens U12', 'Killarney Dragons', 'Joga Bonito U12',
     'Turramurra Tigers', 'Roseville Rangers',
   ],
 }
 
-// NRIFA's and Ravens' own squads get linked to the real teams, so their
+// the Demo Academy's and Ravens' own squads get linked to the real teams, so their
 // parents see league fixtures in the app rather than a name on a draw.
 const { data: teams } = await admin
   .from('teams')
   .select('id, name, academy_id')
-  .in('academy_id', [NRIFA, RAVENS])
+  .in('academy_id', [DEMO_ACADEMY, RAVENS])
 
 const linkTeam = (display) => {
-  const stripped = display.replace(/^(NRIFA|Ravens)\s+/, '')
-  const owner = display.startsWith('NRIFA') ? NRIFA : display.startsWith('Ravens') ? RAVENS : null
+  const stripped = display.replace(/^(Demo|Ravens)\s+/, '')
+  const owner = display.startsWith('Demo ') ? DEMO_ACADEMY : display.startsWith('Ravens') ? RAVENS : null
   if (!owner) return { team_id: null, academy_id: null }
   const hit = (teams ?? []).find(
     (t) => t.academy_id === owner && (t.name === stripped || t.name === display)
@@ -201,9 +201,9 @@ const SLOTS = {
 }
 
 const GROUNDS = {
-  'NRIFA U8 SPL': 'ELS Hall Park',
-  'NRIFA U10': 'ELS Hall Park',
-  'NRIFA U12': 'ELS Hall Park',
+  'Demo U8 SPL': 'ELS Hall Park',
+  'Demo U10': 'ELS Hall Park',
+  'Demo U12': 'ELS Hall Park',
   'Ravens U8': 'Gladesville Reserve',
   'Ravens U10': 'Gladesville Reserve',
   'Ravens U12': 'Gladesville Reserve',
@@ -323,4 +323,4 @@ for (const division of Object.keys(DIVISIONS)) {
   say(`${division}: ${top.map((r) => `${r.team_name} ${r.points}`).join(' · ')}`)
 }
 
-console.log('\nDone. Switch to Sydney Premier League to see it.\n')
+console.log('\nDone. Switch to Demo Premier League to see it.\n')

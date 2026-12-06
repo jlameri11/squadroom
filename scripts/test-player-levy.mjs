@@ -29,7 +29,7 @@ const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const TAG = 'TEST:: levy'
 
@@ -62,7 +62,7 @@ for (const e of entries ?? []) {
   const { count } = await admin.from('players').select('*', { count: 'exact', head: true }).eq('team_id', e.team_id)
   rosters[e.academy_id] = (rosters[e.academy_id] ?? 0) + (count ?? 0)
 }
-const u8 = (entries ?? []).find((e) => e.academy_id === NRIFA)?.division ?? 'U8s Championship'
+const u8 = (entries ?? []).find((e) => e.academy_id === DEMO_ACADEMY)?.division ?? 'U8s Championship'
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
 async function open(who, path, org) {
@@ -102,8 +102,8 @@ try {
     const { count } = await admin.from('players').select('*', { count: 'exact', head: true }).eq('team_id', e.team_id)
     owedBy[e.academy_id] = (owedBy[e.academy_id] ?? 0) + (count ?? 0) * (e.division === u8 ? 1200 : 1000)
   }
-  const nrifa = (st?.clubs ?? []).find((c) => c.club_id === NRIFA)
-  nrifa && nrifa.owed_cents === owedBy[NRIFA] && nrifa.players === rosters[NRIFA] ? ok(`NRIFA owes $${(nrifa.owed_cents / 100).toFixed(2)} for ${nrifa.players} players on its entered squads`) : bad(`NRIFA: ${JSON.stringify(nrifa)} expected ${owedBy[NRIFA]} for ${rosters[NRIFA]}`)
+  const nrifa = (st?.clubs ?? []).find((c) => c.club_id === DEMO_ACADEMY)
+  nrifa && nrifa.owed_cents === owedBy[DEMO_ACADEMY] && nrifa.players === rosters[DEMO_ACADEMY] ? ok(`Demo Academy owes $${(nrifa.owed_cents / 100).toFixed(2)} for ${nrifa.players} players on its entered squads`) : bad(`DEMO_ACADEMY: ${JSON.stringify(nrifa)} expected ${owedBy[DEMO_ACADEMY]} for ${rosters[DEMO_ACADEMY]}`)
   const rav = (st?.clubs ?? []).find((c) => c.club_id === RAVENS)
   rav && rav.owed_cents === (owedBy[RAVENS] ?? 0) ? ok(`Ravens owes $${(rav.owed_cents / 100).toFixed(2)} for ${rav.players}`) : bad(`Ravens: ${JSON.stringify(rav)} expected ${owedBy[RAVENS]}`)
 

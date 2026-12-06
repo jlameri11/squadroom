@@ -29,7 +29,7 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const GROUND = 'Zz Ground'
 const OTHER = 'Zz Other Ground'
 const started = new Date().toISOString()
@@ -42,30 +42,30 @@ const FROM = iso(nextTue)
 const UNTIL = iso(new Date(nextTue.getTime() + 28 * 864e5))
 
 async function cleanup() {
-  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', NRIFA).like('name', 'Zz Slots %')
+  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).like('name', 'Zz Slots %')
   for (const t of teams ?? []) {
     const { data: series } = await admin.from('event_series').select('id').eq('team_id', t.id)
     for (const s of series ?? []) { await admin.from('events').delete().eq('series_id', s.id); await admin.from('activity_log').delete().eq('subject_id', s.id) }
     await admin.from('event_series').delete().eq('team_id', t.id)
     await admin.from('teams').delete().eq('id', t.id)
   }
-  const { data: venues } = await admin.from('venues').select('id').eq('academy_id', NRIFA).in('name', [GROUND, OTHER])
+  const { data: venues } = await admin.from('venues').select('id').eq('academy_id', DEMO_ACADEMY).in('name', [GROUND, OTHER])
   for (const v of venues ?? []) { await admin.from('activity_log').delete().eq('subject_id', v.id); await admin.from('venues').delete().eq('id', v.id) }
 }
 await cleanup()
 
-const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // NRIFA's owner
+const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // the Demo Academy's owner
 const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent
 if (!headOf || !sam) {
   console.log("  could not sign in — the project's auth rate limit, not a failure")
   process.exit(2)
 }
 
-const { data: venue } = await admin.from('venues').insert({ academy_id: NRIFA, name: GROUND }).select('id').single()
-const { data: other } = await admin.from('venues').insert({ academy_id: NRIFA, name: OTHER }).select('id').single()
-const { data: pitch } = await admin.from('pitches').insert({ academy_id: NRIFA, venue_id: venue.id, name: 'Zz Pitch 1', size: 'full' }).select('id').single()
-const { data: teamA } = await admin.from('teams').insert({ academy_id: NRIFA, name: 'Zz Slots U12', age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
-const { data: teamB } = await admin.from('teams').insert({ academy_id: NRIFA, name: 'Zz Slots U13', age_group: 'U13', season: '2026', status: 'active' }).select('id').single()
+const { data: venue } = await admin.from('venues').insert({ academy_id: DEMO_ACADEMY, name: GROUND }).select('id').single()
+const { data: other } = await admin.from('venues').insert({ academy_id: DEMO_ACADEMY, name: OTHER }).select('id').single()
+const { data: pitch } = await admin.from('pitches').insert({ academy_id: DEMO_ACADEMY, venue_id: venue.id, name: 'Zz Pitch 1', size: 'full' }).select('id').single()
+const { data: teamA } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: 'Zz Slots U12', age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
+const { data: teamB } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: 'Zz Slots U13', age_group: 'U13', season: '2026', status: 'active' }).select('id').single()
 
 try {
   head('1. A pitch cut in half, and a squad on it')
@@ -76,7 +76,7 @@ try {
     const { data: halves } = await admin.from('pitches').select('id, name').eq('parent_id', pitch.id).order('name')
     !error && (halves ?? []).length === 2 ? ok(`the pitch is cut in two: ${halves.map((h) => h.name).join(', ')} (${n})`) : bad(`split: ${error?.message} ${JSON.stringify(halves)}`)
     half = halves?.[0]?.id ?? null
-    const { data: s, error: se } = await headOf.client.rpc('create_training_series', { p_academy: NRIFA, p_title: 'Training', p_days: [2, 4], p_time: '17:00', p_from: FROM, p_until: UNTIL, p_team: teamA.id, p_duration: 60, p_arrive: 15, p_pitch: pitch.id, p_venue: null })
+    const { data: s, error: se } = await headOf.client.rpc('create_training_series', { p_academy: DEMO_ACADEMY, p_title: 'Training', p_days: [2, 4], p_time: '17:00', p_from: FROM, p_until: UNTIL, p_team: teamA.id, p_duration: 60, p_arrive: 15, p_pitch: pitch.id, p_venue: null })
     !se && s?.created >= 4 && s.pitch === 'Zz Pitch 1' && s.venue === GROUND ? ok(`U12 train Tue/Thu 5 pm on ${s.pitch} at ${s.venue}: ${s.created} sessions`) : bad(`series: ${se?.message ?? JSON.stringify(s)}`)
     series1 = s?.series_id ?? null
     const { data: evs } = await admin.from('events').select('venue, pitch_id, venue_id').eq('series_id', series1 ?? '00000000-0000-0000-0000-000000000000')
@@ -85,18 +85,18 @@ try {
 
   head('2. One piece of grass is one piece of grass')
   {
-    const { error: e1 } = await headOf.client.rpc('create_training_series', { p_academy: NRIFA, p_title: 'Training', p_days: [2], p_time: '17:30', p_from: FROM, p_until: UNTIL, p_team: teamB.id, p_duration: 60, p_arrive: null, p_pitch: pitch.id, p_venue: null })
+    const { error: e1 } = await headOf.client.rpc('create_training_series', { p_academy: DEMO_ACADEMY, p_title: 'Training', p_days: [2], p_time: '17:30', p_from: FROM, p_until: UNTIL, p_team: teamB.id, p_duration: 60, p_arrive: null, p_pitch: pitch.id, p_venue: null })
     e1 && /is taken Tue 5:00 pm–6:00 pm by Zz Slots U12/.test(e1.message) ? ok(`the same pitch at 5:30: "${e1.message}"`) : bad(`clash: ${e1?.message ?? 'allowed'}`)
-    const { error: e2 } = await headOf.client.rpc('create_training_series', { p_academy: NRIFA, p_title: 'Training', p_days: [2], p_time: '17:00', p_from: FROM, p_until: UNTIL, p_team: teamB.id, p_duration: 60, p_arrive: null, p_pitch: half, p_venue: null })
+    const { error: e2 } = await headOf.client.rpc('create_training_series', { p_academy: DEMO_ACADEMY, p_title: 'Training', p_days: [2], p_time: '17:00', p_from: FROM, p_until: UNTIL, p_team: teamB.id, p_duration: 60, p_arrive: null, p_pitch: half, p_venue: null })
     e2 && /is taken Tue/.test(e2.message) ? ok('a half of it at the same time: refused, the whole pitch is booked') : bad(`half clash: ${e2?.message ?? 'allowed'}`)
     const { count } = await admin.from('event_series').select('id', { count: 'exact', head: true }).eq('team_id', teamB.id)
     count === 0 ? ok('and nothing was made for U13') : bad(`${count} series made for U13`)
-    const { data: s2, error: e3 } = await headOf.client.rpc('create_training_series', { p_academy: NRIFA, p_title: 'Training', p_days: [2], p_time: '18:30', p_from: FROM, p_until: UNTIL, p_team: teamB.id, p_duration: 60, p_arrive: null, p_pitch: half, p_venue: null })
+    const { data: s2, error: e3 } = await headOf.client.rpc('create_training_series', { p_academy: DEMO_ACADEMY, p_title: 'Training', p_days: [2], p_time: '18:30', p_from: FROM, p_until: UNTIL, p_team: teamB.id, p_duration: 60, p_arrive: null, p_pitch: half, p_venue: null })
     !e3 && s2?.created >= 2 ? ok('the half at 6:30, after U12 finish: fine') : bad(`later on the half: ${e3?.message ?? JSON.stringify(s2)}`)
     // Hours: the full pitch opens 4–8 pm on Tuesdays; the half inherits them, so 7:30–8:30 is refused and 6:30–7:30 is not.
     const { error: he } = await headOf.client.rpc('set_pitch_hours', { p_pitch: pitch.id, p_hours: [{ weekday: 2, opens: '16:00', closes: '20:00' }] })
     !he ? ok('Tuesday hours set on the pitch: 4–8 pm') : bad(`hours: ${he.message}`)
-    const { error: e4 } = await headOf.client.rpc('create_training_series', { p_academy: NRIFA, p_title: 'Training', p_days: [2], p_time: '19:30', p_from: FROM, p_until: UNTIL, p_team: teamB.id, p_duration: 60, p_arrive: null, p_pitch: half, p_venue: null })
+    const { error: e4 } = await headOf.client.rpc('create_training_series', { p_academy: DEMO_ACADEMY, p_title: 'Training', p_days: [2], p_time: '19:30', p_from: FROM, p_until: UNTIL, p_team: teamB.id, p_duration: 60, p_arrive: null, p_pitch: half, p_venue: null })
     e4 && /not open then on a Tuesday/.test(e4.message) ? ok(`7:30 pm on the half: "${e4.message}"`) : bad(`hours refusal: ${e4?.message ?? 'allowed'}`)
     // Taking a slot off and putting it back.
     const { data: off } = await headOf.client.rpc('set_training_slot', { p_series: s2.series_id, p_pitch: null })
@@ -121,17 +121,17 @@ try {
 
   head('4. Close ground: that day, that ground, and no other')
   {
-    await headOf.client.rpc('create_training_series', { p_academy: NRIFA, p_title: 'Zz elsewhere', p_days: [2], p_time: '17:00', p_from: FROM, p_until: UNTIL, p_team: teamB.id, p_duration: 60, p_arrive: null, p_pitch: null, p_venue: OTHER })
-    const { data: r, error } = await headOf.client.rpc('close_ground', { p_academy: NRIFA, p_venue: venue.id, p_date: FROM, p_reason: 'wet_weather', p_note: 'Pitch under water' })
+    await headOf.client.rpc('create_training_series', { p_academy: DEMO_ACADEMY, p_title: 'Zz elsewhere', p_days: [2], p_time: '17:00', p_from: FROM, p_until: UNTIL, p_team: teamB.id, p_duration: 60, p_arrive: null, p_pitch: null, p_venue: OTHER })
+    const { data: r, error } = await headOf.client.rpc('close_ground', { p_academy: DEMO_ACADEMY, p_venue: venue.id, p_date: FROM, p_reason: 'wet_weather', p_note: 'Pitch under water' })
     !error && r.sessions === 2 ? ok(`closed ${GROUND} on ${FROM}: ${r.sessions} sessions called off (${r.titles.join(', ')})`) : bad(`close: ${error?.message ?? JSON.stringify(r)}`)
-    const { data: offs } = await admin.from('events').select('title, cancelled_at, cancellation_reason, starts_at').eq('academy_id', NRIFA).in('team_id', [teamA.id, teamB.id]).not('cancelled_at', 'is', null)
+    const { data: offs } = await admin.from('events').select('title, cancelled_at, cancellation_reason, starts_at').eq('academy_id', DEMO_ACADEMY).in('team_id', [teamA.id, teamB.id]).not('cancelled_at', 'is', null)
     ;(offs ?? []).length === 2 && offs.every((e) => e.cancellation_reason === 'wet_weather' && e.starts_at.slice(0, 10) === FROM) ? ok('exactly the two sessions there that day, for wet weather') : bad(`cancelled: ${JSON.stringify(offs?.map((e) => [e.title, e.starts_at.slice(0, 10)]))}`)
     const { data: elsewhere } = await admin.from('events').select('cancelled_at').eq('title', 'Zz elsewhere').eq('team_id', teamB.id)
     ;(elsewhere ?? []).length >= 2 && elsewhere.every((e) => e.cancelled_at === null) ? ok('the session at the other ground that evening runs') : bad(`elsewhere: ${JSON.stringify(elsewhere)}`)
     Array.isArray(r?.ask_the_league) ? ok(`${r.ask_the_league.length} of another league's games here to pass on`) : bad('no ask_the_league list')
-    const { data: again } = await headOf.client.rpc('close_ground', { p_academy: NRIFA, p_venue: venue.id, p_date: FROM, p_reason: 'wet_weather', p_note: null })
+    const { data: again } = await headOf.client.rpc('close_ground', { p_academy: DEMO_ACADEMY, p_venue: venue.id, p_date: FROM, p_reason: 'wet_weather', p_note: null })
     again?.sessions === 0 ? ok('closing it again calls off nothing twice') : bad(`again: ${JSON.stringify(again)}`)
-    const { error: pe } = await sam.client.rpc('close_ground', { p_academy: NRIFA, p_venue: venue.id, p_date: FROM, p_reason: 'wet_weather', p_note: null })
+    const { error: pe } = await sam.client.rpc('close_ground', { p_academy: DEMO_ACADEMY, p_venue: venue.id, p_date: FROM, p_reason: 'wet_weather', p_note: null })
     pe ? ok('a parent cannot close a ground') : bad('a parent closed a ground')
   }
 
@@ -143,7 +143,7 @@ try {
     await page.setViewport({ width, height })
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
     await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
     await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
     if (waitFor) await page.waitForSelector(waitFor, { timeout: 30000 }).catch(() => null)
     await sleep(300)
@@ -191,8 +191,8 @@ try {
   }
 } finally {
   await cleanup()
-  const { count: v } = await admin.from('venues').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).in('name', [GROUND, OTHER])
-  const { count: t } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('name', 'Zz Slots %')
+  const { count: v } = await admin.from('venues').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).in('name', [GROUND, OTHER])
+  const { count: t } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('name', 'Zz Slots %')
   v === 0 && t === 0 ? ok('the demo is as it was') : bad(`left behind: ${v} grounds, ${t} squads`)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mgrounds: a slot per squad, clashes and hours refused, a ground closed in one tap\x1b[0m\n')

@@ -18,21 +18,21 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 
 const owner = await signInBoth(admin, 'joeylameri@outlook.com')
 const parent = await signInBoth(admin, 'p61400000011@squadroom.invalid')
 if (!owner || !parent) { console.log("  could not sign in — the project's auth rate limit, not a failure"); process.exit(2) }
 
 head('1. The truth, from the service role')
-const { data: programs } = await admin.from('programs').select('id, status, season, opens_at, capacity').eq('academy_id', NRIFA)
+const { data: programs } = await admin.from('programs').select('id, status, season, opens_at, capacity').eq('academy_id', DEMO_ACADEMY)
 const open = programs.filter((p) => p.status === 'open' && p.season)
 const season = (open.length ? open : programs).map((p) => p.season).sort().at(-1)
 const mine = programs.filter((p) => p.season === season)
 const ids = new Set(mine.map((p) => p.id))
-const { data: regs } = await admin.from('program_registrations').select('program_id, player_id, status, created_at').eq('academy_id', NRIFA)
+const { data: regs } = await admin.from('program_registrations').select('program_id, player_id, status, created_at').eq('academy_id', DEMO_ACADEMY)
 const inSeason = regs.filter((r) => ids.has(r.program_id))
-const { data: players } = await admin.from('players').select('id, created_at').eq('academy_id', NRIFA)
+const { data: players } = await admin.from('players').select('id, created_at').eq('academy_id', DEMO_ACADEMY)
 const childIds = [...new Set(inSeason.map((r) => r.player_id))]
 const firstOpened = mine.map((p) => p.opens_at ?? '').filter(Boolean).sort()[0]
 const newcomers = firstOpened ? childIds.filter((id) => (players.find((p) => p.id === id)?.created_at ?? '') > firstOpened).length : 0
@@ -50,7 +50,7 @@ try {
     const page = await context.newPage()
     await page.setViewport({ width: 375, height: 812 })
     await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(s.session)).toString('base64'), domain: 'localhost', path: '/' })
-    await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+    await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
     await page.goto(`${BASE}/admin/programs`, { waitUntil: 'networkidle2', timeout: 60000 })
     await page.waitForSelector('[data-registration-dashboard]', { timeout: 20000 }).catch(() => null)
     const card = await page.evaluate(() => { const c = document.querySelector('[data-registration-dashboard]'); return c ? { ...c.dataset, text: c.innerText.replace(/\s+/g, ' ') } : null })

@@ -15,7 +15,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
@@ -40,7 +40,7 @@ if (!owner || !parent) {
 // exactly why the first version of this test could not prove "nothing for
 // a game forty days out".
 async function cleanup() {
-  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', NRIFA).like('name', 'REGOTEST %')
+  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).like('name', 'REGOTEST %')
   for (const t of teams ?? []) {
     const { data: ps } = await admin.from('players').select('id').eq('team_id', t.id)
     for (const p of ps ?? []) {
@@ -56,7 +56,7 @@ await cleanup()
 void U8
 const { data: team, error: teamErr } = await admin
   .from('teams')
-  .insert({ academy_id: NRIFA, name: 'REGOTEST U9', age_group: 'U9', season: '2026', status: 'active' })
+  .insert({ academy_id: DEMO_ACADEMY, name: 'REGOTEST U9', age_group: 'U9', season: '2026', status: 'active' })
   .select('id')
   .single()
 if (teamErr) {
@@ -65,16 +65,16 @@ if (teamErr) {
 }
 const { data: kid } = await admin
   .from('players')
-  .insert({ academy_id: NRIFA, team_id: team.id, full_name: 'REGOTEST Child', dob: '2017-06-06' })
+  .insert({ academy_id: DEMO_ACADEMY, team_id: team.id, full_name: 'REGOTEST Child', dob: '2017-06-06' })
   .select('id, full_name')
   .single()
-await admin.from('player_guardians').insert({ academy_id: NRIFA, player_id: kid.id, profile_id: PARENT, relationship: 'parent' })
+await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: kid.id, profile_id: PARENT, relationship: 'parent' })
 const guardians = [PARENT]
 
 const kickOff = new Date(Date.now() + 3 * 864e5)
 const { data: ev } = await admin
   .from('events')
-  .insert({ academy_id: NRIFA, team_id: team.id, type: 'match', title: 'REGOTEST Round 1', starts_at: kickOff.toISOString() })
+  .insert({ academy_id: DEMO_ACADEMY, team_id: team.id, type: 'match', title: 'REGOTEST Round 1', starts_at: kickOff.toISOString() })
   .select('id')
   .single()
 const clear = () => admin.from('notification_queue').delete().eq('kind', 'official_rego_pending').filter('payload->>player_id', 'eq', kid.id)

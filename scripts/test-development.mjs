@@ -15,14 +15,14 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const LEO = '00000000-0000-0000-0000-0000000e0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 // A U8 game to tie a clip to — whichever the seed (or another suite) left.
 const { data: u8Game } = await admin.from('events').select('id').eq('team_id', U8).eq('type', 'match').is('cancelled_at', null).order('starts_at', { ascending: false }).limit(1).maybeSingle()
-const GAME = u8Game?.id ?? (await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: 'TEST:: Round 12 vs Gladesville Ravens', starts_at: new Date(Date.now() - 3 * 864e5).toISOString(), ends_at: new Date(Date.now() - 3 * 864e5 + 3600e3).toISOString(), created_by: OWNER }).select('id').single()).data.id
+const GAME = u8Game?.id ?? (await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: 'TEST:: Round 12 vs Gladesville Ravens', starts_at: new Date(Date.now() - 3 * 864e5).toISOString(), ends_at: new Date(Date.now() - 3 * 864e5 + 3600e3).toISOString(), created_by: OWNER }).select('id').single()).data.id
 
 const signIn = async (email) => {
   const c = await signInClient(admin, email)
@@ -39,10 +39,10 @@ const ravens = await signIn('p61400000091@squadroom.invalid')     // Ravens owne
 
 // Marcus coaches U8 but the seed gives him no clearance; is_team_coach wants
 // one. Add it only if missing, and take it away at the end.
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 const addedClearance = !cl
 if (addedClearance) {
-  await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+  await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 }
 const { data: otherKids } = await admin.from('player_guardians').select('player_id').eq('profile_id', '00000000-0000-0000-0000-0000000000b2')
 if ((otherKids ?? []).some((k) => k.player_id === LEO)) { bad('the "other" parent is one of Leo\'s guardians; pick another'); process.exit(1) }
@@ -56,7 +56,7 @@ const tidy = async () => {
   await admin.from('notification_queue').delete().in('kind', ['player_report', 'player_clip']).like('dedupe_key', 'report:%')
   await admin.from('notification_queue').delete().in('kind', ['player_report', 'player_clip']).like('dedupe_key', 'clip:%')
   await admin.from('events').delete().like('title', 'TEST:: Round 12%')
-  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 }
 await tidy()
 
@@ -113,7 +113,7 @@ const { error: rk } = await coach.rpc('write_player_report', { p_player: LEO, p_
 rk ? ok('an unknown rating is refused') : bad('an unknown rating was accepted')
 const { error: rp } = await parent.rpc('write_player_report', { p_player: LEO, p_kind: 'report', p_body: 'TEST:: parent' })
 rp?.code === '42501' ? ok('a parent cannot write a report (42501)') : bad(`parent write: ${rp?.code ?? 'allowed'}`)
-const { error: ri } = await parent.from('player_reports').insert({ academy_id: NRIFA, player_id: LEO, author_id: '00000000-0000-0000-0000-0000000000b1', kind: 'report', body: 'TEST:: direct' })
+const { error: ri } = await parent.from('player_reports').insert({ academy_id: DEMO_ACADEMY, player_id: LEO, author_id: '00000000-0000-0000-0000-0000000000b1', kind: 'report', body: 'TEST:: direct' })
 ri ? ok(`nor insert one directly (${ri.code})`) : bad('a parent inserted a report row')
 const { error: oe } = await other.rpc('player_development', { p_player: LEO })
 oe?.code === '42501' ? ok("a teammate's parent is told no (42501)") : bad(`teammate's parent: ${oe?.code ?? 'allowed'}`)
@@ -146,12 +146,12 @@ for (const u of ['javascript:alert(1)', 'ftp://x.com/a', 'veo.co/match', 'https:
   error ? ok(`refused ${u}`) : bad(`${u} was accepted`)
 }
 const { error: ge } = await coach.rpc('add_player_clip', { p_player: LEO, p_url: 'https://x.com/a', p_title: 'TEST:: wrong game', p_event: '00000000-0000-0000-0000-0000000f0099' })
-ge ? ok("a Ravens game cannot be named on an NRIFA child's clip") : bad('a clip was tied to another club\'s game')
+ge ? ok("a Ravens game cannot be named on an Demo Academy child's clip") : bad('a clip was tied to another club\'s game')
 const { error: pc } = await parent.rpc('add_player_clip', { p_player: LEO, p_url: 'https://x.com/a', p_title: 'TEST:: parent' })
 pc?.code === '42501' ? ok('a parent cannot add a clip') : bad(`parent clip: ${pc?.code ?? 'allowed'}`)
 const { data: oClips } = await other.from('player_clips').select('id').eq('player_id', LEO)
 ;(oClips ?? []).length === 0 ? ok("a teammate's parent sees no clips") : bad(`teammate's parent read ${oClips.length} clips`)
-const { data: slugRow } = await admin.from('academies').select('slug').eq('id', NRIFA).single()
+const { data: slugRow } = await admin.from('academies').select('slug').eq('id', DEMO_ACADEMY).single()
 const { data: centre, error: pmErr } = await admin.rpc('public_match_centre', { p_slug: slugRow.slug })
 const { data: front, error: faErr } = await admin.rpc('public_academy', { p_slug: slugRow.slug })
 const publicText = JSON.stringify([centre, front])

@@ -4,7 +4,7 @@ const admin=createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persi
 const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
-const NRIFA='00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001'
 const LIMIT=20
 
 async function sess(email){
@@ -27,7 +27,7 @@ const other = await sess('p61400000012@squadroom.invalid')
 await admin.from('event_scans').delete().in('profile_id', [sam.id, other.id])
 
 const newScan = (who) => who.client.from('event_scans')
-  .insert({ academy_id: NRIFA, profile_id: who.id, storage_path: `${NRIFA}/${who.id}/x.jpg` })
+  .insert({ academy_id: DEMO_ACADEMY, profile_id: who.id, storage_path: `${DEMO_ACADEMY}/${who.id}/x.jpg` })
   .select('id').single()
 
 head(`1. Twenty a day is allowed — nobody's real use is near it`)
@@ -55,7 +55,7 @@ head('4. It cannot be walked around by inserting directly')
 // The client holds a real session, so this IS the bypass a determined person
 // would try. It is the same path, which is the point of a trigger.
 const { error: direct } = await sam.client.from('event_scans')
-  .insert({ academy_id: NRIFA, profile_id: sam.id, storage_path: 'x/y/z.jpg' })
+  .insert({ academy_id: DEMO_ACADEMY, profile_id: sam.id, storage_path: 'x/y/z.jpg' })
 direct ? ok('a direct insert is refused too — the limit is in the database')
        : bad('the limit was skipped by inserting directly')
 

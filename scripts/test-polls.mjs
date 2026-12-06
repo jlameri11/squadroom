@@ -4,7 +4,7 @@ const admin=createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persi
 const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
-const NRIFA='00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001'
 async function sess(email){
   const { data:l } = await admin.auth.admin.generateLink({type:'magiclink', email})
   // generateLink is rate limited per project as well as verifyOtp, and
@@ -30,14 +30,14 @@ await admin.from('events').delete().like('title','TEST::%')
 
 head('1. A host posts an availability poll as a card')
 const { data: poll, error: pe } = await coach.client.from('polls').insert({
-  academy_id: NRIFA, channel_id: u8.id, type: 'availability',
+  academy_id: DEMO_ACADEMY, channel_id: u8.id, type: 'availability',
   question: 'TEST::Gala Day — Sun 20 Sep. Who is available?',
   closes_at: new Date(Date.now()+3*864e5).toISOString(), created_by: coach.id,
 }).select('id').single()
 pe ? bad(pe.message) : ok('poll created')
 
 const { data: msg, error: me } = await coach.client.from('messages')
-  .insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id, poll_id: poll.id })
+  .insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id, poll_id: poll.id })
   .select('id').single()
 me ? bad(`poll-only message: ${me.message}`) : ok('posted with no body text')
 
@@ -98,7 +98,7 @@ ce2 ? ok('refused') : bad('created a second event from one poll')
 
 head('11. A parent cannot convert anything')
 const { data: p2 } = await coach.client.from('polls').insert({
-  academy_id: NRIFA, channel_id: u8.id, type:'availability', question:'TEST::Second', created_by: coach.id,
+  academy_id: DEMO_ACADEMY, channel_id: u8.id, type:'availability', question:'TEST::Second', created_by: coach.id,
 }).select('id').single()
 const { error: ce3 } = await sam.client.rpc('convert_poll_to_event', {
   p_poll: p2.id, p_title:'TEST::Nope', p_starts_at: new Date().toISOString() })

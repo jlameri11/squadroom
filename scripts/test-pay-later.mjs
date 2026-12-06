@@ -33,7 +33,7 @@ const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const LEO = '00000000-0000-0000-0000-0000000e0001'
 const ZOE = '00000000-0000-0000-0000-0000000e0006'
@@ -52,16 +52,16 @@ if (SHOTS) mkdirSync('.shots', { recursive: true })
 const inDays = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA')
 
 async function tidy() {
-  const { data: reqs } = await admin.from('payment_requests').select('id').eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  const { data: reqs } = await admin.from('payment_requests').select('id').eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
   for (const r of reqs ?? []) {
     await admin.from('notification_queue').delete().filter('payload->>request_id', 'eq', r.id)
     if (has0227) await admin.from('payment_promises').delete().eq('request_id', r.id)
     await admin.from('payments').delete().eq('request_id', r.id)
   }
-  await admin.from('payment_requests').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('payment_requests').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
 }
 await tidy()
-const { data: req } = await admin.from('payment_requests').insert({ academy_id: NRIFA, team_id: U8, title: `${TAG} U8 socks`, amount_cents: 2500, per_player: true, due_on: inDays(21), created_by: owner.session.user.id }).select('id').single()
+const { data: req } = await admin.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, team_id: U8, title: `${TAG} U8 socks`, amount_cents: 2500, per_player: true, due_on: inDays(21), created_by: owner.session.user.id }).select('id').single()
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
 
@@ -71,7 +71,7 @@ async function open(who, path, answers = null) {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
   const calls = []
   if (answers) {
     await page.setRequestInterception(true)
@@ -177,8 +177,8 @@ try {
     const { error: notMine } = await hanasParent.client.rpc('promise_to_pay', { p_request: req.id, p_player: LEO, p_by: inDays(10) })
     notMine?.code === '42501' ? ok("Hana's parent cannot name a day for Leo") : bad(`other parent: ${notMine?.message ?? 'allowed'}`)
     const { data: reg } = await owner.client.rpc('payment_register', { p_request: req.id })
-    const { data: owes } = await owner.client.rpc('outstanding_fees', { p_academy: NRIFA })
-    const { data: mine } = await sam.client.rpc('my_payment_requests', { p_academy: NRIFA })
+    const { data: owes } = await owner.client.rpc('outstanding_fees', { p_academy: DEMO_ACADEMY })
+    const { data: mine } = await sam.client.rpc('my_payment_requests', { p_academy: DEMO_ACADEMY })
     const leoReg = (reg ?? []).find((r) => r.player_id === LEO)
     const leoOwes = (owes ?? []).find((r) => r.request_id === req.id && r.player_id === LEO)
     const leoMine = (mine ?? []).find((r) => r.request_id === req.id && r.player_id === LEO)

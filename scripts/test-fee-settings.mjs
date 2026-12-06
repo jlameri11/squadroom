@@ -17,7 +17,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 
@@ -36,15 +36,15 @@ if (!owner || !parent) {
   process.exit(2)
 }
 
-const { data: before } = await admin.from('academies').select('sibling_discount_bps').eq('id', NRIFA).single()
-const ladderNow = async () => (await admin.from('academies').select('sibling_discount_bps').eq('id', NRIFA).single()).data.sibling_discount_bps
+const { data: before } = await admin.from('academies').select('sibling_discount_bps').eq('id', DEMO_ACADEMY).single()
+const ladderNow = async () => (await admin.from('academies').select('sibling_discount_bps').eq('id', DEMO_ACADEMY).single()).data.sibling_discount_bps
 
 head('1. The owner sets the family discount from Club settings')
 {
-  const { error } = await owner.from('academies').update({ sibling_discount_bps: [1000, 2000] }).eq('id', NRIFA)
+  const { error } = await owner.from('academies').update({ sibling_discount_bps: [1000, 2000] }).eq('id', DEMO_ACADEMY)
   error ? bad(`owner: ${error.message}`) : ok('2nd child 10%, 3rd and beyond 20% — saved')
   JSON.stringify(await ladderNow()) === '[1000,2000]' ? ok('and it is what the database holds') : bad(`holds ${JSON.stringify(await ladderNow())}`)
-  const { error: off } = await owner.from('academies').update({ sibling_discount_bps: [] }).eq('id', NRIFA)
+  const { error: off } = await owner.from('academies').update({ sibling_discount_bps: [] }).eq('id', DEMO_ACADEMY)
   off ? bad(`turning it off: ${off.message}`) : ok('and can turn it off again')
 }
 
@@ -53,24 +53,24 @@ for (const [name, ladder] of [
   ['a negative discount', [-100]],
   ['more than 100% off', [15000]],
 ]) {
-  const { error } = await owner.from('academies').update({ sibling_discount_bps: ladder }).eq('id', NRIFA)
+  const { error } = await owner.from('academies').update({ sibling_discount_bps: ladder }).eq('id', DEMO_ACADEMY)
   error ? ok(`${name}: refused`) : bad(`${name} was accepted`)
 }
 
 head('3. A parent cannot set it')
 {
-  const { data } = await parent.from('academies').update({ sibling_discount_bps: [9000] }).eq('id', NRIFA).select('id')
+  const { data } = await parent.from('academies').update({ sibling_discount_bps: [9000] }).eq('id', DEMO_ACADEMY).select('id')
   const after = await ladderNow()
   !data?.length && JSON.stringify(after) !== '[9000]' ? ok('the update matched nothing and changed nothing') : bad(`a parent set ${JSON.stringify(after)}`)
 }
 
 head('4. A fee asked for in four quotes a four-part schedule')
 {
-  await admin.from('payment_requests').delete().eq('academy_id', NRIFA).like('title', 'FEESET %')
+  await admin.from('payment_requests').delete().eq('academy_id', DEMO_ACADEMY).like('title', 'FEESET %')
   const { data: req, error } = await owner
     .from('payment_requests')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       title: 'FEESET Term fee',
       amount_cents: 45000,
       instalments: 4,
@@ -86,11 +86,11 @@ head('4. A fee asked for in four quotes a four-part schedule')
     q?.instalments === 4 && q?.schedule?.length === 4 ? ok('quote: four parts') : bad(`quote: ${JSON.stringify(q)?.slice(0, 160)}`)
     const sum = (q?.schedule ?? []).reduce((n, s) => n + s.amount_cents, 0)
     sum === q?.net_cents ? ok(`summing to ${(sum / 100).toFixed(2)} exactly`) : bad(`parts sum to ${sum}, net ${q?.net_cents}`)
-    const { error: bad13 } = await owner.from('payment_requests').insert({ academy_id: NRIFA, title: 'FEESET 13', amount_cents: 1000, instalments: 13, created_by: OWNER })
+    const { error: bad13 } = await owner.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, title: 'FEESET 13', amount_cents: 1000, instalments: 13, created_by: OWNER })
     bad13 ? ok('thirteen instalments is refused') : bad('thirteen instalments was accepted')
-    await admin.from('payment_requests').delete().eq('academy_id', NRIFA).like('title', 'FEESET %')
+    await admin.from('payment_requests').delete().eq('academy_id', DEMO_ACADEMY).like('title', 'FEESET %')
   }
 }
 
-await admin.from('academies').update({ sibling_discount_bps: before.sibling_discount_bps }).eq('id', NRIFA)
+await admin.from('academies').update({ sibling_discount_bps: before.sibling_discount_bps }).eq('id', DEMO_ACADEMY)
 console.log(process.exitCode ? '\n\x1b[31mFEE SETTINGS ARE WRONG\x1b[0m\n' : '\n\x1b[32mall good\x1b[0m\n')

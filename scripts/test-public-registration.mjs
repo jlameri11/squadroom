@@ -49,8 +49,8 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
-const SLUG = 'nrifa'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
+const SLUG = 'demo-academy'
 const TAG = 'TESTREG2'
 const PHONE = '+61400007777'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
@@ -131,7 +131,7 @@ async function clean() {
     await admin.auth.admin.deleteUser(mine.id)
   }
   await deleteAccount(admin, FAMILY_EMAIL)
-  await admin.from('programs').delete().eq('academy_id', NRIFA).like('name', `${TAG}%`)
+  await admin.from('programs').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
 }
 await clean()
 const family = await createAccount(BASE, { first: TAG, last: 'Parent', email: FAMILY_EMAIL, mobile: PHONE })
@@ -143,7 +143,7 @@ const thisYear = new Date().getFullYear()
 const { data: program, error: progErr } = await admin
   .from('programs')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     name: `${TAG} Autumn Skills`,
     kind: 'development',
     status: 'open',
@@ -163,7 +163,7 @@ if (progErr) {
 const { data: closed } = await admin
   .from('programs')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     name: `${TAG} Closed Already`,
     kind: 'development',
     status: 'draft',
@@ -175,7 +175,7 @@ const { data: closed } = await admin
 const { data: consentDocs } = await admin
   .from('consent_documents')
   .select('id, version, required')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .is('retired_at', null)
   .not('published_at', 'is', null)
 const required = (consentDocs ?? []).filter((c) => c.required)
@@ -212,7 +212,7 @@ head('1. What a stranger may read')
       : ok('a draft program is not published, not even as closed')
 
     const blob = JSON.stringify(data).toLowerCase()
-    const { data: kids } = await admin.from('players').select('full_name').eq('academy_id', NRIFA)
+    const { data: kids } = await admin.from('players').select('full_name').eq('academy_id', DEMO_ACADEMY)
     const leaked = (kids ?? [])
       .map((k) => k.full_name.split(' ')[0])
       // A whole word, not three letters inside another one: "Ada" was "found"
@@ -349,7 +349,7 @@ head('7. The club sees it, and nobody else does')
 {
   const coach = await sess('joeylameri@outlook.com')
   const { data: queue, error } = await coach.client.rpc('registration_queue', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_status: 'pending',
   })
   if (error) {
@@ -362,7 +362,7 @@ head('7. The club sees it, and nobody else does')
 
   const parent = await sess('p61400000011@squadroom.invalid')
   const { data: asParent } = await parent.client.rpc('registration_queue', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_status: 'pending',
   })
   ;(asParent ?? []).length === 0

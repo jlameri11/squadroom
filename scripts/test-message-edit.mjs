@@ -5,7 +5,7 @@ const admin=createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persi
 const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
-const NRIFA='00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001'
 
 async function sess(email){
   const { data:l } = await admin.auth.admin.generateLink({type:'magiclink', email})
@@ -36,7 +36,7 @@ await purgeTestMessages(admin, ['EDITTEST'])
 const made = []
 const post = async (who, body) => {
   const { data, error } = await who.client.from('messages')
-    .insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: who.id, body })
+    .insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: who.id, body })
     .select('id, body, edited_at').single()
   if (error) throw new Error(error.message)
   made.push(data.id)

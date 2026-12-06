@@ -1,7 +1,7 @@
 // Run: node --env-file=.env.local scripts/test-club-review.mjs
 //   (the dev server on :3000; SHOTS=1 saves the screens at 375px)
 //
-// The registration brief, gap 7 (0268): the club's review, on NRIFA. Three
+// The registration brief, gap 7 (0268): the club's review, on DEMO_ACADEMY. Three
 // children register from the public form. The owner's queue filters by
 // name and by program; "Needs info" sends a question to one family, who
 // see it on the page they registered from and answer it there, and the
@@ -28,9 +28,9 @@ const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode 
 const head = (m) => console.log(`\n${m}`)
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
-const SLUG = 'nrifa'
+const SLUG = 'demo-academy'
 const TAG = 'Zz Review'
 const PHONE = '+61400009971'
 const until = async (fn, ms = 15000, every = 500) => {
@@ -59,15 +59,15 @@ const { data: u8 } = await admin.from('teams').select('season').eq('id', U8).sin
 const SEASON = u8?.season ?? String(new Date().getFullYear())
 
 async function cleanup() {
-  const { data: kids } = await admin.from('players').select('id').eq('academy_id', NRIFA).like('full_name', `${TAG} %`)
+  const { data: kids } = await admin.from('players').select('id').eq('academy_id', DEMO_ACADEMY).like('full_name', `${TAG} %`)
   for (const k of kids ?? []) {
     await admin.from('squad_numbers').delete().eq('player_id', k.id)
     await admin.from('program_registrations').delete().eq('player_id', k.id)
     await admin.from('player_guardians').delete().eq('player_id', k.id)
     await admin.from('players').delete().eq('id', k.id)
   }
-  await admin.from('registration_requests').delete().eq('academy_id', NRIFA).like('child_name', `${TAG} %`)
-  await admin.from('programs').delete().eq('academy_id', NRIFA).like('name', `${TAG} %`)
+  await admin.from('registration_requests').delete().eq('academy_id', DEMO_ACADEMY).like('child_name', `${TAG} %`)
+  await admin.from('programs').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG} %`)
   const { data: users } = await listAllUsers(admin)
   const u = users?.users?.find((x) => x.phone === PHONE.replace('+', ''))
   if (u) {
@@ -88,7 +88,7 @@ async function open(who, path, scheme, seed) {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }])
   if (who) await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((o, s) => { try { if (o) localStorage.setItem('squadroom.org', o); for (const [k, v] of Object.entries(s ?? {})) localStorage.setItem(k, v) } catch {} }, who ? NRIFA : null, seed ?? {})
+  await page.evaluateOnNewDocument((o, s) => { try { if (o) localStorage.setItem('squadroom.org', o); for (const [k, v] of Object.entries(s ?? {})) localStorage.setItem(k, v) } catch {} }, who ? DEMO_ACADEMY : null, seed ?? {})
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
   return { page, context }
 }
@@ -107,7 +107,7 @@ const visibleRows = (page) => page.$$eval('[data-request-photo], button', () => 
 const ONE = `${TAG} Child One`, TWO = `${TAG} Child Two`, THREE = `${TAG} Child Three`
 const made = {}
 try {
-  const { data: program } = await admin.from('programs').insert({ academy_id: NRIFA, name: `${TAG} Squad`, kind: 'squad', status: 'open', season: SEASON, created_by: owner.session.user.id, payment_required: false, born_from_year: 2015, born_to_year: 2018 }).select('id').single()
+  const { data: program } = await admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Squad`, kind: 'squad', status: 'open', season: SEASON, created_by: owner.session.user.id, payment_required: false, born_from_year: 2015, born_to_year: 2018 }).select('id').single()
   const { data: pub } = await admin.rpc('public_programs', { p_slug: SLUG })
   const consents = (pub?.consents ?? []).map((c) => ({ id: c.id, version: c.version }))
   for (const [child, dob] of [[ONE, '2016-01-01'], [TWO, '2017-02-02'], [THREE, '2018-03-03']]) {
@@ -189,12 +189,12 @@ try {
   head('3. Accepted into the U8s with number 7, in one step')
   {
     const a = await post('/api/register/approve', { requestId: made[TWO].requestId, decision: 'approve', teamId: U8, number: 7 }, cookie)
-    const { data: kid } = await admin.from('players').select('id, team_id').eq('academy_id', NRIFA).eq('full_name', TWO).maybeSingle()
+    const { data: kid } = await admin.from('players').select('id, team_id').eq('academy_id', DEMO_ACADEMY).eq('full_name', TWO).maybeSingle()
     const { data: num } = kid ? await admin.from('squad_numbers').select('number, season, assigned_by').eq('player_id', kid.id).maybeSingle() : { data: null }
     a.status === 200 && kid?.team_id === U8 && num?.number === 7 && num.season === SEASON && num.assigned_by === owner.session.user.id ? ok(`accepted: in the U8s, number 7 for ${SEASON}, assigned by the owner`) : bad(`approve with number: ${a.status} ${a.error ?? ''}; kid ${JSON.stringify(kid)}; number ${JSON.stringify(num)}`)
     const clash = await post('/api/register/approve', { requestId: made[THREE].requestId, decision: 'approve', teamId: U8, number: 7 }, cookie)
     const { data: still } = await admin.from('registration_requests').select('status').eq('id', made[THREE].requestId).single()
-    const { count: nobody } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).eq('full_name', THREE)
+    const { count: nobody } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('full_name', THREE)
     clash.status === 409 && /taken this season/.test(clash.error ?? '') && still?.status === 'pending' && nobody === 0 ? ok('7 again: refused before anything was written — still pending, no player') : bad(`clash: ${clash.status} ${clash.error ?? ''}; status ${still?.status}; players ${nobody}`)
     const bad99 = await post('/api/register/approve', { requestId: made[THREE].requestId, decision: 'approve', teamId: U8, number: 120 }, cookie)
     bad99.status === 400 ? ok('120 is not a squad number') : bad(`120: ${bad99.status}`)
@@ -209,7 +209,7 @@ try {
     await page.type('[data-number]', '8', { delay: 5 })
     await shot(page, 'accept-number-light')
     await tap(await page.$('[data-accept]'))
-    const kid3 = await until(async () => { const { data } = await admin.from('players').select('id').eq('academy_id', NRIFA).eq('full_name', THREE).maybeSingle(); return data ?? null })
+    const kid3 = await until(async () => { const { data } = await admin.from('players').select('id').eq('academy_id', DEMO_ACADEMY).eq('full_name', THREE).maybeSingle(); return data ?? null })
     // The route writes the roster row first and the number last: wait for the number too, not just the child.
     const num3 = kid3 ? await until(async () => { const { data } = await admin.from('squad_numbers').select('number').eq('player_id', kid3.id).maybeSingle(); return data ?? null }, 10000, 300) : null
     kid3 && num3?.number === 8 ? ok('accepted from the queue with number 8') : bad(`from the queue: kid ${Boolean(kid3)} number ${JSON.stringify(num3)}`)
@@ -231,7 +231,7 @@ try {
       await page.waitForSelector('[data-deregister-reason]', { timeout: 10000 })
       await page.type('[data-deregister-reason]', 'Zz: moved interstate', { delay: 5 })
       await tap(await page.$('[data-deregister-send]'))
-      const { data: kid } = await admin.from('players').select('id').eq('academy_id', NRIFA).eq('full_name', TWO).single()
+      const { data: kid } = await admin.from('players').select('id').eq('academy_id', DEMO_ACADEMY).eq('full_name', TWO).single()
       const gone = await until(async () => { const { data } = await admin.from('program_registrations').select('status, decision_note').eq('player_id', kid.id).maybeSingle(); return data?.status === 'withdrawn' ? data : null })
       gone?.decision_note === 'Zz: moved interstate' ? ok('deregistered with the reason; the registration reads withdrawn') : bad(`after deregister: ${JSON.stringify(gone)}`)
       const chip = await page.waitForSelector('[data-deregistered]', { timeout: 15000 }).catch(() => null)
@@ -245,8 +245,8 @@ try {
 } finally {
   await browser.close()
   await cleanup()
-  const { count } = await admin.from('registration_requests').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('child_name', `${TAG} %`)
-  const { count: nums } = await admin.from('squad_numbers').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).eq('season', SEASON).in('number', [7, 8]).eq('assigned_by', owner.session.user.id)
+  const { count } = await admin.from('registration_requests').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('child_name', `${TAG} %`)
+  const { count: nums } = await admin.from('squad_numbers').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('season', SEASON).in('number', [7, 8]).eq('assigned_by', owner.session.user.id)
   count === 0 ? ok(`everything made here is gone${nums ? ` (numbers 7/8 held by others this season: ${nums})` : ''}`) : bad(`${count} requests left`)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mthe club\'s review: filters, a question to the family, the jersey with the squad, deregister after\x1b[0m\n')

@@ -26,7 +26,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const LABEL = 'TESTCODE'
 
@@ -66,7 +66,7 @@ async function makeLink(extra = {}) {
   const { data, error } = await admin
     .from('join_links')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: U8,
       role: 'parent',
       label: LABEL,
@@ -164,7 +164,7 @@ if (request.status !== 200) {
   row.profile_id === (await accountId(admin, CODE_EMAIL))
     ? ok('it carries the account that asked — made before, through the code screen, never by the join code')
     : bad(`the request's account is ${row.profile_id}`)
-  const { count: members } = await admin.from('academy_members').select('*', { count: 'exact', head: true }).eq('academy_id', NRIFA).eq('profile_id', row.profile_id)
+  const { count: members } = await admin.from('academy_members').select('*', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('profile_id', row.profile_id)
   members === 0 ? ok('and no membership yet') : bad(`${members} membership rows before approval`)
   row.join_link_id === live.id
     ? ok('and it is attributed to the right link, so the audit trail holds')

@@ -19,7 +19,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const LEAGUE_OWNER = '3ec941d6-6d58-456e-99c6-b7898c0dfc10' // organiser@squadroom-demo.test — owns the SPL since the ownership fix of 16 Nov 2026 (docs/DEMO.md)
@@ -58,38 +58,38 @@ const { data: vteam } = await admin.from('teams').insert({ academy_id: club.id, 
 
 // The seed has no clearance for Marcus and the RLS suite relies on that: one
 // is recorded only if missing and removed at the end.
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 let addedClearance = false
 if (!cl) {
   addedClearance = true
-  await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+  await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 }
 const { data: mc } = await admin.from('team_members').select('role').eq('team_id', U8).eq('profile_id', MARCUS).maybeSingle()
-if (!mc) await admin.from('team_members').insert({ academy_id: NRIFA, team_id: U8, profile_id: MARCUS, role: 'coach' })
+if (!mc) await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: MARCUS, role: 'coach' })
 
 const { data: comp } = await admin.from('competitions').insert({
   organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: LEAGUE_OWNER,
 }).select('id').single()
 await admin.from('competition_clubs').insert([
-  { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() },
   { competition_id: comp.id, academy_id: club.id, status: 'active', joined_at: new Date().toISOString() },
 ])
-const { data: others } = await admin.from('players').select('team_id, teams!inner(status)').eq('academy_id', NRIFA).neq('team_id', U8).eq('teams.status', 'active')
+const { data: others } = await admin.from('players').select('team_id, teams!inner(status)').eq('academy_id', DEMO_ACADEMY).neq('team_id', U8).eq('teams.status', 'active')
 const counts = {}
 for (const p of others ?? []) counts[p.team_id] = (counts[p.team_id] ?? 0) + 1
 const u10team = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0]
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'Flow' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'Flow' },
   { competition_id: comp.id, academy_id: club.id, team_id: vteam.id, display_name: `${TAG} U8`, division: 'Flow' },
   { competition_id: comp.id, academy_id: null, team_id: null, display_name: 'Name A', division: 'Flow' },
   { competition_id: comp.id, academy_id: null, team_id: null, display_name: 'Name B', division: 'Flow' },
-  { competition_id: comp.id, academy_id: NRIFA, team_id: u10team, display_name: 'NRIFA U10', division: 'Other' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: u10team, display_name: 'Demo U10', division: 'Other' },
   { competition_id: comp.id, academy_id: null, team_id: null, display_name: 'Name C', division: 'Other' },
 ]).select('id, display_name')
-const nrifa8 = entries.find((e) => e.display_name === 'NRIFA U8')
+const nrifa8 = entries.find((e) => e.display_name === 'Demo U8')
 const visitor8 = entries.find((e) => e.display_name === `${TAG} U8`)
 const nameA = entries.find((e) => e.display_name === 'Name A')
-const nrifa10 = entries.find((e) => e.display_name === 'NRIFA U10')
+const nrifa10 = entries.find((e) => e.display_name === 'Demo U10')
 const nameC = entries.find((e) => e.display_name === 'Name C')
 
 const owner = await signInEmail(await emailOf(LEAGUE_OWNER)) // the league's owner
@@ -131,10 +131,10 @@ head('1. L-24: the draw read back the way an organiser checks it')
   // A double header and an uneven pair, by hand.
   const { data: extra } = await admin.from('fixtures').insert({ competition_id: comp.id, division: 'Flow', round: 'Extra', home_entry_id: nrifa8.id, away_entry_id: nameA.id, starts_at: new Date(new Date(u8game.starts_at).getTime() + 3 * 3600_000).toISOString(), status: 'scheduled', stage: 'group', venue_label: 'Elsewhere Oval', field_label: 'Field 1' }).select('id').single()
   const { data: q3 } = await owner.rpc('draw_quality', { p_competition: comp.id, p_division: 'Flow' })
-  q3?.double_headers?.some((d) => d.team === 'NRIFA U8') ? ok('a team with two games in a day is flagged') : bad(JSON.stringify(q3?.double_headers))
+  q3?.double_headers?.some((d) => d.team === 'Demo U8') ? ok('a team with two games in a day is flagged') : bad(JSON.stringify(q3?.double_headers))
   q3?.pairs?.uneven?.length >= 1 ? ok(`an uneven pair is named: ${q3.pairs.uneven.map((u) => `${u.a} v ${u.b} ${u.games}×`).join(', ')}`) : bad(JSON.stringify(q3?.pairs))
   // Travel between grounds went with the pitch-aware draw (0276): the extra game counts against the team instead.
-  q3?.teams?.find((t) => t.name === 'NRIFA U8')?.games === 4 ? ok('and the extra game counts against the team') : bad(JSON.stringify(q3?.teams))
+  q3?.teams?.find((t) => t.name === 'Demo U8')?.games === 4 ? ok('and the extra game counts against the team') : bad(JSON.stringify(q3?.teams))
   await admin.from('fixtures').delete().eq('id', extra.id)
 
   const { data: hit, error: he } = await owner.rpc('field_impact', { p_competition: comp.id, p_date: sydneyDay(u8game.starts_at), p_field: 'Field 1' })
@@ -172,7 +172,7 @@ head('3. L-23: fixture flowing — a home club\'s agreed move is done without th
   const { data: told } = await admin.from('notification_queue').select('profile_id').eq('kind', 'fixture_flowing_open').like('url', `/competitions/${comp.id}%`)
   told?.some((t) => t.profile_id === MARCUS) && told?.some((t) => t.profile_id === VISITOR) ? ok('both clubs\' managers are told') : bad(JSON.stringify(told))
 
-  // The one game between the two clubs with managers; NRIFA at home.
+  // The one game between the two clubs with managers; Demo Academy at home.
   const { data: game } = await admin.from('fixtures').select('id, starts_at').eq('competition_id', comp.id).eq('division', 'Flow').or(`and(home_entry_id.eq.${nrifa8.id},away_entry_id.eq.${visitor8.id}),and(home_entry_id.eq.${visitor8.id},away_entry_id.eq.${nrifa8.id})`).single()
   await admin.from('fixtures').update({ home_entry_id: nrifa8.id, away_entry_id: visitor8.id, pinned: false }).eq('id', game.id)
   const dayLater = new Date(new Date(game.starts_at).getTime() + 24 * 3600_000).toISOString()
@@ -228,5 +228,5 @@ head('4. L-26: the league\'s match-day list')
 }
 
 await cleanup()
-if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 console.log(process.exitCode ? '\n\x1b[31mTHE DRAW OR THE OPS ARE WRONG\x1b[0m\n' : '\n\x1b[32mall good\x1b[0m\n')

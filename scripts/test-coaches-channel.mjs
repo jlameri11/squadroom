@@ -15,7 +15,7 @@ const admin = createClient(URL_, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: 
 const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 
 head('1. Nobody with the parent role sits in a coaches channel, in any organisation')
 const { data: coachChannels } = await admin.from('channels').select('id, name, type, academy_id').or('type.eq.coaches,name.ilike.coach%')
@@ -32,8 +32,8 @@ if (parentsInside === 0) ok(`${(coachChannels ?? []).length} channels named or t
 head('2. The parent cannot read the coaches channel at all')
 const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid')
 if (!sam) { console.log("  could not sign in — the project's auth rate limit, not a failure"); process.exit(2) }
-const { data: real } = await admin.from('channels').select('id').eq('academy_id', NRIFA).eq('type', 'coaches').limit(1).maybeSingle()
-if (!real) bad('NRIFA has no coaches channel in the seed')
+const { data: real } = await admin.from('channels').select('id').eq('academy_id', DEMO_ACADEMY).eq('type', 'coaches').limit(1).maybeSingle()
+if (!real) bad('Demo Academy has no coaches channel in the seed')
 else {
   const { data: seen } = await sam.client.from('channels').select('id').eq('id', real.id)
   ;(seen ?? []).length === 0 ? ok('the channel row is invisible to her') : bad('a parent can see the coaches channel')
@@ -41,7 +41,7 @@ else {
   error || !msgs || (Array.isArray(msgs) ? msgs.length === 0 : (msgs.messages ?? []).length === 0)
     ? ok(`its messages are refused or empty (${error?.code ?? 'no rows'})`)
     : bad(`a parent read ${JSON.stringify(msgs).slice(0, 80)}`)
-  const { error: join } = await sam.client.from('channel_members').insert({ academy_id: NRIFA, channel_id: real.id, profile_id: sam.session.user.id })
+  const { error: join } = await sam.client.from('channel_members').insert({ academy_id: DEMO_ACADEMY, channel_id: real.id, profile_id: sam.session.user.id })
   join ? ok(`and she cannot add herself (${join.code})`) : bad('a parent added herself to the coaches channel')
   await admin.from('channel_members').delete().eq('channel_id', real.id).eq('profile_id', sam.session.user.id)
 }

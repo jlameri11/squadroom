@@ -36,7 +36,7 @@ if (!owner || !parent) {
 }
 
 // The published gala day: results exist and the public page shows them.
-const { data: comp } = await admin.from('competitions').select('id, name, public_slug').eq('public_slug', 'nrifa-spring-gala').single()
+const { data: comp } = await admin.from('competitions').select('id, name, public_slug').eq('public_slug', 'demo-spring-gala').single()
 const { data: divs } = await admin.from('competition_entries').select('division').eq('competition_id', comp.id)
 const division = [...new Set(divs.map((d) => d.division))].sort()[0]
 await admin.from('competition_divisions').delete().eq('competition_id', comp.id)

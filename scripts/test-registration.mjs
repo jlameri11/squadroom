@@ -31,7 +31,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const SEASON = 'TESTREG-2026'
 
@@ -85,17 +85,17 @@ async function clean() {
   const { data: progs } = await admin
     .from('programs')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('name', 'TESTREG%')
   for (const p of progs ?? []) {
     await admin.from('program_registrations').delete().eq('program_id', p.id)
     await admin.from('programs').delete().eq('id', p.id)
   }
-  await admin.from('squad_numbers').delete().eq('academy_id', NRIFA).eq('season', SEASON)
+  await admin.from('squad_numbers').delete().eq('academy_id', DEMO_ACADEMY).eq('season', SEASON)
   const { data: docs } = await admin
     .from('consent_documents')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', 'TESTREG%')
   for (const d of docs ?? []) {
     await admin.from('consent_acceptances').delete().eq('document_id', d.id)
@@ -119,7 +119,7 @@ await clean()
 const { data: kids } = await admin
   .from('players')
   .select('id, full_name, dob, team_id')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .in(
     'id',
     (
@@ -135,7 +135,7 @@ const leoYear = new Date(leo.dob).getFullYear()
 
 head('1. Only staff may create a program')
 const { error: coachCreate } = await coach.client.from('programs').insert({
-  academy_id: NRIFA,
+  academy_id: DEMO_ACADEMY,
   name: 'TESTREG by a coach',
   kind: 'camp',
   status: 'open',
@@ -145,7 +145,7 @@ coachCreate ? ok('a coach cannot create one') : bad('a coach created a program')
 const { data: program, error: createError } = await owner.client
   .from('programs')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     name: 'TESTREG Summer Camp',
     kind: 'camp',
     status: 'open',
@@ -164,7 +164,7 @@ if (createError) process.exit(1)
 head('2. A draft program is invisible to families')
 const { data: draft } = await owner.client
   .from('programs')
-  .insert({ academy_id: NRIFA, name: 'TESTREG Draft', kind: 'trial', status: 'draft' })
+  .insert({ academy_id: DEMO_ACADEMY, name: 'TESTREG Draft', kind: 'trial', status: 'draft' })
   .select('id')
   .single()
 const { data: samSees } = await sam.client.from('programs').select('id').eq('id', draft.id)
@@ -176,7 +176,7 @@ head('3. Birth year, not age')
 const { data: wrongAge } = await admin
   .from('players')
   .select('id, full_name, dob')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .not('dob', 'is', null)
   .neq('id', leo.id)
   .limit(40)
@@ -184,7 +184,7 @@ const outOfRange = (wrongAge ?? []).find((p) => new Date(p.dob).getFullYear() !=
 if (outOfRange) {
   // Registered by staff so the age check is what refuses it, not the guardian rule.
   const { error } = await owner.client.from('program_registrations').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     program_id: program.id,
     player_id: outOfRange.id,
     submitted_by: owner.id,
@@ -198,7 +198,7 @@ if (outOfRange) {
 
 head('4. A guardian registers their own child, and nobody else’s')
 const { error: notMine } = await sam.client.from('program_registrations').insert({
-  academy_id: NRIFA,
+  academy_id: DEMO_ACADEMY,
   program_id: program.id,
   player_id: outOfRange?.id ?? leo.id,
   submitted_by: sam.id,
@@ -211,7 +211,7 @@ head('5. The last place: two parents, same instant, one winner')
 const { data: siblings } = await admin
   .from('players')
   .select('id')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .eq('team_id', U8)
   .eq('dob', leo.dob)
   .limit(2)
@@ -220,12 +220,12 @@ const racers = (siblings ?? []).length >= 2 ? siblings.slice(0, 2) : [leo, leo]
 const [a, b] = await Promise.all([
   owner.client
     .from('program_registrations')
-    .insert({ academy_id: NRIFA, program_id: program.id, player_id: racers[0].id, submitted_by: owner.id })
+    .insert({ academy_id: DEMO_ACADEMY, program_id: program.id, player_id: racers[0].id, submitted_by: owner.id })
     .select('status, waitlist_position')
     .single(),
   owner.client
     .from('program_registrations')
-    .insert({ academy_id: NRIFA, program_id: program.id, player_id: racers[1].id, submitted_by: owner.id })
+    .insert({ academy_id: DEMO_ACADEMY, program_id: program.id, player_id: racers[1].id, submitted_by: owner.id })
     .select('status, waitlist_position')
     .single(),
 ])
@@ -290,7 +290,7 @@ if (mine) {
 head('7. Medical: a guardian writes it, a plain coach cannot read it')
 const { error: medError } = await sam.client.from('player_medical').upsert({
   player_id: leo.id,
-  academy_id: NRIFA,
+  academy_id: DEMO_ACADEMY,
   conditions: 'TESTREG asthma, mild',
   coach_note: 'TESTREG blue inhaler in the side pocket',
   emergency_name: 'TESTREG Nan',
@@ -333,21 +333,21 @@ const marcusWasOnU8 = Boolean((await admin.from('team_members').select('id').eq(
 const beCoach = () =>
   admin
     .from('team_members')
-    .upsert({ academy_id: NRIFA, team_id: U8, profile_id: coach.id, role: 'coach' },
+    .upsert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: coach.id, role: 'coach' },
             { onConflict: 'team_id,profile_id' })
 
 // Since 0120 a team coach needs a current Working With Children Check, and
 // this upsert used to go unchecked — so when the gate arrived the step failed
 // three assertions later with "the coach_note did not come through", which
 // says nothing about the real cause. Asserted on the way past instead.
-await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', coach.id)
+await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', coach.id)
 const { error: ungated } = await beCoach()
 ungated
   ? ok('a team coach with no WWCC recorded is refused (0120)')
   : bad('an unverified adult was assigned to a squad')
 
 await admin.from('staff_clearances').insert({
-  academy_id: NRIFA,
+  academy_id: DEMO_ACADEMY,
   profile_id: coach.id,
   number: 'TESTREG-WWC',
   outcome: 'cleared',
@@ -385,7 +385,7 @@ strangerAlerts?.length === 0
 const { data: otherTeam } = await admin
   .from('teams')
   .select('id')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .neq('id', U8)
   .limit(1)
   .maybeSingle()
@@ -403,7 +403,7 @@ head('9. A signed consent cannot be edited, only superseded')
 const { data: doc, error: docError } = await owner.client
   .from('consent_documents')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     // 'other' with a high version, not code_of_conduct v1.
     //
     // The unique key is (academy_id, kind, version), and seed-registration
@@ -429,7 +429,7 @@ if (docError) {
     : bad('outstanding_consents did not list it')
 
   const { error: acceptError } = await sam.client.from('consent_acceptances').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     document_id: doc.id,
     profile_id: sam.id,
     player_id: leo.id,
@@ -457,7 +457,7 @@ if (docError) {
   titleError ? bad(`the title should still be editable: ${titleError.message}`) : ok('but the title is not frozen')
 
   const { error: forgeError } = await other.client.from('consent_acceptances').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     document_id: doc.id,
     profile_id: sam.id,
     player_id: leo.id,
@@ -477,7 +477,7 @@ head('10. Approving a child into a team puts their family in the team chat')
   const { data: spareTeam } = await admin
     .from('teams')
     .select('id, name')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('status', 'active')
     .neq('id', U8)
     .limit(1)
@@ -536,12 +536,12 @@ head('11. And a guardian linked afterwards still joins their child’s squad')
 {
   const { data: child } = await admin
     .from('players')
-    .insert({ academy_id: NRIFA, team_id: U8, full_name: 'TESTREG Late Child', dob: '2018-04-01' })
+    .insert({ academy_id: DEMO_ACADEMY, team_id: U8, full_name: 'TESTREG Late Child', dob: '2018-04-01' })
     .select('id')
     .single()
   const { error: linkError } = await admin
     .from('player_guardians')
-    .insert({ academy_id: NRIFA, player_id: child.id, profile_id: other.id, relationship: 'parent' })
+    .insert({ academy_id: DEMO_ACADEMY, player_id: child.id, profile_id: other.id, relationship: 'parent' })
   if (linkError) {
     bad(`linking a guardian: ${linkError.message}`)
   } else {
@@ -560,7 +560,7 @@ head('11. And a guardian linked afterwards still joins their child’s squad')
 head('12. One shirt number per season, across every age group')
 const { data: n1, error: numError } = await coach.client
   .from('squad_numbers')
-  .insert({ academy_id: NRIFA, player_id: leo.id, season: SEASON, number: 7, assigned_by: coach.id })
+  .insert({ academy_id: DEMO_ACADEMY, player_id: leo.id, season: SEASON, number: 7, assigned_by: coach.id })
   .select('number')
   .single()
 numError ? bad(`a coach could not assign a number: ${numError.message}`) : ok(`assigned ${n1.number}`)
@@ -569,14 +569,14 @@ numError ? bad(`a coach could not assign a number: ${numError.message}`) : ok(`a
 const { data: elsewhere } = await admin
   .from('players')
   .select('id, team_id')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .neq('team_id', U8)
   .not('team_id', 'is', null)
   .limit(1)
   .maybeSingle()
 if (elsewhere) {
   const { error: clash } = await coach.client.from('squad_numbers').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     player_id: elsewhere.id,
     season: SEASON,
     number: 7,
@@ -586,7 +586,7 @@ if (elsewhere) {
     : bad('the same number was issued twice in one season')
 
   const { data: next } = await coach.client.rpc('next_squad_number', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_season: SEASON,
     p_preferred: 7,
   })
@@ -620,7 +620,7 @@ if (ravens) {
   if (u?.user?.email) {
     const outsider = await sess(u.user.email)
     for (const table of ['programs', 'program_registrations', 'player_medical', 'squad_numbers']) {
-      const { data } = await outsider.client.from(table).select('academy_id').eq('academy_id', NRIFA)
+      const { data } = await outsider.client.from(table).select('academy_id').eq('academy_id', DEMO_ACADEMY)
       data?.length === 0 ? ok(`${table}: nothing`) : bad(`${table}: ${data?.length} rows leaked`)
     }
   }
@@ -633,7 +633,7 @@ await admin.from('player_medical').delete().eq('player_id', leo.id)
 await admin.from('programs').delete().eq('id', draft.id)
 
 // The clearance this suite recorded to get past the 0120 gate.
-await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('number', 'TESTREG-WWC')
+await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('number', 'TESTREG-WWC')
 
 console.log(
   process.exitCode

@@ -16,7 +16,7 @@ const admin = createClient(
   { auth: { persistSession: false } }
 )
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const say = (m) => console.log('  ' + m)
 
 const { data: coach } = await admin
@@ -26,7 +26,7 @@ const { data: coach } = await admin
 const { data: events } = await admin
   .from('events')
   .select('id, title, team_id, starts_at')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .not('team_id', 'is', null)
   .is('cancelled_at', null)
   .lt('starts_at', new Date().toISOString())
@@ -48,18 +48,18 @@ const hash = (a, b) => {
   return n
 }
 
-await admin.from('event_attendance').delete().eq('academy_id', NRIFA)
+await admin.from('event_attendance').delete().eq('academy_id', DEMO_ACADEMY)
 
 const rows = []
 for (const e of events) {
   const { data: squad } = await admin
-    .from('players').select('id').eq('academy_id', NRIFA).eq('team_id', e.team_id)
+    .from('players').select('id').eq('academy_id', DEMO_ACADEMY).eq('team_id', e.team_id)
   for (const p of squad ?? []) {
     const n = hash(p.id, e.id) % 100
     // 85 present, 7 late, 6 absent, 2 excused.
     const status = n < 85 ? 'present' : n < 92 ? 'late' : n < 98 ? 'absent' : 'excused'
     rows.push({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       event_id: e.id,
       player_id: p.id,
       status,
@@ -122,10 +122,10 @@ const asCoach = createClient(
 )
 
 const { data: teams } = await admin
-  .from('teams').select('id, name').eq('academy_id', NRIFA).eq('status', 'active').order('name')
+  .from('teams').select('id, name').eq('academy_id', DEMO_ACADEMY).eq('status', 'active').order('name')
 for (const t of teams ?? []) {
   const { data: summary, error } = await asCoach.rpc('attendance_summary', {
-    p_academy: NRIFA, p_team: t.id,
+    p_academy: DEMO_ACADEMY, p_team: t.id,
   })
   if (error) throw new Error(`${t.name}: ${error.message}`)
   const rated = (summary ?? []).filter((r) => r.rate !== null)

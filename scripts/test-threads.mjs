@@ -19,7 +19,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
@@ -52,21 +52,21 @@ const recipients = async (id) => (await admin.from('notification_queue').select(
 head('1. The announcement reaches the channel; replies reach the thread')
 let ann
 {
-  const { data: a } = await marcus.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} Saturday: meet 8:15 at Nolan Reserve, white socks`, status: 'published', is_announcement: true }).select('id').single()
+  const { data: a } = await marcus.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} Saturday: meet 8:15 at Nolan Reserve, white socks`, status: 'published', is_announcement: true }).select('id').single()
   ann = a.id
   const r0 = await recipients(ann)
   r0.length >= memberCount - 2 ? ok(`the announcement goes to ${r0.length} members`) : bad(`announcement reached ${r0.length} of ${memberCount}`)
-  const { data: rep1, error } = await parent.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: PARENT, body: `${TAG} thanks, we'll be there`, status: 'published', reply_to_id: ann }).select('id').single()
+  const { data: rep1, error } = await parent.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: PARENT, body: `${TAG} thanks, we'll be there`, status: 'published', reply_to_id: ann }).select('id').single()
   error ? bad(`reply: ${error.message}`) : ok('a parent replies under it')
   const r1 = await recipients(rep1.id)
   r1.length === 1 && r1[0] === MARCUS ? ok('only the coach (the author) is told — not the other forty families') : bad(`reply reached ${r1.length}: ${JSON.stringify(r1)}`)
-  const { data: rep2 } = await marcus.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} great`, status: 'published', reply_to_id: ann }).select('id').single()
+  const { data: rep2 } = await marcus.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} great`, status: 'published', reply_to_id: ann }).select('id').single()
   const r2 = await recipients(rep2.id)
   r2.length === 1 && r2[0] === PARENT ? ok('the coach\'s reply reaches the one parent in the thread') : bad(`coach reply reached ${JSON.stringify(r2)}`)
-  const { data: rep3 } = await admin.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: OWNER, body: `${TAG} same here`, status: 'published', reply_to_id: ann }).select('id').single()
+  const { data: rep3 } = await admin.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: OWNER, body: `${TAG} same here`, status: 'published', reply_to_id: ann }).select('id').single()
   const r3 = await recipients(rep3.id)
   r3.length === 2 && r3.includes(MARCUS) && r3.includes(PARENT) ? ok('a third person\'s reply reaches the two already in the thread') : bad(`third reply reached ${JSON.stringify(r3)}`)
-  const { data: rep4 } = await admin.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: OWNER, body: `${TAG} @Marcus Obi one more thing`, status: 'published', reply_to_id: ann, mentions: [MARCUS] }).select('id').single()
+  const { data: rep4 } = await admin.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: OWNER, body: `${TAG} @Marcus Obi one more thing`, status: 'published', reply_to_id: ann, mentions: [MARCUS] }).select('id').single()
   const kinds = (await admin.from('notification_queue').select('profile_id, kind').filter('payload->>message_id', 'eq', rep4.id)).data ?? []
   kinds.find((k) => k.profile_id === MARCUS)?.kind === 'mention' ? ok('a mention inside the thread is still a mention') : bad(JSON.stringify(kinds))
 }
@@ -78,8 +78,8 @@ head('2. The feed folds them')
   a?.reply_count === 4 ? ok('the announcement carries reply_count 4') : bad(`reply_count: ${a?.reply_count}`)
   const replies = feed.filter((m) => m.reply_to_id === ann)
   replies.length === 4 && replies.every((m) => m.reply_to_announcement) ? ok('each reply is marked as a reply to an announcement, for the screen to fold') : bad(JSON.stringify(replies.map((m) => m.reply_to_announcement)))
-  const { data: plain } = await marcus.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} who has the balls?`, status: 'published' }).select('id').single()
-  const { data: rp } = await parent.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: PARENT, body: `${TAG} I do`, status: 'published', reply_to_id: plain.id }).select('id').single()
+  const { data: plain } = await marcus.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} who has the balls?`, status: 'published' }).select('id').single()
+  const { data: rp } = await parent.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: PARENT, body: `${TAG} I do`, status: 'published', reply_to_id: plain.id }).select('id').single()
   const r = await recipients(rp.id)
   r.length >= memberCount - 2 ? ok(`a reply to an ordinary message still reaches the channel (${r.length})`) : bad(`plain reply reached ${r.length}`)
   const { data: feed2 } = await parent.rpc('channel_messages', { p_channel: ch.id, p_limit: 50 })

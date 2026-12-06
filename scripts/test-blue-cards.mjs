@@ -10,7 +10,7 @@
 // league here is a throwaway ORGANISATION of its own, lent to the SPL's
 // owner for the run and starting as a new league does, with nothing added —
 // the suite can add and take away its Discipline without touching what the
-// SPL or NRIFA have. NRIFA's U8s against a visitor, both sheets in.
+// SPL or Demo Academy have. the Demo Academy's U8s against a visitor, both sheets in.
 //
 //   1. nothing added: no Cards tab on the competition, a blue refused, no
 //      Blue on the sheet;
@@ -42,7 +42,7 @@ const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode 
 const head = (m) => console.log(`\n${m}`)
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const LEAGUE_OWNER = '3ec941d6-6d58-456e-99c6-b7898c0dfc10' // organiser@squadroom-demo.test — owns the SPL since the ownership fix of 16 Nov 2026 (docs/DEMO.md)
 const U8 = '00000000-0000-0000-0000-0000000d0008'
@@ -82,11 +82,11 @@ const { data: comp } = await admin.from('competitions').insert({
   organiser_id: LEAGUE, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: LEAGUE_OWNER,
 }).select('id').single()
 await admin.from('competition_clubs').insert([
-  { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() },
   { competition_id: comp.id, academy_id: club.id, status: 'active', joined_at: new Date().toISOString() },
 ])
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'U8' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'U8' },
   { competition_id: comp.id, academy_id: club.id, team_id: vteam.id, display_name: `${TAG} U8`, division: 'U8' },
 ]).select('id')
 const [home, away] = entries

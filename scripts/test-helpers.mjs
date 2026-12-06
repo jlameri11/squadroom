@@ -33,7 +33,7 @@ const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
@@ -50,12 +50,12 @@ const { error: no0225 } = await admin.from('event_jobs').select('id').limit(1)
 const has0225 = !no0225
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 const addedClearance = !cl
-if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000003E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000003E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 const { data: mc } = await admin.from('team_members').select('role').eq('team_id', U8).eq('profile_id', MARCUS).maybeSingle()
 const addedCoach = !mc
-if (addedCoach) await admin.from('team_members').insert({ academy_id: NRIFA, team_id: U8, profile_id: MARCUS, role: 'coach' })
+if (addedCoach) await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: MARCUS, role: 'coach' })
 
 async function tidy() {
   const { data: evs } = await admin.from('events').select('id').like('title', `${TAG}%`)
@@ -64,7 +64,7 @@ async function tidy() {
 }
 await tidy()
 const day = new Date(Date.now() + 3 * 864e5)
-const { data: ev } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: `${TAG} v Hornsby`, opponent: 'Hornsby Heat', starts_at: day.toISOString(), ends_at: new Date(day.getTime() + 3600e3).toISOString(), created_by: OWNER }).select('id').single()
+const { data: ev } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: `${TAG} v Hornsby`, opponent: 'Hornsby Heat', starts_at: day.toISOString(), ends_at: new Date(day.getTime() + 3600e3).toISOString(), created_by: OWNER }).select('id').single()
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
 
@@ -74,7 +74,7 @@ async function open(who, path, answers = null) {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
   const calls = []
   if (answers) {
     await page.setRequestInterception(true)
@@ -216,7 +216,7 @@ try {
 } finally {
   await browser.close()
   await tidy()
-  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000003E')
+  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000003E')
   if (addedCoach) await admin.from('team_members').delete().eq('team_id', U8).eq('profile_id', MARCUS)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mhelpers wanted, and found\x1b[0m\n')

@@ -19,6 +19,7 @@ import { readdirSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import { difference, snapshot } from './_demo-snapshot.mjs'
 import { lendAll } from './_extras.mjs'
+import { demoAccountsIn } from './_orgs.mjs'
 
 const PAUSE_MS = Number(process.env.TEST_PAUSE_MS ?? 1500)
 const only = process.argv.slice(2)
@@ -156,6 +157,13 @@ for (const file of suites) {
     left = difference(demo, now)
     demo = now
     if (left.length && verdict === 'pass') verdict = 'left the demo changed'
+    // The real NRIFA sits in the same database (7 Dec 2026). A suite that
+    // puts a demo account in it has failed, whatever else it proved.
+    const leaked = await demoAccountsIn(admin)
+    if (leaked.length) {
+      verdict = 'put a demo account in the real club'
+      left = [...leaked, ...left]
+    }
   }
   results.push({ name, verdict, passed, failed, out, left })
   const tag =

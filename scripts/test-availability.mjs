@@ -13,7 +13,7 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
@@ -28,11 +28,11 @@ if (!coach || !parent || !ravens) {
   console.log("  could not sign in — the project's auth rate limit, not a failure")
   process.exit(2)
 }
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 const addedClearance = !cl
-if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 const { data: mc } = await admin.from('team_members').select('role').eq('team_id', U8).eq('profile_id', MARCUS).maybeSingle()
-if (!mc) await admin.from('team_members').insert({ academy_id: NRIFA, team_id: U8, profile_id: MARCUS, role: 'coach' })
+if (!mc) await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: MARCUS, role: 'coach' })
 
 const tidy = async () => {
   const { data: evs } = await admin.from('events').select('id').like('title', 'TEST:: avail%')
@@ -42,7 +42,7 @@ const tidy = async () => {
     await admin.from('event_rsvps').delete().eq('event_id', e.id)
   }
   await admin.from('events').delete().like('title', 'TEST:: avail%')
-  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 }
 await tidy()
 
@@ -59,7 +59,7 @@ leo ? ok(`Leo is on it${leo.number != null ? ` as #${leo.number}` : ''}`) : bad(
 const first = upcoming[0]
 const { data: had } = await admin.from('event_rsvps').select('id, status, note').eq('event_id', first.id).eq('player_id', LEO).maybeSingle()
 if (had) await admin.from('event_rsvps').update({ status: 'no', note: 'TEST:: dentist at 9', profile_id: PARENT, updated_at: new Date().toISOString() }).eq('id', had.id)
-else await admin.from('event_rsvps').insert({ academy_id: NRIFA, event_id: first.id, player_id: LEO, profile_id: PARENT, status: 'no', note: 'TEST:: dentist at 9' })
+else await admin.from('event_rsvps').insert({ academy_id: DEMO_ACADEMY, event_id: first.id, player_id: LEO, profile_id: PARENT, status: 'no', note: 'TEST:: dentist at 9' })
 const { data: g2 } = await coach.rpc('availability_grid', { p_team: U8, p_upcoming: 4, p_past: 2 })
 const cell = g2.players.find((p) => p.id === LEO)?.cells[first.id]
 cell?.status === 'no' && cell.note === 'TEST:: dentist at 9' ? ok(`Leo's cell for ${first.title} says can't play: "${cell.note}"`) : bad(`Leo's cell: ${JSON.stringify(cell)}`)
@@ -92,7 +92,7 @@ ve?.code === '42501' ? ok("another club's owner cannot") : bad(`Ravens grid: ${v
 
 head('2. Publishing the side tells the families, once per player per role')
 const kickoff = new Date(Date.now() + 3 * 864e5); kickoff.setHours(9, 0, 0, 0)
-const { data: ev } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: 'TEST:: avail v Ravens', opponent: 'Ravens U8', starts_at: kickoff.toISOString(), ends_at: new Date(kickoff.getTime() + 3600e3).toISOString(), arrive_at: new Date(kickoff.getTime() - 45 * 60e3).toISOString(), venue: 'ELS Hall Park', kit_colour: 'navy', created_by: OWNER }).select('id').single()
+const { data: ev } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: 'TEST:: avail v Ravens', opponent: 'Ravens U8', starts_at: kickoff.toISOString(), ends_at: new Date(kickoff.getTime() + 3600e3).toISOString(), arrive_at: new Date(kickoff.getTime() - 45 * 60e3).toISOString(), venue: 'ELS Hall Park', kit_colour: 'navy', created_by: OWNER }).select('id').single()
 const { data: others } = await admin.from('players').select('id').eq('team_id', U8).not('id', 'in', `(${LEO},${ZOE})`).limit(1)
 const third = others?.[0]?.id
 const { error: le } = await coach.rpc('set_lineup', { p_event: ev.id, p_formation: '2-3-1', p_players: [

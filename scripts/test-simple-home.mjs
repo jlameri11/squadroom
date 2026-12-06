@@ -41,8 +41,8 @@ const check = (pass, yes, no) => (pass ? ok(yes) : bad(no ?? yes))
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
-const U8 = '00000000-0000-0000-0000-0000000d0008' // NRIFA's U8 SPL, coached by Marcus (a demo account)
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
+const U8 = '00000000-0000-0000-0000-0000000d0008' // the Demo Academy's U8 SPL, coached by Marcus (a demo account)
 const TAG = 'ZZ-simple-home'
 const SCREEN = 812
 
@@ -155,11 +155,11 @@ try {
     // Through a squad that has a demo coach: the "someone wants to join"
     // notice then goes to that coach alone (0283) — never to a real owner's
     // phone — and is taken back out of the queue at once.
-    const { data: coached } = await admin.from('team_members').select('team_id').eq('academy_id', NRIFA).eq('team_id', U8).eq('role', 'coach').limit(1)
+    const { data: coached } = await admin.from('team_members').select('team_id').eq('academy_id', DEMO_ACADEMY).eq('team_id', U8).eq('role', 'coach').limit(1)
     if (!coached?.length) bad('the U8 squad has no coach on file: the join request would notify the owners')
     const { data: made, error } = coached?.length
       ? await admin.from('join_requests').insert({
-          academy_id: NRIFA, team_id: U8, full_name: `${TAG} Family`, children_names: ['Test Child'], secret_hash: `${TAG}-${Date.now()}`, created_at: '2020-01-01T00:00:00Z',
+          academy_id: DEMO_ACADEMY, team_id: U8, full_name: `${TAG} Family`, children_names: ['Test Child'], secret_hash: `${TAG}-${Date.now()}`, created_at: '2020-01-01T00:00:00Z',
         }).select('id').single()
       : { data: null, error: null }
     if (error) bad(`could not make the join request: ${error.message}`)

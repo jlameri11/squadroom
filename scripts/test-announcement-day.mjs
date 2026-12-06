@@ -23,14 +23,14 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const TAG = 'TEST:: aboutday'
 
 const { error: no0217 } = await admin.from('messages').select('relevant_until').limit(1)
 const has0217 = !no0217
 const owner = await signInBoth(admin, 'joeylameri@outlook.com')
 if (!owner) { console.log("  could not sign in — the project's auth rate limit, not a failure"); process.exit(2) }
-const { data: chan } = await admin.from('channels').select('id').eq('academy_id', NRIFA).eq('type', 'academy_wide').single()
+const { data: chan } = await admin.from('channels').select('id').eq('academy_id', DEMO_ACADEMY).eq('type', 'academy_wide').single()
 await purgeTestMessages(admin, [TAG])
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
@@ -39,7 +39,7 @@ try {
   const page = await context.newPage()
   await page.setViewport({ width: 375, height: 812 })
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(owner.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
   await page.goto(`${BASE}/chat/${chan.id}`, { waitUntil: 'networkidle2', timeout: 90000 })
 
   head('1. The date is offered for an announcement, and only then')

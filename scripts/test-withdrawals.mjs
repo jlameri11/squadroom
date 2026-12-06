@@ -18,7 +18,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 const OUTSIDER = '00000000-0000-0000-0000-0000000000c2'
@@ -43,15 +43,15 @@ if (!owner || !parent || !outsider) {
 }
 
 async function cleanup() {
-  const { data: kids } = await admin.from('players').select('id').eq('academy_id', NRIFA).like('full_name', `% ${TAG}`)
+  const { data: kids } = await admin.from('players').select('id').eq('academy_id', DEMO_ACADEMY).like('full_name', `% ${TAG}`)
   for (const k of kids ?? []) {
     await admin.from('refunds').delete().eq('player_id', k.id)
     await admin.from('payments').delete().eq('player_id', k.id)
     await admin.from('program_registrations').delete().eq('player_id', k.id)
     await admin.from('player_guardians').delete().eq('player_id', k.id)
   }
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', `% ${TAG}`)
-  const { data: progs } = await admin.from('programs').select('id').eq('academy_id', NRIFA).like('name', `${TAG} %`)
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', `% ${TAG}`)
+  const { data: progs } = await admin.from('programs').select('id').eq('academy_id', DEMO_ACADEMY).like('name', `${TAG} %`)
   for (const p of progs ?? []) {
     await admin.from('payment_requests').delete().eq('program_id', p.id)
     await admin.from('programs').delete().eq('id', p.id)
@@ -60,22 +60,22 @@ async function cleanup() {
 await cleanup()
 
 // A $300 program, three children of one family, each with the fee paid.
-const { data: program } = await admin.from('programs').insert({ academy_id: NRIFA, name: `${TAG} Term`, kind: 'term_class', status: 'open', created_by: OWNER }).select('id').single()
-const { data: fee } = await admin.from('payment_requests').insert({ academy_id: NRIFA, title: `${TAG} fee`, amount_cents: 30000, program_id: program.id, created_by: OWNER }).select('id').single()
+const { data: program } = await admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Term`, kind: 'term_class', status: 'open', created_by: OWNER }).select('id').single()
+const { data: fee } = await admin.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, title: `${TAG} fee`, amount_cents: 30000, program_id: program.id, created_by: OWNER }).select('id').single()
 await admin.from('programs').update({ payment_request_id: fee.id }).eq('id', program.id)
 const { data: kids } = await admin
   .from('players')
-  .insert(['Ava', 'Ben', 'Cal'].map((n, i) => ({ academy_id: NRIFA, full_name: `${n} ${TAG}`, dob: `2017-0${i + 1}-01` })))
+  .insert(['Ava', 'Ben', 'Cal'].map((n, i) => ({ academy_id: DEMO_ACADEMY, full_name: `${n} ${TAG}`, dob: `2017-0${i + 1}-01` })))
   .select('id, full_name')
-for (const k of kids) await admin.from('player_guardians').insert({ academy_id: NRIFA, player_id: k.id, profile_id: PARENT, relationship: 'parent' })
+for (const k of kids) await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: k.id, profile_id: PARENT, relationship: 'parent' })
 const { data: regs } = await admin
   .from('program_registrations')
-  .insert(kids.map((k) => ({ academy_id: NRIFA, program_id: program.id, player_id: k.id, submitted_by: PARENT, status: 'approved' })))
+  .insert(kids.map((k) => ({ academy_id: DEMO_ACADEMY, program_id: program.id, player_id: k.id, submitted_by: PARENT, status: 'approved' })))
   .select('id, player_id')
 const regOf = (k) => regs.find((r) => r.player_id === k.id).id
 for (const [i, k] of kids.slice(0, 2).entries()) {
   await admin.from('payments').insert({
-    academy_id: NRIFA, request_id: fee.id, player_id: k.id, profile_id: PARENT,
+    academy_id: DEMO_ACADEMY, request_id: fee.id, player_id: k.id, profile_id: PARENT,
     stripe_session_id: `cs_${TAG}_${i}`, stripe_payment_intent: `pi_${TAG}_${i}`, amount_cents: 30000,
     currency: 'aud', status: 'paid', paid_at: new Date().toISOString(), instalment_seq: 1,
   })
@@ -116,11 +116,11 @@ head('3. Nothing paid, nothing to refund — and the club can withdraw too')
 
 head('4. The treasurer sees them; issuing without Stripe is said plainly')
 {
-  const { data: list, error } = await owner.client.rpc('refunds_to_issue', { p_academy: NRIFA })
+  const { data: list, error } = await owner.client.rpc('refunds_to_issue', { p_academy: DEMO_ACADEMY })
   const mine = (list ?? []).filter((x) => /WDTEST/.test(x.player))
   error ? bad(error.message) : mine.length === 2 ? ok('two refunds listed, with payment ids') : bad(`${mine.length} listed`)
   mine.every((x) => x.status === 'requested' && x.payment_intent?.startsWith('pi_WDTEST')) ? ok('both requested, both carry the Stripe id') : bad(JSON.stringify(mine))
-  const { error: peek } = await parent.client.rpc('refunds_to_issue', { p_academy: NRIFA })
+  const { error: peek } = await parent.client.rpc('refunds_to_issue', { p_academy: DEMO_ACADEMY })
   peek?.code === '42501' ? ok('a parent cannot list them') : bad('a parent listed refunds')
   const { data: seen } = await parent.client.from('refunds').select('id, amount_cents').eq('player_id', ava.id)
   seen?.length === 1 ? ok("but can see their own child's") : bad(`parent sees ${seen?.length}`)

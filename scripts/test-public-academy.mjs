@@ -22,10 +22,10 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 
 head('1. A stranger can read the front door, and only what a front door says')
-const { data: door, error } = await anon.rpc('public_academy', { p_slug: 'nrifa' })
+const { data: door, error } = await anon.rpc('public_academy', { p_slug: 'demo-academy' })
 if (error) bad(`public_academy refused anon: ${error.message} — did 0133 grant it?`)
 door?.academy?.name ? ok(`the club: ${door.academy.name}`) : bad('no academy in the payload')
 Array.isArray(door?.programs) ? ok(`${door.programs.length} open programs`) : bad('no programs array')
@@ -37,7 +37,7 @@ door && !('consents' in door)
   : bad('consents are in a payload cached for a hundred readers')
 
 head('2. The programs are exactly the ones the register form shows')
-const { data: form } = await anon.rpc('public_programs', { p_slug: 'nrifa' })
+const { data: form } = await anon.rpc('public_programs', { p_slug: 'demo-academy' })
 JSON.stringify(door?.programs) === JSON.stringify(form?.programs)
   ? ok('same programs, same order, same words — one function, not two')
   : bad('the front door and the form describe the programs differently')
@@ -46,7 +46,7 @@ const today = new Date().toISOString()
 const { count: open } = await admin
   .from('programs')
   .select('*', { count: 'exact', head: true })
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .eq('status', 'open')
   .or(`closes_at.is.null,closes_at.gt.${today}`)
   .or(`opens_at.is.null,opens_at.lte.${today}`)
@@ -58,7 +58,7 @@ head('3. Nothing about a person')
 const blob = JSON.stringify(door ?? {})
 const phoneish = /\+?61\s?4\d{2}\s?\d{3}\s?\d{3}|\b04\d{2}\s?\d{3}\s?\d{3}\b/
 !phoneish.test(blob) ? ok('no phone number anywhere in it') : bad('a phone number is in the payload')
-const { data: kids } = await admin.from('players').select('full_name').eq('academy_id', NRIFA).limit(50)
+const { data: kids } = await admin.from('players').select('full_name').eq('academy_id', DEMO_ACADEMY).limit(50)
 const named = (kids ?? []).map((k) => k.full_name.split(' ')[0]).filter((n) => n.length > 3)
 const leaked = named.filter((n) => new RegExp(`\\b${n}\\b`).test(blob))
 leaked.length === 0
@@ -79,13 +79,13 @@ for (const c of door?.competitions ?? []) {
 const { count: unpublished } = await admin
   .from('competitions')
   .select('*', { count: 'exact', head: true })
-  .eq('organiser_id', NRIFA)
+  .eq('organiser_id', DEMO_ACADEMY)
   .is('published_at', null)
 const listedSlugs = new Set((door?.competitions ?? []).map((c) => c.slug))
 const { data: drafts } = await admin
   .from('competitions')
   .select('public_slug')
-  .eq('organiser_id', NRIFA)
+  .eq('organiser_id', DEMO_ACADEMY)
   .is('published_at', null)
 const draftListed = (drafts ?? []).filter((d) => d.public_slug && listedSlugs.has(d.public_slug))
 draftListed.length === 0
@@ -98,11 +98,11 @@ nobody === null ? ok('the function returns null') : bad('something came back for
 
 head('6. The page itself')
 try {
-  const res = await fetch(`${BASE}/nrifa`, { redirect: 'manual' })
+  const res = await fetch(`${BASE}/demo-academy`, { redirect: 'manual' })
   const html = await res.text()
-  res.status === 200 ? ok('GET /nrifa → 200') : bad(`GET /nrifa → ${res.status}`)
+  res.status === 200 ? ok('GET /demo-academy → 200') : bad(`GET /demo-academy → ${res.status}`)
   html.includes(door.academy.name) ? ok('the club is named') : bad('the club is not on its own page')
-  html.includes(`/nrifa/register`) ? ok('it links to the register form') : bad('no Register link')
+  html.includes(`/demo-academy/register`) ? ok('it links to the register form') : bad('no Register link')
   html.includes('noindex')
     ? bad('the front door is noindex — the register page one step in is, this one should not be')
     : ok('indexable, as a front door should be')

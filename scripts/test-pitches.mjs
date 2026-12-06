@@ -15,14 +15,14 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'PITCHES'
 const sydneyDay = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' })
 
-const owner = await signInClient(admin, 'organiser@squadroom-demo.test')  // the League organiser owns the SPL (16 Nov 2026); Joey owns NRIFA only
+const owner = await signInClient(admin, 'organiser@squadroom-demo.test')  // the League organiser owns the SPL (16 Nov 2026); Joey owns Demo Academy only
 const parent = await signInClient(admin, 'p61400000011@squadroom.invalid') // U8 parent
 const ravens = await signInClient(admin, 'p61400000091@squadroom.invalid') // another club's owner
 if (!owner || !parent || !ravens) {
@@ -46,9 +46,9 @@ await cleanup()
 // and U12 (full) — four named teams each so the draw is six games a division.
 const { data: ground } = await owner.from('venues').insert({ academy_id: SPL, name: `${TAG} Park`, address: '1 Park Rd, North Ryde NSW 2113', lat: -33.79, lng: 151.12, amenities: { parking: 'Street and the school car park', toilets: 'By the canteen', canteen: 'Saturdays from 8' } }).select('id').single()
 const { data: comp } = await admin.from('competitions').insert({ organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: OWNER }).select('id').single()
-await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() })
+await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() })
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: `${TAG} U8 Lions` },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: `${TAG} U8 Lions` },
   { competition_id: comp.id, academy_id: null, team_id: null, display_name: 'Name A', division: `${TAG} U8 Lions` },
   { competition_id: comp.id, academy_id: null, team_id: null, display_name: 'Name B', division: `${TAG} U8 Lions` },
   { competition_id: comp.id, academy_id: null, team_id: null, display_name: 'Name C', division: `${TAG} U8 Lions` },

@@ -30,7 +30,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8_TEAM = '00000000-0000-0000-0000-0000000d0008'
 const U8_CHANNEL = 'af98a103-0629-460d-a7a0-062cf3ea3a0c' // 'U8 SPL' — a team channel
 const WIDE_CHANNEL = '3135c786-e489-4c76-8a36-ed7833f26459' // 'Announcements' — academy-wide
@@ -79,23 +79,23 @@ async function clean() {
   const { data: evs } = await admin
     .from('events')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', `${TAG}%`)
   for (const e of evs ?? []) {
     await admin.from('notification_queue').delete().eq('payload->>event_id', e.id)
     await admin.from('event_rsvps').delete().eq('event_id', e.id)
   }
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
 
   const { data: polls } = await admin
     .from('polls')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('question', `${TAG}%`)
   for (const p of polls ?? []) {
     await admin.from('poll_votes').delete().eq('poll_id', p.id)
   }
-  await admin.from('polls').delete().eq('academy_id', NRIFA).like('question', `${TAG}%`)
+  await admin.from('polls').delete().eq('academy_id', DEMO_ACADEMY).like('question', `${TAG}%`)
 }
 await clean()
 
@@ -105,7 +105,7 @@ await clean()
 async function post(channel, sender, body) {
   const { data, error } = await admin
     .from('messages')
-    .insert({ academy_id: NRIFA, channel_id: channel, sender_id: sender, body })
+    .insert({ academy_id: DEMO_ACADEMY, channel_id: channel, sender_id: sender, body })
     .select('id')
     .single()
   if (error) throw new Error(error.message)
@@ -155,7 +155,7 @@ head('2. An academy-wide channel names no child')
   const { data: kids } = await admin
     .from('players')
     .select('full_name, preferred_name')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
   const names = (kids ?? [])
     .map((k) => (k.preferred_name || k.full_name.split(' ')[0]).trim())
     .filter((n) => n.length > 2)
@@ -195,7 +195,7 @@ head('3. Somebody outside the channel is described to nobody')
 const { data: event, error: eventError } = await admin
   .from('events')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     team_id: U8_TEAM,
     type: 'match',
     title: `${TAG} vs Gladesville`,
@@ -213,7 +213,7 @@ if (eventError) {
 const rsvp = (status, note) =>
   parent.client.from('event_rsvps').upsert(
     {
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       event_id: event.id,
       profile_id: parent.id,
       player_id: LEO,
@@ -332,7 +332,7 @@ head('7. Converting a poll still works (0112)')
   const { data: poll, error: pollError } = await admin
     .from('polls')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       channel_id: U8_CHANNEL,
       created_by: COACH,
       question: `${TAG} available for the gala day?`,
@@ -350,7 +350,7 @@ head('7. Converting a poll still works (0112)')
   } else {
     // A 'no' vote with no note at all — the case that broke the conversion.
     const { error: voteError } = await admin.from('poll_votes').insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       poll_id: poll.id,
       profile_id: SAM,
       player_id: LEO,

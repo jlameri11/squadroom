@@ -26,7 +26,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8_TEAM = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'TESTNUDGE'
 
@@ -64,13 +64,13 @@ async function clean() {
   const { data: evs } = await admin
     .from('events')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', `${TAG}%`)
   for (const e of evs ?? []) {
     await admin.from('notification_queue').delete().eq('payload->>event_id', e.id)
     await admin.from('event_rsvps').delete().eq('event_id', e.id)
   }
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
   const { data: msgs } = await admin.from('messages').select('id').like('body', `${TAG}%`)
   for (const m of msgs ?? []) {
     await admin.from('notification_queue').delete().eq('payload->>message_id', m.id)
@@ -88,7 +88,7 @@ await clean()
 const { data: event, error: eventError } = await admin
   .from('events')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     team_id: U8_TEAM,
     type: 'match',
     title: `${TAG} vs Gladesville`,
@@ -192,7 +192,7 @@ head('4. Answering takes you off the list')
     ok('(the test parent has nobody in this squad to answer for)')
   } else {
     const { error } = await parent.client.from('event_rsvps').insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       event_id: event.id,
       profile_id: parent.id,
       player_id: target.player_id,
@@ -216,7 +216,7 @@ head('5. Quiet hours hold a nudge until morning')
   const { data: tomorrow } = await admin
     .from('events')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: U8_TEAM,
       type: 'match',
       title: `${TAG} quiet hours`,
@@ -261,7 +261,7 @@ head('6. A called-off or finished fixture cannot be chased')
   const { data: past } = await admin
     .from('events')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: U8_TEAM,
       type: 'match',
       title: `${TAG} already played`,
@@ -277,7 +277,7 @@ head('6. A called-off or finished fixture cannot be chased')
   const { data: off } = await admin
     .from('events')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: U8_TEAM,
       type: 'match',
       title: `${TAG} called off`,
@@ -311,7 +311,7 @@ head('8. “Seen by” on an announcement')
   const { data: msg } = await admin
     .from('messages')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       channel_id: channel.id,
       sender_id: coach.id,
       body: `${TAG} kit is navy this Saturday`,

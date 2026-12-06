@@ -31,7 +31,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8_TEAM = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'TESTREPORT'
 
@@ -81,7 +81,7 @@ async function clean() {
     .like('body', `${TAG}%`)
   for (const m of msgs ?? []) await admin.from('message_reports').delete().eq('message_id', m.id)
   await purgeTestMessages(admin, [TAG])
-  await admin.from('safeguarding_officers').delete().eq('academy_id', NRIFA)
+  await admin.from('safeguarding_officers').delete().eq('academy_id', DEMO_ACADEMY)
 }
 await clean()
 
@@ -90,7 +90,7 @@ await clean()
 const { data: message, error: msgError } = await admin
   .from('messages')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     channel_id: channel.id,
     sender_id: coach.id,
     body: `${TAG} something a parent was unhappy about`,
@@ -187,7 +187,7 @@ head('6. An appointed officer can read it; a coach still cannot')
   // The club's Child Safe Officer is often not a coach, which is the point of
   // a separate table rather than a role.
   const { error: appointError } = await owner.client.from('safeguarding_officers').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     profile_id: other.id,
     appointed_by: owner.id,
   })
@@ -201,7 +201,7 @@ head('6. An appointed officer can read it; a coach still cannot')
 
   // And a coach cannot appoint themselves.
   const { error: selfAppoint } = await coach.client.from('safeguarding_officers').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     profile_id: coach.id,
   })
   selfAppoint
@@ -216,7 +216,7 @@ head('7. Who the officers are is not a secret')
   const { data: officers } = await sam.client
     .from('safeguarding_officers')
     .select('profile_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
   officers?.length === 1 ? ok('a parent can see who the officer is') : bad('officers are hidden from parents')
 }
 

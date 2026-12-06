@@ -36,7 +36,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'minor-dm-test'
 
@@ -49,7 +49,7 @@ const { data: user } = await admin.auth.admin.createUser({
 })
 
 const { error: rosterError } = await admin.from('players').insert({
-  academy_id: NRIFA,
+  academy_id: DEMO_ACADEMY,
   team_id: U8,
   profile_id: user.user.id,
   full_name: 'Test Kid',
@@ -61,7 +61,7 @@ rosterError
   : bad('a child was given a login — 0078 is not holding')
 
 const { error: memberError } = await admin.from('academy_members').insert({
-  academy_id: NRIFA,
+  academy_id: DEMO_ACADEMY,
   profile_id: user.user.id,
   role: 'player',
   status: 'active',

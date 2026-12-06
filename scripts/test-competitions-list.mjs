@@ -25,12 +25,12 @@ const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode 
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL_ORG = '00000000-0000-0000-0000-0000000a0003'
 
 let leagueName = null
 const league = await signInBoth(admin, 'p61400000301@squadroom.invalid') // the SPL's owner
-const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent at NRIFA, which is in the SPL
+const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent at DEMO_ACADEMY, which is in the SPL
 if (!league || !sam) {
   console.log("  could not sign in — the project's auth rate limit, not a failure")
   process.exit(2)
@@ -67,7 +67,7 @@ async function open(who, path, org, waitFor) {
 try {
   head('2. /competitions lists them')
   {
-    const { context, page } = await open(sam, '/competitions', NRIFA, 'a[href^="/competitions/"]')
+    const { context, page } = await open(sam, '/competitions', DEMO_ACADEMY, 'a[href^="/competitions/"]')
     const links = await page.$$eval('a[href^="/competitions/"]', (as) => as.map((a) => a.textContent?.replace(/\s+/g, ' ').trim() ?? ''))
     const spl = links.find((t) => t.includes('SPL Season 4'))
     links.length >= 1 ? ok(`${links.length} competition row(s) for a parent whose club is entered`) : bad('an empty competitions list')
@@ -87,7 +87,7 @@ try {
     const { data: rows, error } = await league.client.rpc('home_competitions', { p_academy: SPL_ORG })
     const spl = (rows ?? []).find((c) => c.name === 'SPL Season 4')
     !error && spl ? ok("the card's query names SPL Season 4") : bad(`home_competitions: ${error?.message ?? JSON.stringify((rows ?? []).map((c) => c.name))}`)
-    ;/Sydney Premier League/.test(spl?.organiser ?? '') ? ok('and who runs it') : bad(`no organiser in: ${JSON.stringify(spl ?? null)}`)
+    ;/Demo Premier League/.test(spl?.organiser ?? '') ? ok('and who runs it') : bad(`no organiser in: ${JSON.stringify(spl ?? null)}`)
 
     // On the screen the list is two taps from Home: More, then All competitions.
     const { context, page } = await open(league, '/', SPL_ORG, '[data-simple-home]')
@@ -111,7 +111,7 @@ try {
     const links = await page.$$eval('a[href^="/competitions/"]', (as) => as.map((a) => a.textContent?.replace(/\s+/g, ' ').trim() ?? ''))
     const listed = links.find((t) => t.includes('SPL Season 4'))
     new URL(page.url()).pathname === '/competitions' && listed ? ok('which lists SPL Season 4') : bad(`the list (${page.url()}): ${JSON.stringify(links).slice(0, 200)}`)
-    ;/Sydney Premier League/.test(listed ?? '') ? ok('and who runs it') : bad(`no organiser in: ${listed ?? 'missing'}`)
+    ;/Demo Premier League/.test(listed ?? '') ? ok('and who runs it') : bad(`no organiser in: ${listed ?? 'missing'}`)
     const fits = await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1)
     fits ? ok('fits 375px') : bad('wider than the phone')
     await context.close()

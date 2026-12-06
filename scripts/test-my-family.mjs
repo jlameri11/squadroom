@@ -49,10 +49,10 @@ Array.isArray(child?.consents) ? ok(`${child.consents.length} agreements shown f
 
 head("2. The outsider sees none of this club's children")
 // The outsider is a guardian at Ravens FC, so an empty list would be the
-// wrong assertion; the rule is that nothing of NRIFA's is in theirs.
+// wrong assertion; the rule is that nothing of the Demo Academy's is in theirs.
 const { data: none } = await outsider.rpc('my_family')
 const leaked = (none ?? []).filter((k) => k.academy_id === child.academy_id).length
-leaked === 0 ? ok(`their ${(none ?? []).length} are all at another club`) : bad(`the outsider saw ${leaked} of NRIFA's children`)
+leaked === 0 ? ok(`their ${(none ?? []).length} are all at another club`) : bad(`the outsider saw ${leaked} of the Demo Academy's children`)
 
 head('3. Withdrawing an agreement is recorded, and read by the photo warning')
 const doc = child.consents.find((c) => c.kind === 'photo') ?? child.consents[0]

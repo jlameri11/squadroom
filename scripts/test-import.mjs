@@ -4,7 +4,7 @@ const admin=createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persi
 const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
-const NRIFA='00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001'
 const U8='00000000-0000-0000-0000-0000000d0008'
 
 async function sess(email){
@@ -38,7 +38,7 @@ const draw = [
 
 head('1. A coach imports a draw')
 const { data: first, error: fe } = await coach.client.rpc('create_imported_events',
-  { p_academy: NRIFA, p_team: U8, p_events: draw })
+  { p_academy: DEMO_ACADEMY, p_team: U8, p_events: draw })
 fe ? bad(fe.message) : first[0].created === 3
   ? ok(`${first[0].created} games created, ${first[0].updated} updated`)
   : bad(JSON.stringify(first[0]))
@@ -53,7 +53,7 @@ sydney === '09:00' ? ok(`9:00 in the spreadsheet is 9:00 in Sydney`)
 
 head('3. Re-importing the same file does not duplicate the season')
 const { data: again } = await coach.client.rpc('create_imported_events',
-  { p_academy: NRIFA, p_team: U8, p_events: draw })
+  { p_academy: DEMO_ACADEMY, p_team: U8, p_events: draw })
 again[0].created === 0 && again[0].updated === 3
   ? ok(`second run: 0 created, ${again[0].updated} updated — matched on the fixture reference`)
   : bad(`second run created ${again[0].created}`)
@@ -62,7 +62,7 @@ count === 3 ? ok(`still ${count} games, not 6`) : bad(`${count} events after two
 
 head('4. A game that moved, moves — it does not appear twice')
 const moved = draw.map(d => d.external_ref === 'DRIBL-1002' ? { ...d, local_time:'14:15' } : d)
-await coach.client.rpc('create_imported_events', { p_academy: NRIFA, p_team: U8, p_events: moved })
+await coach.client.rpc('create_imported_events', { p_academy: DEMO_ACADEMY, p_team: U8, p_events: moved })
 const { data: after } = await admin.from('events').select('starts_at')
   .eq('external_ref','DRIBL-1002').single()
 const movedTo = new Date(after.starts_at).toLocaleString('en-AU',
@@ -74,16 +74,16 @@ stillThree === 3 ? ok('still 3 games') : bad(`${stillThree} games after a resche
 head('5. A file with no id column still cannot duplicate')
 const noRef = draw.map(({ external_ref, ...rest }) => rest)
 await admin.from('events').delete().eq('source','import')
-await coach.client.rpc('create_imported_events', { p_academy: NRIFA, p_team: U8, p_events: noRef })
+await coach.client.rpc('create_imported_events', { p_academy: DEMO_ACADEMY, p_team: U8, p_events: noRef })
 const { data: pass2 } = await coach.client.rpc('create_imported_events',
-  { p_academy: NRIFA, p_team: U8, p_events: noRef })
+  { p_academy: DEMO_ACADEMY, p_team: U8, p_events: noRef })
 pass2[0].created === 0
   ? ok('falls back to team + kick-off: one team cannot play twice at one moment')
   : bad(`created ${pass2[0].created} duplicates without a reference column`)
 
 head('6. A row with no date is skipped, not guessed at')
 const { data: partial } = await coach.client.rpc('create_imported_events', {
-  p_academy: NRIFA, p_team: U8,
+  p_academy: DEMO_ACADEMY, p_team: U8,
   p_events: [{ local_date:'', local_time:'09:00', title:'Broken row' },
              { external_ref:'DRIBL-2001', local_date:DATE, local_time:'08:00', title:'Good row' }],
 })
@@ -93,13 +93,13 @@ partial[0].skipped === 1 && partial[0].created === 1
 
 head('7. A parent cannot import a draw')
 const { error: parentImport } = await parent.client.rpc('create_imported_events',
-  { p_academy: NRIFA, p_team: U8, p_events: draw })
+  { p_academy: DEMO_ACADEMY, p_team: U8, p_events: draw })
 parentImport ? ok(`refused: ${parentImport.message}`)
              : bad('a parent created team fixtures for everyone')
 
 head('8. Imported games behave like any other fixture')
 const { data: upcoming } = await parent.client.rpc('my_upcoming_events',
-  { p_academy: NRIFA, p_days: 30 })
+  { p_academy: DEMO_ACADEMY, p_days: 30 })
 const imported = (upcoming ?? []).filter(e => e.source === 'import')
 imported.length > 0
   ? ok(`a parent in that team sees ${imported.length} of them, with RSVP and reminders`)

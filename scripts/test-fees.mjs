@@ -30,7 +30,7 @@ const bad = (m) => {
 const head = (m) => console.log(`\n${m}`)
 const money = (c) => `$${(c / 100).toFixed(2)}`
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const TAG = 'TESTFEE'
 
 async function sess(email) {
@@ -68,21 +68,21 @@ const other = await sess('p61400000012@squadroom.invalid')
 const { data: before } = await admin
   .from('academies')
   .select('sibling_discount_bps')
-  .eq('id', NRIFA)
+  .eq('id', DEMO_ACADEMY)
   .single()
 
 async function clean() {
   const { data: reqs } = await admin
     .from('payment_requests')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', `${TAG}%`)
   for (const r of reqs ?? []) await admin.from('payments').delete().eq('request_id', r.id)
-  await admin.from('payment_requests').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('payment_requests').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
   await admin
     .from('academies')
     .update({ sibling_discount_bps: before.sibling_discount_bps })
-    .eq('id', NRIFA)
+    .eq('id', DEMO_ACADEMY)
 }
 await clean()
 
@@ -121,7 +121,7 @@ async function makeRequest(title, cents, extra = {}) {
   const { data, error } = await admin
     .from('payment_requests')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       title: `${TAG} ${title}`,
       amount_cents: cents,
       per_player: true,
@@ -137,7 +137,7 @@ async function makeRequest(title, cents, extra = {}) {
 
 head('1. No ladder, no discount')
 {
-  await admin.from('academies').update({ sibling_discount_bps: [] }).eq('id', NRIFA)
+  await admin.from('academies').update({ sibling_discount_bps: [] }).eq('id', DEMO_ACADEMY)
   const request = await makeRequest('Plain term fee', 60000)
   const { data: q } = await sam.client.rpc('quote_payment', {
     p_request: request,
@@ -150,7 +150,7 @@ head('1. No ladder, no discount')
 
 head('2. Second child 10% off, third and beyond 20%')
 {
-  await admin.from('academies').update({ sibling_discount_bps: [1000, 2000] }).eq('id', NRIFA)
+  await admin.from('academies').update({ sibling_discount_bps: [1000, 2000] }).eq('id', DEMO_ACADEMY)
   const request = await makeRequest('Season fee', 60000)
 
   const { data: first } = await sam.client.rpc('quote_payment', {
@@ -193,7 +193,7 @@ head('2. Second child 10% off, third and beyond 20%')
 
 head('3. Instalments sum to the total, exactly')
 {
-  await admin.from('academies').update({ sibling_discount_bps: [1000] }).eq('id', NRIFA)
+  await admin.from('academies').update({ sibling_discount_bps: [1000] }).eq('id', DEMO_ACADEMY)
   // 60000 with 10% off is 54000, which divides by 4. 59999 does not, and
   // that is the case worth asserting.
   for (const [cents, parts] of [
@@ -251,7 +251,7 @@ head('5. Paying one part leaves the rest')
 
   // What the webhook does when the money lands.
   const { error } = await admin.from('payments').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     request_id: request,
     profile_id: sam.id,
     player_id: younger.id,
@@ -275,7 +275,7 @@ head('5. Paying one part leaves the rest')
     // Four instalments need four payment rows for one child — the thing
     // 0060's one-row-per-player constraint made impossible.
     const { error: second } = await admin.from('payments').insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       request_id: request,
       profile_id: sam.id,
       player_id: younger.id,
@@ -290,7 +290,7 @@ head('5. Paying one part leaves the rest')
 
     // But not the same part twice.
     const { error: dupe } = await admin.from('payments').insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       request_id: request,
       profile_id: sam.id,
       player_id: younger.id,
@@ -324,7 +324,7 @@ head('6. A parent cannot price another family’s child')
 
 head('7. Who owes what — for staff only')
 {
-  const { data: rows, error } = await owner.client.rpc('outstanding_fees', { p_academy: NRIFA })
+  const { data: rows, error } = await owner.client.rpc('outstanding_fees', { p_academy: DEMO_ACADEMY })
   if (error) {
     bad(error.message)
   } else {
@@ -344,7 +344,7 @@ head('7. Who owes what — for staff only')
       : ok('(no 10%-off row in this set to check)')
   }
 
-  const { error: asParent } = await sam.client.rpc('outstanding_fees', { p_academy: NRIFA })
+  const { error: asParent } = await sam.client.rpc('outstanding_fees', { p_academy: DEMO_ACADEMY })
   asParent
     ? ok('a parent is refused — who is behind on fees is nobody else’s business')
     : bad('a parent read the list of families behind on fees')
@@ -356,7 +356,7 @@ head('8. A nonsense ladder is refused')
     const { error } = await admin
       .from('academies')
       .update({ sibling_discount_bps: ladder })
-      .eq('id', NRIFA)
+      .eq('id', DEMO_ACADEMY)
     error
       ? ok(`refused ${JSON.stringify(ladder).slice(0, 24)}`)
       : bad(`accepted ${JSON.stringify(ladder)}`)
@@ -365,7 +365,7 @@ head('8. A nonsense ladder is refused')
   const { error } = await admin
     .from('academies')
     .update({ sibling_discount_bps: [1000, 2000] })
-    .eq('id', NRIFA)
+    .eq('id', DEMO_ACADEMY)
   error ? bad(`a sane ladder was refused: ${error.message}`) : ok('and a sane one is accepted')
 }
 
@@ -380,7 +380,7 @@ head('9. An outsider sees none of it')
     .single()
   const { data: u } = await admin.auth.admin.getUserById(ravens.profile_id)
   const outsider = await sess(u.user.email)
-  const { error } = await outsider.client.rpc('outstanding_fees', { p_academy: NRIFA })
+  const { error } = await outsider.client.rpc('outstanding_fees', { p_academy: DEMO_ACADEMY })
   error ? ok('refused') : bad("an outsider read another academy's debts")
 }
 

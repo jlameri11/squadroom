@@ -35,7 +35,7 @@ const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
@@ -54,27 +54,27 @@ if (SHOTS) mkdirSync('.shots', { recursive: true })
 mkdirSync('.cache', { recursive: true })
 
 // Marcus coaches U8 with a current check, as test-matchdays arranges it.
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 const addedClearance = !cl
-if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000002E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000002E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 const { data: mc } = await admin.from('team_members').select('role').eq('team_id', U8).eq('profile_id', MARCUS).maybeSingle()
 const addedCoach = !mc
-if (addedCoach) await admin.from('team_members').insert({ academy_id: NRIFA, team_id: U8, profile_id: MARCUS, role: 'coach' })
+if (addedCoach) await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: MARCUS, role: 'coach' })
 
 async function tidy() {
   const { data: evs } = await admin.from('events').select('id').like('title', `${TAG}%`)
   for (const e of evs ?? []) {
     await admin.from('notification_queue').delete().filter('payload->>event_id', 'eq', e.id)
     if (has0223) {
-      const { data: files } = await admin.storage.from('match-photos').list(`${NRIFA}/${e.id}`)
-      if (files?.length) await admin.storage.from('match-photos').remove(files.map((f) => `${NRIFA}/${e.id}/${f.name}`))
+      const { data: files } = await admin.storage.from('match-photos').list(`${DEMO_ACADEMY}/${e.id}`)
+      if (files?.length) await admin.storage.from('match-photos').remove(files.map((f) => `${DEMO_ACADEMY}/${e.id}/${f.name}`))
     }
   }
   await admin.from('events').delete().like('title', `${TAG}%`)
 }
 await tidy()
 const played = new Date(Date.now() - 2 * 864e5)
-const { data: ev } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: `${TAG} v Hornsby`, opponent: 'Hornsby Heat', starts_at: played.toISOString(), ends_at: new Date(played.getTime() + 3600e3).toISOString(), our_score: 2, their_score: 1, created_by: OWNER }).select('id').single()
+const { data: ev } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: `${TAG} v Hornsby`, opponent: 'Hornsby Heat', starts_at: played.toISOString(), ends_at: new Date(played.getTime() + 3600e3).toISOString(), our_score: 2, their_score: 1, created_by: OWNER }).select('id').single()
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
 
@@ -100,7 +100,7 @@ async function open(who, path, answers = null, bucket = false) {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
   const calls = []
   if (answers || bucket) {
     await page.setRequestInterception(true)
@@ -169,7 +169,7 @@ async function toPhotos(page) {
   await sleep(300)
 }
 
-const dir = `${NRIFA}/${ev.id}`
+const dir = `${DEMO_ACADEMY}/${ev.id}`
 const photo = (id, name, extra = {}) => ({ id, path: `${dir}/${name}.jpg`, thumb: `${dir}/${name}.thumb.jpg`, width: 800, height: 600, at: new Date().toISOString(), by: 'Marcus Obi', hidden: false, hidden_by: null, ...extra })
 const consent = { applies: true, document: 'Photos and media', version: 1, squad_size: 6, refused: [{ player_id: 'x', name: 'Zoe Whitfield' }], not_answered: [], nobody_has_answered: false }
 
@@ -281,7 +281,7 @@ try {
 } finally {
   await browser.close()
   await tidy()
-  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000002E')
+  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000002E')
   if (addedCoach) await admin.from('team_members').delete().eq('team_id', U8).eq('profile_id', MARCUS)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mthe game in pictures, the squad\'s own\x1b[0m\n')

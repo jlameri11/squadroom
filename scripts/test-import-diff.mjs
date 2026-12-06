@@ -29,7 +29,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const U12 = '00000000-0000-0000-0000-0000000d0012'
 const TAG = 'TESTDIFF'
@@ -68,13 +68,13 @@ async function clean() {
   const { data: evs } = await admin
     .from('events')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('external_ref', `${TAG}%`)
   for (const e of evs ?? []) {
     await admin.from('notification_queue').delete().eq('payload->>event_id', e.id)
     await admin.from('event_rsvps').delete().eq('event_id', e.id)
   }
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('external_ref', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('external_ref', `${TAG}%`)
 }
 await clean()
 
@@ -100,7 +100,7 @@ const row = (ref, date, time, extra = {}) => ({
 
 const preview = async (events, team = U8, who = coach) => {
   const { data, error } = await who.client.rpc('preview_imported_events', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: team,
     p_events: events,
   })
@@ -109,7 +109,7 @@ const preview = async (events, team = U8, who = coach) => {
 }
 const commitAs = async (who, events, { team = U8, cancelMissing = false } = {}) => {
   const { data, error } = await who.client.rpc('create_imported_events', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: team,
     p_events: events,
     p_cancel_missing: cancelMissing,
@@ -118,7 +118,7 @@ const commitAs = async (who, events, { team = U8, cancelMissing = false } = {}) 
 }
 const commit = async (events, { team = U8, cancelMissing = false } = {}) => {
   const { data, error } = await coach.client.rpc('create_imported_events', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_team: team,
     p_events: events,
     p_cancel_missing: cancelMissing,
@@ -266,7 +266,7 @@ head('7. Missing fixtures are CALLED OFF, never deleted')
     .eq('external_ref', `${TAG}:early`)
     .single()
   await admin.from('event_rsvps').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     event_id: ev.id,
     profile_id: parent.id,
     player_id: '00000000-0000-0000-0000-0000000e0001',
@@ -425,7 +425,7 @@ head('12. A coach cannot import into a squad they do not coach')
   // 0120: a team coach needs a current clearance, so one is recorded to set
   // this up — and removed again at the end.
   await admin.from('staff_clearances').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     profile_id: marcus.id,
     number: `${TAG}-WWC`,
     outcome: 'cleared',
@@ -439,7 +439,7 @@ head('12. A coach cannot import into a squad they do not coach')
   if (!wasU8Coach) {
     await admin
       .from('team_members')
-      .insert({ academy_id: NRIFA, team_id: U8, profile_id: marcus.id, role: 'coach' })
+      .insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: marcus.id, role: 'coach' })
   }
 
   const sneaky = [{ ...row('sneak', DAY1, '09:00'), team_id: U12 }]

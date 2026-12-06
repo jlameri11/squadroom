@@ -35,7 +35,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'TESTCARD'
 const STARTED = new Date().toISOString()
@@ -68,10 +68,10 @@ async function sess(email) {
 const coach = await sess('joeylameri@outlook.com')
 
 async function clean() {
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
   // The full-time post lands in the squad's chat without an event_id, so it
   // survives deleting the event (the demo guard, 12 Nov 2026). Only this run's.
-  await admin.from('messages').delete().eq('academy_id', NRIFA).like('body', '🏁 Full time%').gte('created_at', STARTED)
+  await admin.from('messages').delete().eq('academy_id', DEMO_ACADEMY).like('body', '🏁 Full time%').gte('created_at', STARTED)
 }
 await clean()
 
@@ -84,7 +84,7 @@ function png(buf) {
 const { data: event } = await admin
   .from('events')
   .insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     team_id: U8,
     type: 'match',
     title: `${TAG} vs Gladesville Ravens`,
@@ -178,7 +178,7 @@ head('4. The weekend card renders, and covers the right two days')
     [far, 'far'],
   ]) {
     await admin.from('events').insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: U8,
       type: 'match',
       title: `${TAG} ${label}`,
@@ -190,7 +190,7 @@ head('4. The weekend card renders, and covers the right two days')
     })
   }
 
-  const res = await fetch(`${BASE}/api/share/weekend?academy=${NRIFA}&size=story`, {
+  const res = await fetch(`${BASE}/api/share/weekend?academy=${DEMO_ACADEMY}&size=story`, {
     headers: { cookie: coach.cookie },
   })
   const image = png(Buffer.from(await res.arrayBuffer()))
@@ -203,7 +203,7 @@ head('4. The weekend card renders, and covers the right two days')
   // would send somebody to the wrong ground.
   const { data: screen } = await coach.client.rpc('fixtures_screen', {
     p_days: 14,
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
   })
   const monday = new Date(sat)
   monday.setDate(sat.getDate() + 2)
@@ -230,7 +230,7 @@ head('5. Neither card is open to the internet')
   const result = await fetch(`${BASE}/api/share/result/${event.id}`)
   result.status === 401 ? ok(`result card: ${result.status}`) : bad(`result card: ${result.status}`)
 
-  const weekend = await fetch(`${BASE}/api/share/weekend?academy=${NRIFA}`)
+  const weekend = await fetch(`${BASE}/api/share/weekend?academy=${DEMO_ACADEMY}`)
   weekend.status === 401 ? ok(`weekend card: ${weekend.status}`) : bad(`weekend card: ${weekend.status}`)
 }
 
@@ -247,7 +247,7 @@ head('6. No child is named on anything a card can reach')
   const { data: kids } = await admin
     .from('players')
     .select('full_name')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
 
   const printed = JSON.stringify(ev)
   const named = (kids ?? [])

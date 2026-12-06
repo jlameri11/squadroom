@@ -30,7 +30,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'TESTATT'
 
@@ -68,26 +68,26 @@ async function clean() {
   const { data: evs } = await admin
     .from('events')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', `${TAG}%`)
   for (const e of evs ?? []) await admin.from('event_attendance').delete().eq('event_id', e.id)
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
 
   const { data: mine } = await admin
     .from('players')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('full_name', `${TAG}%`)
   for (const p of mine ?? []) await admin.from('event_attendance').delete().eq('player_id', p.id)
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', `${TAG}%`)
-  await admin.from('teams').delete().eq('academy_id', NRIFA).like('name', `${TAG}%`)
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', `${TAG}%`)
+  await admin.from('teams').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
 }
 await clean()
 
 // A squad of its own, so nothing else in the academy is in the window.
 const { data: team, error: teamError } = await admin
   .from('teams')
-  .insert({ academy_id: NRIFA, name: `${TAG} Squad`, age_group: 'U10', season: 'TESTATT' })
+  .insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Squad`, age_group: 'U10', season: 'TESTATT' })
   .select('id')
   .single()
 if (teamError) {
@@ -101,7 +101,7 @@ async function makeSession(title, daysAgo, cancelled = false) {
   const { data, error } = await admin
     .from('events')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: team.id,
       type: 'training',
       title: `${TAG} ${title}`,
@@ -132,7 +132,7 @@ const { data: squad } = await admin
   .from('players')
   .insert(
     ['Ana', 'Bo', 'Cai', 'Dee'].map((n) => ({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: team.id,
       full_name: `${TAG} ${n}`,
       dob: '2016-06-01',
@@ -207,7 +207,7 @@ head('4. A coach cannot mark a child from another squad')
   const { data: elsewhere } = await admin
     .from('players')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .neq('team_id', team.id)
     .not('team_id', 'is', null)
     .limit(1)
@@ -259,7 +259,7 @@ head('6. A called-off session is not an absence')
   })
 
   const { data, error } = await coach.client.rpc('attendance_summary', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_from: new Date(Date.now() - 30 * day).toISOString().slice(0, 10),
     p_team: team.id,
   })
@@ -285,7 +285,7 @@ head('6. A called-off session is not an absence')
 
       await admin.from('events').update({ cancelled_at: null }).eq('id', washout)
       const { data: withWashout } = await coach.client.rpc('attendance_summary', {
-        p_academy: NRIFA,
+        p_academy: DEMO_ACADEMY,
         p_from: new Date(Date.now() - 30 * day).toISOString().slice(0, 10),
         p_team: team.id,
       })
@@ -335,7 +335,7 @@ head('7. Another academy sees none of it')
   const { data: seen } = await outsider.client
     .from('event_attendance')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
   seen?.length === 0 ? ok('event_attendance: nothing') : bad(`${seen?.length} rows leaked`)
   const { error } = await outsider.client.rpc('take_register', {
     p_event: first,

@@ -19,10 +19,10 @@ const ref = new URL(URL_).hostname.split('.')[0]
 mkdirSync('.shots/sweep', { recursive: true })
 
 const PEOPLE = [
-  ['head', 'head@squadroom-demo.test', 'NRIFA owner'],
+  ['head', 'head@squadroom-demo.test', 'Demo Academy owner'],
   ['organiser', 'organiser@squadroom-demo.test', 'League organiser'],
-  ['marcus', 'p61400000002@squadroom.invalid', 'coach, NRIFA'],
-  ['sam', 'p61400000011@squadroom.invalid', 'parent of two, NRIFA'],
+  ['marcus', 'p61400000002@squadroom.invalid', 'coach, Demo Academy'],
+  ['sam', 'p61400000011@squadroom.invalid', 'parent of two, Demo Academy'],
   ['iw-president', 'iw.president@squadroom-demo.test', 'President'],
   ['iw-secretary', 'iw.secretary@squadroom-demo.test', 'Secretary'],
   ['iw-registrar', 'iw.registrar@squadroom-demo.test', 'Registrar'],
@@ -99,7 +99,7 @@ try {
   const b2 = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
   const page = await b2.newPage()
   await page.setViewport({ width: 375, height: 812 })
-  for (const path of ['/c/spl-season-4', '/nrifa', '/nrifa/register']) {
+  for (const path of ['/c/spl-season-4', '/demo-academy', '/demo-academy/register']) {
     const res = await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 45000 }).catch(() => null)
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1).catch(() => true)
     const text = await page.evaluate(() => document.body.innerText.slice(0, 2000)).catch(() => '')

@@ -3,7 +3,7 @@
 //
 // Part A fix 2 (Joey, 10 Nov 2026; 0239): "Test a 40-year-old over-35s
 // player end to end: join, register, pay, chat, play." On squadroom-dev, at
-// NRIFA: the Head of academy makes an Over-35s men's team and its players'
+// DEMO_ACADEMY: the Head of academy makes an Over-35s men's team and its players'
 // link; a 40-year-old joins through it as themselves (name, mobile, date of
 // birth — no children, no guardian); the Head approves; the player's own
 // record, membership and squad place exist; they register for a program,
@@ -27,7 +27,7 @@ const post = (path, body, cookie) =>
   fetch(`${BASE}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) })
 const cookieFor = (session) => `sb-${REF}-auth-token=${'base64-' + Buffer.from(JSON.stringify(session)).toString('base64')}`
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const PHONE = '+61400009140' // nobody's, made for this
 const TAG = 'TEST:: adult player'
 // The sign-up brief (12 Nov 2026): everyone comes through an account.
@@ -50,7 +50,7 @@ if (!owner) {
 }
 
 // An Over-35 team makes the club's "Over-35s Age Group" chat the first time; the demo has none.
-const { data: ageChatBefore } = await admin.from('channels').select('id').eq('academy_id', NRIFA).eq('type', 'age_group').eq('age_group', 'Over-35').maybeSingle()
+const { data: ageChatBefore } = await admin.from('channels').select('id').eq('academy_id', DEMO_ACADEMY).eq('type', 'age_group').eq('age_group', 'Over-35').maybeSingle()
 let teamId = null
 let linkId = null
 let adultProfile = null
@@ -58,8 +58,8 @@ let programId = null
 let feeId = null
 async function tidy() {
   // An earlier run's squad and game, by name — their ids are gone with that process (0290 lets the service role delete a squad with history).
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', 'TEST:: adult player%')
-  await admin.from('teams').delete().eq('academy_id', NRIFA).like('name', 'TEST:: adult player%')
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', 'TEST:: adult player%')
+  await admin.from('teams').delete().eq('academy_id', DEMO_ACADEMY).like('name', 'TEST:: adult player%')
   if (adultProfile) {
     await admin.from('players').delete().eq('profile_id', adultProfile)
     await admin.auth.admin.deleteUser(adultProfile).catch(() => null)
@@ -70,18 +70,18 @@ async function tidy() {
   if (programId) await admin.from('programs').delete().eq('id', programId)
   if (linkId) await admin.from('join_links').delete().eq('id', linkId)
   if (teamId) await admin.from('teams').delete().eq('id', teamId)
-  if (!ageChatBefore) await admin.from('channels').delete().eq('academy_id', NRIFA).eq('type', 'age_group').eq('age_group', 'Over-35')
-  await admin.from('join_requests').delete().eq('academy_id', NRIFA).in('phone', [PHONE, '+61400009141'])
+  if (!ageChatBefore) await admin.from('channels').delete().eq('academy_id', DEMO_ACADEMY).eq('type', 'age_group').eq('age_group', 'Over-35')
+  await admin.from('join_requests').delete().eq('academy_id', DEMO_ACADEMY).in('phone', [PHONE, '+61400009141'])
   for (const email of [TEEN_EMAIL, MARCO_EMAIL]) await deleteAccount(admin, email)
 }
 await tidy()
 
 try {
   head('1. An Over-35s men\'s team, and its players\' link')
-  const { data: team, error: teamErr } = await owner.client.from('teams').insert({ academy_id: NRIFA, name: `${TAG} Over-35s`, age_group: 'Over-35', season: '2099', gender: 'men' }).select('id, age_group').single()
+  const { data: team, error: teamErr } = await owner.client.from('teams').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Over-35s`, age_group: 'Over-35', season: '2099', gender: 'men' }).select('id, age_group').single()
   teamId = team?.id ?? null
   teamErr ? bad(`team: ${teamErr.message}`) : ok(`an ${team.age_group} men's team is a team (the U18 ceiling is gone)`)
-  const { data: link, error: linkErr } = await owner.client.from('join_links').insert({ academy_id: NRIFA, team_id: teamId, role: 'player', created_by: owner.session.user.id }).select('id, token').single()
+  const { data: link, error: linkErr } = await owner.client.from('join_links').insert({ academy_id: DEMO_ACADEMY, team_id: teamId, role: 'player', created_by: owner.session.user.id }).select('id, token').single()
   linkId = link?.id ?? null
   linkErr ? bad(`link: ${linkErr.message}`) : ok("a players' link — adults join as themselves")
 
@@ -107,7 +107,7 @@ try {
   adultProfile = prof?.id ?? null
   const { data: own } = adultProfile ? await admin.from('players').select('id, dob, team_id, profile_id').eq('profile_id', adultProfile).maybeSingle() : { data: null }
   own && own.team_id === teamId && own.dob === iso(forty) ? ok('a player record of their own, on the squad, with their date of birth') : bad(`player: ${JSON.stringify(own)}`)
-  const { data: mem } = adultProfile ? await admin.from('academy_members').select('role, roles').eq('academy_id', NRIFA).eq('profile_id', adultProfile).maybeSingle() : { data: null }
+  const { data: mem } = adultProfile ? await admin.from('academy_members').select('role, roles').eq('academy_id', DEMO_ACADEMY).eq('profile_id', adultProfile).maybeSingle() : { data: null }
   mem?.role === 'player' && (mem.roles ?? []).includes('player') ? ok(`a membership with the player's hat (${mem.roles.join(' + ')}) — no guardian anywhere`) : bad(`membership: ${JSON.stringify(mem)}`)
   const { data: guardians } = own ? await admin.from('player_guardians').select('profile_id').eq('player_id', own.id) : { data: [] }
   ;(guardians ?? []).length === 0 ? ok('no guardian row: they are their own member') : bad('a guardian row was made for an adult')
@@ -125,15 +125,15 @@ try {
   const { data: fam } = await me.client.rpc('my_family')
   const self = (fam ?? []).find((c) => c.id === own?.id)
   self?.relationship === 'self' ? ok('My family lists them as "self"') : bad(`my_family: ${JSON.stringify(fam).slice(0, 160)}`)
-  const { data: program, error: progErr } = await owner.client.from('programs').insert({ academy_id: NRIFA, name: `${TAG} Over-35s season`, kind: 'squad', status: 'open', team_id: teamId, capacity: 30 }).select('id').single()
+  const { data: program, error: progErr } = await owner.client.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Over-35s season`, kind: 'squad', status: 'open', team_id: teamId, capacity: 30 }).select('id').single()
   programId = program?.id ?? null
   progErr ? bad(`program: ${progErr.message}`) : ok('a season program for the squad (no birth years — adults)')
-  const { error: regErr } = await me.client.from('program_registrations').insert({ academy_id: NRIFA, program_id: programId, player_id: own.id, submitted_by: me.session.user.id })
+  const { error: regErr } = await me.client.from('program_registrations').insert({ academy_id: DEMO_ACADEMY, program_id: programId, player_id: own.id, submitted_by: me.session.user.id })
   regErr ? bad(`register: ${regErr.message}`) : ok('they register themselves for it')
-  const { data: fee, error: feeErr } = await owner.client.from('payment_requests').insert({ academy_id: NRIFA, team_id: teamId, title: `${TAG} season fee`, amount_cents: 12000, due_on: new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10), created_by: owner.session.user.id }).select('id').single()
+  const { data: fee, error: feeErr } = await owner.client.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, team_id: teamId, title: `${TAG} season fee`, amount_cents: 12000, due_on: new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10), created_by: owner.session.user.id }).select('id').single()
   feeId = fee?.id ?? null
   feeErr ? bad(`fee: ${feeErr.message}`) : ok('the club asks the squad for $120.00')
-  const { data: owing } = await me.client.rpc('my_payment_requests', { p_academy: NRIFA })
+  const { data: owing } = await me.client.rpc('my_payment_requests', { p_academy: DEMO_ACADEMY })
   ;(owing ?? []).some((o) => o.request_id === feeId && o.player_id === own.id) ? ok('the fee is on their own list, for themselves') : bad(`my fees: ${JSON.stringify(owing).slice(0, 200)}`)
   const pay = await post('/api/payments/checkout', { requestId: feeId, playerIds: [own.id] }, cookieFor(me.session))
   const payBody = await pay.json().catch(() => ({}))
@@ -143,21 +143,21 @@ try {
   if (pay.status === 503) note('Stripe is not set up on this server — the checkout step is skipped')
   else if (pay.status === 409 && /payments yet/.test(payBody.error ?? '')) ok('the checkout accepts them as the payer of their own fee (the club\'s Stripe account is not connected on this server, so no session opens)')
   else pay.ok && payBody.url ? ok(`a checkout for $${(payBody.amount_cents / 100).toFixed(2)} opens for them — "That is not your child" no longer stands in the way`) : bad(`checkout: ${pay.status} ${JSON.stringify(payBody)}`)
-  const { data: chat } = await me.client.rpc('my_channels', { p_academy: NRIFA })
+  const { data: chat } = await me.client.rpc('my_channels', { p_academy: DEMO_ACADEMY })
   const teamChat = (chat ?? []).find((c) => c.team_id === teamId && c.type === 'team')
   teamChat ? ok(`the team's chat is in their list: ${teamChat.name}`) : bad(`chats: ${JSON.stringify((chat ?? []).map((c) => c.name))}`)
-  const { error: postErr } = teamChat ? await me.client.from('messages').insert({ academy_id: NRIFA, channel_id: teamChat.channel_id, sender_id: me.session.user.id, body: `${TAG} Who's bringing the oranges?` }) : { error: { message: 'no chat' } }
+  const { error: postErr } = teamChat ? await me.client.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: teamChat.channel_id, sender_id: me.session.user.id, body: `${TAG} Who's bringing the oranges?` }) : { error: { message: 'no chat' } }
   postErr ? bad(`post: ${postErr.message}`) : ok('and they post in it')
-  const { data: game, error: gameErr } = await owner.client.from('events').insert({ academy_id: NRIFA, team_id: teamId, type: 'match', title: `${TAG} v Old Boys`, starts_at: new Date(Date.now() + 3 * 864e5).toISOString() }).select('id').single()
+  const { data: game, error: gameErr } = await owner.client.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: teamId, type: 'match', title: `${TAG} v Old Boys`, starts_at: new Date(Date.now() + 3 * 864e5).toISOString() }).select('id').single()
   gameErr ? bad(`game: ${gameErr.message}`) : ok('a game is drawn for the squad')
-  const { data: up } = await me.client.rpc('my_upcoming_events', { p_academy: NRIFA, p_days: 10 })
+  const { data: up } = await me.client.rpc('my_upcoming_events', { p_academy: DEMO_ACADEMY, p_days: 10 })
   const mine = (up ?? []).find((e) => e.id === game?.id)
   mine?.my_children === 1 ? ok('the game counts them (my_children = 1): Home will ask them to answer') : bad(`upcoming: ${JSON.stringify(mine)}`)
-  const { error: rsvpErr } = await me.client.from('event_rsvps').insert({ academy_id: NRIFA, event_id: game.id, player_id: own.id, profile_id: me.session.user.id, status: 'yes' })
+  const { error: rsvpErr } = await me.client.from('event_rsvps').insert({ academy_id: DEMO_ACADEMY, event_id: game.id, player_id: own.id, profile_id: me.session.user.id, status: 'yes' })
   rsvpErr ? bad(`rsvp: ${rsvpErr.message}`) : ok('they say yes — for themselves')
   const { data: replies } = await me.client.rpc('my_rsvps_for_event', { p_event: game.id })
   ;(replies ?? []).some((r) => r.player_id === own.id && r.status === 'yes') ? ok('and the answer is theirs on the game page') : bad(`replies: ${JSON.stringify(replies)}`)
-  const { data: home } = await me.client.rpc('home_jobs', { p_academy: NRIFA })
+  const { data: home } = await me.client.rpc('home_jobs', { p_academy: DEMO_ACADEMY })
   home?.persona === 'player' && (home.hats ?? []).includes('player') ? ok(`Home: the player's hat (${(home.hats ?? []).join(' · ')}), jobs ${(home.jobs ?? []).map((j) => j.id).join(', ')}`) : bad(`home: ${JSON.stringify(home).slice(0, 160)}`)
 } finally {
   await tidy()

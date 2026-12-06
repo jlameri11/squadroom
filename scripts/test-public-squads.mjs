@@ -43,21 +43,21 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
-const SLUG = 'nrifa-spring-gala'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
+const SLUG = 'demo-spring-gala'
 
 // Put it back however it was, whatever happens below.
 const { data: before } = await admin
   .from('academies')
   .select('public_player_names')
-  .eq('id', NRIFA)
+  .eq('id', DEMO_ACADEMY)
   .single()
 
 async function setMode(mode) {
   const { error } = await admin
     .from('academies')
     .update({ public_player_names: mode })
-    .eq('id', NRIFA)
+    .eq('id', DEMO_ACADEMY)
   if (error) throw new Error(error.message)
 }
 
@@ -74,7 +74,7 @@ async function published() {
 const { data: sample } = await admin
   .from('players')
   .select('id, full_name, team_id')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .not('team_id', 'is', null)
   .order('full_name')
   .limit(1)
@@ -98,7 +98,7 @@ notAbbreviated.length === 0
 const { data: roster } = await admin
   .from('players')
   .select('full_name')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
 const surnames = (roster ?? [])
   .map((p) => p.full_name.split(' ').slice(1).join(' '))
   .filter((s) => s.length > 2)
@@ -177,7 +177,7 @@ const body = JSON.stringify(page)
 const { data: dobs } = await admin
   .from('players')
   .select('dob, ff_number')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .not('dob', 'is', null)
   .limit(20)
 const dobLeak = (dobs ?? []).filter((p) => p.dob && body.includes(p.dob))

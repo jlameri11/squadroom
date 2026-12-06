@@ -4,7 +4,7 @@ const admin=createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persi
 const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
-const NRIFA='00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001'
 const U8_TEAM='00000000-0000-0000-0000-0000000d0008'
 
 async function sess(email){
@@ -30,13 +30,13 @@ const { data: u8 } = await admin.from('channels').select('id')
 // FOUND, not hard-coded.
 //
 // This used to name seed.sql's "Round 12 vs Gladesville Ravens" by its fixed
-// uuid, and refresh-demo.mjs deletes every manual NRIFA event and re-inserts
+// uuid, and refresh-demo.mjs deletes every manual Demo Academy event and re-inserts
 // the season with fresh ones — so the test started failing with a foreign key
 // violation that said nothing about the cause. Any upcoming U8 match will do;
 // what is under test is the card, not that particular Saturday.
 const { data: match } = await admin.from('events')
   .select('id, title')
-  .eq('academy_id', NRIFA).eq('team_id', U8_TEAM).eq('type', 'match')
+  .eq('academy_id', DEMO_ACADEMY).eq('team_id', U8_TEAM).eq('type', 'match')
   .is('private_to', null)
   .gte('starts_at', new Date().toISOString())
   .order('starts_at')
@@ -53,7 +53,7 @@ await admin.from('messages').delete().eq('event_id', MATCH)
 
 head('1. A coach posts a fixture into the channel')
 const { data: msg, error: pe } = await coach.client.from('messages')
-  .insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id, event_id: MATCH, body: null })
+  .insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id, event_id: MATCH, body: null })
   .select('id').single()
 pe ? bad(pe.message) : ok('posted as a card, with no body text')
 
@@ -75,12 +75,12 @@ const leo = mine.find(r => r.player_name.startsWith('Leo'))
 // else. Asserted here as well as in test-labels-and-reasons, because the card
 // in a chat thread is its own write path and this is the suite that owns it.
 const { error: bare } = await parent.client.from('event_rsvps').upsert({
-  academy_id: NRIFA, event_id: MATCH, profile_id: parent.id, player_id: leo.player_id, status: 'no',
+  academy_id: DEMO_ACADEMY, event_id: MATCH, profile_id: parent.id, player_id: leo.player_id, status: 'no',
 }, { onConflict: 'event_id,profile_id,player_id' })
 bare ? ok('a bare "Out" from the card is refused') : bad('the card saved a "no" with no reason')
 
 const { error: ue } = await parent.client.from('event_rsvps').upsert({
-  academy_id: NRIFA, event_id: MATCH, profile_id: parent.id, player_id: leo.player_id, status: 'no',
+  academy_id: DEMO_ACADEMY, event_id: MATCH, profile_id: parent.id, player_id: leo.player_id, status: 'no',
   note: 'Family away that weekend',
 }, { onConflict: 'event_id,profile_id,player_id' })
 ue ? bad(ue.message) : ok('RSVP saved')
@@ -120,6 +120,6 @@ updated?.event?.venue === 'Christie Park'
 await admin.from('events').update({ starts_at: original.starts_at, ends_at: original.ends_at, arrive_at: original.arrive_at, venue: original.venue }).eq('id', MATCH)
 await admin.from('messages').delete().eq('event_id', MATCH)
 await admin.from('event_rsvps').delete().eq('event_id', MATCH).eq('player_id', leo.player_id).eq('profile_id', parent.id)
-await admin.from('event_rsvps').insert({ academy_id: NRIFA, event_id: MATCH, profile_id: parent.id, player_id: leo.player_id, status: 'yes' })
+await admin.from('event_rsvps').insert({ academy_id: DEMO_ACADEMY, event_id: MATCH, profile_id: parent.id, player_id: leo.player_id, status: 'yes' })
 console.log(process.exitCode ? '\n\x1b[31mEVENT CARDS BROKEN\x1b[0m\n' : '\n\x1b[32mEVENT CARDS WORK\x1b[0m\n')
 process.exit(process.exitCode ?? 0)

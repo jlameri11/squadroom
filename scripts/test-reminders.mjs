@@ -3,7 +3,7 @@ const URL=process.env.NEXT_PUBLIC_SUPABASE_URL
 const admin=createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
-const NRIFA='00000000-0000-0000-0000-0000000a0001', U8='00000000-0000-0000-0000-0000000d0008'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001', U8='00000000-0000-0000-0000-0000000d0008'
 const EV='00000000-0000-0000-0000-00000000rem1'.replace('rem1','9ee1')
 
 async function reset(){
@@ -14,7 +14,7 @@ await reset()
 
 head('1. An event 24 hours out enqueues one reminder per person')
 await admin.from('events').insert({
-  id: EV, academy_id: NRIFA, team_id: U8, type: 'match', title: 'Reminder Test Cup',
+  id: EV, academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: 'Reminder Test Cup',
   starts_at: new Date(Date.now() + 24*3600e3 - 60e3).toISOString(),
   ends_at:   new Date(Date.now() + 25*3600e3).toISOString(),
   arrive_at: new Date(Date.now() + 24*3600e3 - 30*60e3).toISOString(),

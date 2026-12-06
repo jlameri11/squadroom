@@ -19,7 +19,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const LEAGUE_OWNER = '3ec941d6-6d58-456e-99c6-b7898c0dfc10' // organiser@squadroom-demo.test — owns the SPL since the ownership fix of 16 Nov 2026 (docs/DEMO.md)
@@ -81,24 +81,24 @@ const { data: vkids } = await admin.from('players').insert(
 ).select('id')
 
 // Marcus coaches the U8s (seed: no clearance on file; added only if missing, removed at the end).
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 let addedClearance = false
 if (!cl) {
   addedClearance = true
-  await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+  await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 }
 const { data: mc } = await admin.from('team_members').select('role').eq('team_id', U8).eq('profile_id', MARCUS).maybeSingle()
-if (!mc) await admin.from('team_members').insert({ academy_id: NRIFA, team_id: U8, profile_id: MARCUS, role: 'coach' })
+if (!mc) await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: MARCUS, role: 'coach' })
 
 const { data: comp } = await admin.from('competitions').insert({
   organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: LEAGUE_OWNER,
 }).select('id').single()
 await admin.from('competition_clubs').insert([
-  { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() },
   { competition_id: comp.id, academy_id: club.id, status: 'active', joined_at: new Date().toISOString() },
 ])
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'Chain' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'Chain' },
   { competition_id: comp.id, academy_id: club.id, team_id: vteam.id, display_name: `${TAG} U8`, division: 'Chain' },
 ]).select('id, display_name')
 const [nrifa8, visitor8] = entries
@@ -174,7 +174,7 @@ head('2. L-22: a forfeit is asked for by the coach, approved by the club, decide
   const v1 = await pushes(VISITOR, 'forfeit_request')
   v1.length === 1 && /Your coach asks/.test(v1[0].title) ? ok(`the club owner is told: "${v1[0].title}"`) : bad(JSON.stringify(v1))
   const { error: m } = await marcus.rpc('club_decide_forfeit', { p_request: req, p_approve: true })
-  m?.code === '42501' ? ok('the other club cannot decide it') : bad('NRIFA decided a visitor forfeit')
+  m?.code === '42501' ? ok('the other club cannot decide it') : bad('Demo Academy decided a visitor forfeit')
   const { error: early } = await owner.rpc('league_decide_forfeit', { p_request: req, p_approve: true })
   early ? bad(`league early: ${early.message}`) : ok('(the league may rule before the club does; here it waited)')
   // Undo the league's early ruling for the chain to run in order.
@@ -191,7 +191,7 @@ head('2. L-22: a forfeit is asked for by the coach, approved by the club, decide
   const { error: d } = await owner.rpc('league_decide_forfeit', { p_request: req, p_approve: true, p_note: 'noted' })
   d ? bad(`league decides: ${d.message}`) : ok('the league decides: forfeit')
   const { data: fx } = await admin.from('fixtures').select('status, home_score, away_score').eq('id', g).single()
-  fx?.status === 'forfeit' && fx.home_score === 3 && fx.away_score === 0 ? ok('the game is a 3–0 forfeit to NRIFA, the division\'s forfeit score') : bad(JSON.stringify(fx))
+  fx?.status === 'forfeit' && fx.home_score === 3 && fx.away_score === 0 ? ok('the game is a 3–0 forfeit to DEMO_ACADEMY, the division\'s forfeit score') : bad(JSON.stringify(fx))
   const c1 = await pushes(COACH, 'forfeit_decided')
   c1.some((p) => /forfeit/.test(p.title)) ? ok(`the coach who asked is told: "${c1[c1.length - 1].title}"`) : bad(JSON.stringify(c1))
   const m1 = await pushes(MARCUS, 'forfeit_decided')
@@ -257,5 +257,5 @@ head('3. L-18: the scorer\'s phone, handed to the referee')
 }
 
 await cleanup()
-if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 console.log(process.exitCode ? '\n\x1b[31mTHE CHAIN IS WRONG\x1b[0m\n' : '\n\x1b[32mall good\x1b[0m\n')

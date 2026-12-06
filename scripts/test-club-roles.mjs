@@ -3,7 +3,7 @@
 //   screens at 375px, light and dark, in .shots/)
 //
 // Big Club Mode, step 1 (0236): several roles per person, each with a
-// scope, and everyone sees only their job. On squadroom-dev, at NRIFA: the
+// scope, and everyone sees only their job. On squadroom-dev, at DEMO_ACADEMY: the
 // Head of academy (an owner) makes Hana's parent Treasurer, Sam Registrar
 // and Marcus coordinator of U8. Then: the Treasurer reads who owes and never
 // a medical record; the Registrar reads registrations and is refused the
@@ -28,7 +28,7 @@ const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const HANA_PARENT = '00000000-0000-0000-0000-0000000000b4'
 const SAM = '00000000-0000-0000-0000-0000000000b1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
@@ -46,7 +46,7 @@ async function signInBothAs(profileId) {
   const { data } = await admin.auth.admin.getUserById(profileId)
   return data?.user?.email ? signInBoth(admin, data.user.email) : null
 }
-const owner = await signInBoth(admin, 'head@squadroom-demo.test') // Head of academy: NRIFA's owner, nothing else
+const owner = await signInBoth(admin, 'head@squadroom-demo.test') // Head of academy: the Demo Academy's owner, nothing else
 const hana = await signInBothAs(HANA_PARENT)
 const sam = await signInBothAs(SAM)
 const marcus = await signInBothAs(MARCUS)
@@ -58,21 +58,21 @@ if (SHOTS) mkdirSync('.shots', { recursive: true })
 
 // What this touches, read first, put back after.
 // Marcus coaches from before the WWCC rule (0120 left existing coaches alone), so he has no check on record either.
-const { data: clearancesBefore } = await admin.from('staff_clearances').select('profile_id').eq('academy_id', NRIFA).in('profile_id', [HANA_PARENT, SAM, MARCUS])
+const { data: clearancesBefore } = await admin.from('staff_clearances').select('profile_id').eq('academy_id', DEMO_ACADEMY).in('profile_id', [HANA_PARENT, SAM, MARCUS])
 const hadClearance = new Set((clearancesBefore ?? []).map((c) => c.profile_id))
 const { data: u8Before } = await admin.from('teams').select('kit_home').eq('id', U8).single()
 const { data: u12Before } = await admin.from('teams').select('kit_home').eq('id', U12).single()
 const expires = new Date(Date.now() + 300 * 864e5).toISOString().slice(0, 10)
 for (const pid of [HANA_PARENT, SAM, MARCUS]) {
   if (!hadClearance.has(pid)) {
-    await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: pid, kind: 'wwcc', number: `TEST-ROLES-${pid.slice(-2)}`, outcome: 'cleared', expires_on: expires, verified_by: owner.session.user.id })
+    await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: pid, kind: 'wwcc', number: `TEST-ROLES-${pid.slice(-2)}`, outcome: 'cleared', expires_on: expires, verified_by: owner.session.user.id })
   }
 }
 async function tidy() {
-  const { data: roles } = await admin.from('club_roles').select('id').eq('academy_id', NRIFA).in('profile_id', [HANA_PARENT, SAM, MARCUS])
+  const { data: roles } = await admin.from('club_roles').select('id').eq('academy_id', DEMO_ACADEMY).in('profile_id', [HANA_PARENT, SAM, MARCUS])
   for (const r of roles ?? []) await admin.from('club_roles').delete().eq('id', r.id)
-  await admin.from('safeguarding_officers').delete().eq('academy_id', NRIFA).in('profile_id', [HANA_PARENT, SAM, MARCUS])
-  for (const pid of [HANA_PARENT, SAM, MARCUS]) if (!hadClearance.has(pid)) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', pid)
+  await admin.from('safeguarding_officers').delete().eq('academy_id', DEMO_ACADEMY).in('profile_id', [HANA_PARENT, SAM, MARCUS])
+  for (const pid of [HANA_PARENT, SAM, MARCUS]) if (!hadClearance.has(pid)) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', pid)
   await admin.from('teams').update({ kit_home: u8Before?.kit_home ?? null }).eq('id', U8)
   await admin.from('teams').update({ kit_home: u12Before?.kit_home ?? null }).eq('id', U12)
 }
@@ -84,7 +84,7 @@ async function open(who, path, waitFor) {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
   if (waitFor) await page.waitForSelector(waitFor, { timeout: 20000 }).catch(() => null)
   await sleep(300)
@@ -105,39 +105,39 @@ async function bothThemes(page, name) {
 
 try {
   head('1. The owner hands out roles; a parent cannot; a role around children needs a check')
-  const { error: parentGrant } = await sam.client.rpc('grant_club_role', { p_academy: NRIFA, p_profile: HANA_PARENT, p_role: 'treasurer' })
+  const { error: parentGrant } = await sam.client.rpc('grant_club_role', { p_academy: DEMO_ACADEMY, p_profile: HANA_PARENT, p_role: 'treasurer' })
   parentGrant?.code === '42501' ? ok('a parent cannot hand out roles') : bad(`parent granted: ${parentGrant?.message ?? 'allowed'}`)
-  const { data: officials } = await owner.client.rpc('club_officials', { p_academy: NRIFA })
+  const { data: officials } = await owner.client.rpc('club_officials', { p_academy: DEMO_ACADEMY })
   officials && Array.isArray(officials.members) && officials.members.length >= 3 ? ok(`the owner sees ${officials.members.length} members to choose from, ${officials.teams.length} teams, ${officials.age_groups.length} age groups`) : bad(`officials: ${JSON.stringify(officials).slice(0, 160)}`)
-  const { data: t1, error: g1 } = await owner.client.rpc('grant_club_role', { p_academy: NRIFA, p_profile: HANA_PARENT, p_role: 'treasurer' })
+  const { data: t1, error: g1 } = await owner.client.rpc('grant_club_role', { p_academy: DEMO_ACADEMY, p_profile: HANA_PARENT, p_role: 'treasurer' })
   g1 ? bad(`treasurer: ${g1.message}`) : ok("Hana's parent is Treasurer")
-  const { data: t2, error: g2 } = await owner.client.rpc('grant_club_role', { p_academy: NRIFA, p_profile: SAM, p_role: 'registrar' })
+  const { data: t2, error: g2 } = await owner.client.rpc('grant_club_role', { p_academy: DEMO_ACADEMY, p_profile: SAM, p_role: 'registrar' })
   g2 ? bad(`registrar: ${g2.message}`) : ok('Sam is Registrar (his check is on record)')
-  const { error: g3 } = await owner.client.rpc('grant_club_role', { p_academy: NRIFA, p_profile: MARCUS, p_role: 'coordinator', p_scope_kind: 'age_group', p_age_group: 'U8' })
+  const { error: g3 } = await owner.client.rpc('grant_club_role', { p_academy: DEMO_ACADEMY, p_profile: MARCUS, p_role: 'coordinator', p_scope_kind: 'age_group', p_age_group: 'U8' })
   g3 ? bad(`coordinator: ${g3.message}`) : ok('Marcus is coordinator of U8')
-  const { data: after } = await owner.client.rpc('club_officials', { p_academy: NRIFA })
+  const { data: after } = await owner.client.rpc('club_officials', { p_academy: DEMO_ACADEMY })
   const held = (after?.roles ?? []).map((r) => `${r.role}${r.scope_kind === 'club' ? '' : ':' + r.scope}`)
   held.includes('treasurer') && held.includes('registrar') && held.includes('coordinator:U8') ? ok(`the Roles screen lists them: ${held.join(', ')}`) : bad(`held: ${held.join(', ')}`)
-  const { data: logged } = await owner.client.from('activity_log').select('action, subject_name').eq('academy_id', NRIFA).eq('action', 'role.granted').order('at', { ascending: false }).limit(5)
+  const { data: logged } = await owner.client.from('activity_log').select('action, subject_name').eq('academy_id', DEMO_ACADEMY).eq('action', 'role.granted').order('at', { ascending: false }).limit(5)
   ;(logged ?? []).length >= 3 ? ok('each grant is in the activity log, with who and when') : bad(`log: ${JSON.stringify(logged)}`)
   void t1; void t2
 
   head('2. The Treasurer: money, never medical')
-  const { data: accT } = await hana.client.rpc('my_club_access', { p_academy: NRIFA })
+  const { data: accT } = await hana.client.rpc('my_club_access', { p_academy: DEMO_ACADEMY })
   ;(accT?.areas ?? []).includes('money') && !(accT?.areas ?? []).includes('registrations') ? ok(`access: ${(accT.areas ?? []).join(', ')}`) : bad(`treasurer access: ${JSON.stringify(accT)}`)
-  const { error: owes } = await hana.client.rpc('outstanding_fees', { p_academy: NRIFA })
+  const { error: owes } = await hana.client.rpc('outstanding_fees', { p_academy: DEMO_ACADEMY })
   owes ? bad(`who owes refused the Treasurer: ${owes.message}`) : ok('the who-owes list answers the Treasurer')
-  const { data: med } = await hana.client.from('player_medical').select('player_id').eq('academy_id', NRIFA)
+  const { data: med } = await hana.client.from('player_medical').select('player_id').eq('academy_id', DEMO_ACADEMY)
   ;(med ?? []).length === 0 ? ok('and no medical record is readable') : bad(`medical rows: ${med.length}`)
-  const { error: tGrant } = await hana.client.rpc('grant_club_role', { p_academy: NRIFA, p_profile: SAM, p_role: 'treasurer' })
+  const { error: tGrant } = await hana.client.rpc('grant_club_role', { p_academy: DEMO_ACADEMY, p_profile: SAM, p_role: 'treasurer' })
   tGrant?.code === '42501' ? ok('a Treasurer cannot hand out roles') : bad('a Treasurer granted a role')
 
   head('3. The Registrar: registrations, not money')
-  const { data: accR } = await sam.client.rpc('my_club_access', { p_academy: NRIFA })
+  const { data: accR } = await sam.client.rpc('my_club_access', { p_academy: DEMO_ACADEMY })
   ;(accR?.areas ?? []).includes('registrations') && !(accR?.areas ?? []).includes('money') ? ok(`access: ${(accR.areas ?? []).join(', ')}`) : bad(`registrar access: ${JSON.stringify(accR)}`)
-  const { data: regs } = await sam.client.from('program_registrations').select('id').eq('academy_id', NRIFA).limit(5)
+  const { data: regs } = await sam.client.from('program_registrations').select('id').eq('academy_id', DEMO_ACADEMY).limit(5)
   ;(regs ?? []).length >= 1 ? ok("the club's registrations are readable") : bad('no registrations readable by the Registrar')
-  const { error: owesR } = await sam.client.rpc('outstanding_fees', { p_academy: NRIFA })
+  const { error: owesR } = await sam.client.rpc('outstanding_fees', { p_academy: DEMO_ACADEMY })
   owesR?.code === '42501' ? ok('the who-owes list refuses the Registrar') : bad(`registrar read who owes: ${owesR?.message ?? 'allowed'}`)
 
   head('4. A coordinator runs only their age group')

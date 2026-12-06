@@ -35,7 +35,7 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
@@ -46,9 +46,9 @@ const TAG = 'TEST:: nosignal'
 const coach = await signInBoth(admin, 'p61400000002@squadroom.invalid')
 const parent = await signInBoth(admin, 'p61400000011@squadroom.invalid')
 if (!coach || !parent) { console.log("  could not sign in — the project's auth rate limit, not a failure"); process.exit(2) }
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 const addedClearance = !cl
-if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 
 const tidy = async () => {
   const { data: evs } = await admin.from('events').select('id').like('title', `${TAG}%`)
@@ -63,9 +63,9 @@ await tidy()
 
 // A training in two days for the parent to answer; a game that began twenty minutes ago.
 const day = (n) => new Date(Date.now() + n * 864e5)
-const { data: training, error: te } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'training', title: `${TAG} training`, starts_at: day(2).toISOString(), ends_at: new Date(day(2).getTime() + 3600e3).toISOString(), created_by: OWNER }).select('id').single()
+const { data: training, error: te } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'training', title: `${TAG} training`, starts_at: day(2).toISOString(), ends_at: new Date(day(2).getTime() + 3600e3).toISOString(), created_by: OWNER }).select('id').single()
 const started = new Date(Date.now() - 20 * 60e3)
-const { data: match, error: me } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: `${TAG} v Hornsby`, opponent: 'Hornsby Heat', starts_at: started.toISOString(), ends_at: new Date(started.getTime() + 3600e3).toISOString(), created_by: OWNER }).select('id').single()
+const { data: match, error: me } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: `${TAG} v Hornsby`, opponent: 'Hornsby Heat', starts_at: started.toISOString(), ends_at: new Date(started.getTime() + 3600e3).toISOString(), created_by: OWNER }).select('id').single()
 if (te || me) { console.log(`  could not set up: ${(te ?? me).message}`); await tidy(); process.exit(1) }
 const ticker = async () => (await admin.from('event_ticker').select('kind, minute, undone_at, created_at').eq('event_id', match.id).order('created_at')).data ?? []
 const chatLines = async () => (await admin.from('messages').select('id, body').eq('event_id', match.id).is('deleted_at', null)).data ?? []
@@ -78,7 +78,7 @@ async function open(person, path) {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(person.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
   return { context, page }
 }
@@ -300,6 +300,6 @@ try {
   await browser.close()
   await tidy()
   await purgeTestMessages(admin, [TAG])
-  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mwhat is tapped with no signal is kept, sent once, in order, and told when refused\x1b[0m\n')

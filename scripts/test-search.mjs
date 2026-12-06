@@ -4,7 +4,7 @@ const URL=process.env.NEXT_PUBLIC_SUPABASE_URL, PUB=process.env.NEXT_PUBLIC_SUPA
 const admin=createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}})
 const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
 
@@ -44,7 +44,7 @@ head('2b. It finds GAMES and SQUADS, not only messages')
   const { data: ground } = await admin
     .from('events')
     .select('venue, opponent, team_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .not('opponent', 'is', null)
     .gt('starts_at', new Date().toISOString())
     .limit(1)
@@ -56,7 +56,7 @@ head('2b. It finds GAMES and SQUADS, not only messages')
     const word = ground.opponent.split(' ')[0]
     const { data } = await coach.client.rpc('search_chat', {
       p_query: word,
-      p_academy: NRIFA,
+      p_academy: DEMO_ACADEMY,
     })
     data.fixtures?.length > 0
       ? ok(`"${word}" finds the game, not just the chat about it`)
@@ -67,13 +67,13 @@ head('2b. It finds GAMES and SQUADS, not only messages')
   const { data: team } = await admin
     .from('teams')
     .select('name')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .eq('status', 'active')
     .limit(1)
     .single()
   const { data: bySquad } = await coach.client.rpc('search_chat', {
     p_query: team.name.split(' ')[0],
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
   })
   bySquad.squads?.length > 0
     ? ok(`"${team.name.split(' ')[0]}" finds the squad`)
@@ -82,12 +82,12 @@ head('2b. It finds GAMES and SQUADS, not only messages')
 
 head('3. A parent sees only channels they are in')
 const { data: r3 } = await parent.client.rpc('search_chat', { p_query: 'shin pads' })
-// The seed has several academies; scope to NRIFA's coaches channel.
+// The seed has several academies; scope to the Demo Academy's coaches channel.
 const { data: coachOnly } = await admin.from('channels').select('id, name')
-  .eq('type','coaches').eq('academy_id',NRIFA).limit(1).single()
+  .eq('type','coaches').eq('academy_id',DEMO_ACADEMY).limit(1).single()
 // Post something only coaches can see, then check a parent cannot find it.
 const { data: secret } = await admin.from('messages').insert({
-  academy_id:NRIFA, channel_id: coachOnly.id,
+  academy_id:DEMO_ACADEMY, channel_id: coachOnly.id,
   sender_id: coach.id, body: 'SEARCHTEST coaches only, selection for the weekend',
 }).select('id').single()
 const { data: r4 } = await parent.client.rpc('search_chat', { p_query: 'SEARCHTEST' })

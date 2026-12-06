@@ -20,7 +20,7 @@ const admin = createClient(
   { auth: { persistSession: false } }
 )
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const day = 864e5
 const say = (m) => console.log('  ' + m)
@@ -37,15 +37,15 @@ const GROUNDS = [
 console.log('\nRefreshing the demo\n')
 
 // --- logos -----------------------------------------------------------------
-// The demo's clubs in their own marks (Joey, 4 Nov 2026: "NRIFA with its
-// crest, SPL with its logo"). NRIFA's is its real crest from the repo; SPL's
+// The demo's clubs in their own marks (Joey, 4 Nov 2026: "Demo Academy with its
+// crest, SPL with its logo"). the Demo Academy's is its real crest from the repo; SPL's
 // is a STAND-IN (scripts/fixtures/spl-demo-logo.svg) until the league sends
 // its file. Only a club with no logo gets one: a logo an owner uploaded is
 // never replaced.
 {
   const { readFileSync } = await import('node:fs')
   const LOGOS = [
-    { id: NRIFA, file: 'public/brand/nrifa-crest.svg', name: 'crest.svg' },
+    { id: DEMO_ACADEMY, file: 'public/brand/nrifa-crest.svg', name: 'crest.svg' },
     { id: '00000000-0000-0000-0000-0000000a0003', file: 'scripts/fixtures/spl-demo-logo.svg', name: 'logo-demo.svg' },
   ]
   for (const l of LOGOS) {
@@ -65,8 +65,8 @@ console.log('\nRefreshing the demo\n')
 // on. The demo is shown with the U8 SPL's results, so the demo club keeps
 // them on; a new club starts with them off.
 {
-  const { error } = await admin.from('academies').update({ miniroos_scores: true }).eq('id', NRIFA)
-  say(error ? `could not keep MiniRoos scores on: ${error.message}` : 'NRIFA keeps MiniRoos scores (the U8 SPL results are part of the demo)')
+  const { error } = await admin.from('academies').update({ miniroos_scores: true }).eq('id', DEMO_ACADEMY)
+  say(error ? `could not keep MiniRoos scores on: ${error.message}` : 'Demo Academy keeps MiniRoos scores (the U8 SPL results are part of the demo)')
 }
 
 // --- families --------------------------------------------------------------
@@ -106,19 +106,19 @@ for (const [name, phone, kids] of FAMILIES) {
   await admin.from('profiles').upsert(
     { id: user.id, full_name: name, phone: '+61' + phone.slice(1) }, { onConflict: 'id' })
   await admin.from('academy_members').upsert(
-    { academy_id: NRIFA, profile_id: user.id, role: 'parent', status: 'active' },
+    { academy_id: DEMO_ACADEMY, profile_id: user.id, role: 'parent', status: 'active' },
     { onConflict: 'academy_id,profile_id' })
   await admin.from('team_members').upsert(
-    { academy_id: NRIFA, team_id: U8, profile_id: user.id, role: 'parent' },
+    { academy_id: DEMO_ACADEMY, team_id: U8, profile_id: user.id, role: 'parent' },
     { onConflict: 'team_id,profile_id' })
 
   for (const kid of kids) {
     const { data: found } = await admin.from('players').select('id')
-      .eq('academy_id', NRIFA).eq('team_id', U8).eq('full_name', kid).maybeSingle()
+      .eq('academy_id', DEMO_ACADEMY).eq('team_id', U8).eq('full_name', kid).maybeSingle()
     let pid = found?.id
     if (!pid) {
       const { data } = await admin.from('players')
-        .insert({ academy_id: NRIFA, team_id: U8, full_name: kid }).select('id').single()
+        .insert({ academy_id: DEMO_ACADEMY, team_id: U8, full_name: kid }).select('id').single()
       pid = data.id
     }
     // academy_id is NOT NULL here. Leaving it out failed every time, and
@@ -126,7 +126,7 @@ for (const [name, phone, kids] of FAMILIES) {
     // "13 children linked" while writing none of them — which is how the
     // parent demo had no RSVP buttons and no fees for five weeks.
     const { error: linkError } = await admin.from('player_guardians').upsert(
-      { player_id: pid, profile_id: user.id, academy_id: NRIFA },
+      { player_id: pid, profile_id: user.id, academy_id: DEMO_ACADEMY },
       { onConflict: 'player_id,profile_id' })
     if (linkError) throw new Error(`linking ${kid} to ${name}: ${linkError.message}`)
     links++
@@ -146,7 +146,7 @@ say(`${FAMILIES.length} families, ${links} children linked to a parent`)
 // coach who hit it. The function is kept because it still has to take the
 // cards out of ITS OWN rows in the right order for the counts it prints.
 const clearCards = async (titleFilter) => {
-  const q = admin.from('events').select('id').eq('academy_id', NRIFA).eq('source', 'manual')
+  const q = admin.from('events').select('id').eq('academy_id', DEMO_ACADEMY).eq('source', 'manual')
   const { data: doomed } = await (titleFilter.like
     ? q.like('title', titleFilter.like)
     : q.eq('title', titleFilter.eq))
@@ -173,7 +173,7 @@ for (let i = 0; i < 12; i++) {
   const start = saturday(i - 6)            // six played, six to come
   start.setHours(9 + (i % 3), i % 2 ? 30 : 0, 0, 0)
   fixtures.push({
-    academy_id: NRIFA, team_id: U8, type: 'match',
+    academy_id: DEMO_ACADEMY, team_id: U8, type: 'match',
     title: `Round ${i + 8} vs ${OPPONENTS[i % OPPONENTS.length]}`,
     opponent: OPPONENTS[i % OPPONENTS.length],
     venue: GROUNDS[i % GROUNDS.length],
@@ -189,7 +189,7 @@ for (let i = 0; i < 4; i++) {
   d.setHours(17, 0, 0, 0)
   const start = new Date(+d + (((2 - d.getDay() + 7) % 7) + i * 7) * day)
   fixtures.push({
-    academy_id: NRIFA, team_id: U8, type: 'training',
+    academy_id: DEMO_ACADEMY, team_id: U8, type: 'training',
     title: 'Tuesday training', venue: 'Christie Park, Field 2',
     starts_at: start.toISOString(),
     ends_at: new Date(+start + 3600e3).toISOString(),
@@ -222,7 +222,7 @@ for (const e of upcoming.slice(0, 4)) {
       if (r > 0.78) continue                       // some never answer
       await admin.from('event_rsvps').upsert(
         {
-          academy_id: NRIFA, event_id: e.id, profile_id: m.profile_id, player_id: kid.id,
+          academy_id: DEMO_ACADEMY, event_id: e.id, profile_id: m.profile_id, player_id: kid.id,
           status: r > 0.66 ? 'maybe' : r > 0.56 ? 'no' : 'yes',
         },
         { onConflict: 'event_id,profile_id,player_id' }
@@ -235,11 +235,11 @@ say(`${answered} RSVPs across the next four fixtures, deliberately incomplete`)
 
 // --- something to pay for --------------------------------------------------
 const { data: owner } = await admin
-  .from('academy_members').select('profile_id').eq('academy_id', NRIFA).eq('role', 'owner').limit(1).single()
+  .from('academy_members').select('profile_id').eq('academy_id', DEMO_ACADEMY).eq('role', 'owner').limit(1).single()
 
-await admin.from('payment_requests').delete().eq('academy_id', NRIFA).eq('title', 'Spring Gala Day entry')
+await admin.from('payment_requests').delete().eq('academy_id', DEMO_ACADEMY).eq('title', 'Spring Gala Day entry')
 await admin.from('payment_requests').insert({
-  academy_id: NRIFA, team_id: U8, title: 'Spring Gala Day entry',
+  academy_id: DEMO_ACADEMY, team_id: U8, title: 'Spring Gala Day entry',
   description: 'Covers referees, ground hire and a medal for every player.',
   amount_cents: 4500,
   due_on: new Date(Date.now() + 12 * day).toISOString().slice(0, 10),
@@ -251,7 +251,7 @@ say('a $45 gala day fee to collect')
 //
 // join_links expire 30 days after they are created, which is right for a real
 // club and wrong for demo data that gets looked at months later. Every one of
-// NRIFA's nine links had quietly expired, so "here is how a parent joins"
+// the Demo Academy's nine links had quietly expired, so "here is how a parent joins"
 // showed an expired page — including the six-character codes (0089), which
 // are the same link and expire with it.
 //
@@ -260,7 +260,7 @@ say('a $45 gala day fee to collect')
 const { data: joinLinks, error: linkError } = await admin
   .from('join_links')
   .update({ expires_at: new Date(Date.now() + 365 * day).toISOString() })
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .is('revoked_at', null)
   .select('code, team_id')
 if (linkError) throw new Error(`refreshing join links: ${linkError.message}`)

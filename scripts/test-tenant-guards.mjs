@@ -37,7 +37,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 
@@ -85,13 +85,13 @@ const { data: theirs } = await admin
 const { data: alsoHere } = await admin
   .from('academy_members')
   .select('role')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .eq('profile_id', theirs.profile_id)
   .maybeSingle()
 
 if (alsoHere) {
   bad(
-    `the outsider is also a ${alsoHere.role} of NRIFA, so this test proves nothing — ` +
+    `the outsider is also a ${alsoHere.role} of DEMO_ACADEMY, so this test proves nothing — ` +
       'pick somebody who belongs to one academy only'
   )
   process.exit(1)
@@ -104,7 +104,7 @@ const { data: who } = await admin
   .single()
 
 const outsider = await sess(theirs.profile_id)
-console.log(`\n  As ${who.full_name}, ${theirs.role} of Ravens FC and nothing at NRIFA`)
+console.log(`\n  As ${who.full_name}, ${theirs.role} of Ravens FC and nothing at DEMO_ACADEMY`)
 
 /** Every one of these must come back with an error, not a result. */
 async function refuses(label, promise) {
@@ -116,12 +116,12 @@ async function refuses(label, promise) {
 head('1. is_academy_coach guards')
 await refuses(
   'create a channel in their academy',
-  outsider.rpc('create_channel', { p_academy: NRIFA, p_name: 'TENANTGUARD intrusion' })
+  outsider.rpc('create_channel', { p_academy: DEMO_ACADEMY, p_name: 'TENANTGUARD intrusion' })
 )
 await refuses(
   'schedule training in their academy',
   outsider.rpc('create_event_series', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_title: 'TENANTGUARD training',
     p_days: [2],
     p_time: '17:00',
@@ -132,7 +132,7 @@ await refuses(
 await refuses(
   'schedule into one of their teams',
   outsider.rpc('create_event_series', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_title: 'TENANTGUARD team training',
     p_team: U8,
     p_days: [3],
@@ -146,7 +146,7 @@ head('2. is_academy_staff guards')
 const { data: comp } = await admin
   .from('competitions')
   .select('id')
-  .eq('organiser_id', NRIFA)
+  .eq('organiser_id', DEMO_ACADEMY)
   .limit(1)
   .maybeSingle()
 if (comp) {
@@ -189,7 +189,7 @@ for (const [table, column, like] of [
 head('4. The helpers answer the question, rather than shrugging')
 // The root cause, asserted directly. A guard cannot act on "I don't know",
 // and these two returned exactly that for a non-member until 0092.
-const { data: shrug } = await admin.rpc('tenant_guard_probe', { p_academy: NRIFA }).then(
+const { data: shrug } = await admin.rpc('tenant_guard_probe', { p_academy: DEMO_ACADEMY }).then(
   (r) => r,
   () => ({ data: null })
 )
@@ -197,7 +197,7 @@ if (shrug === null) {
   // No probe function exists, and there should not be one — app_private is
   // deliberately unreachable over the API. Assert the behaviour instead.
   const { error: e1 } = await outsider.rpc('create_channel', {
-    p_academy: NRIFA,
+    p_academy: DEMO_ACADEMY,
     p_name: 'TENANTGUARD second',
   })
   e1
@@ -211,7 +211,7 @@ head('5. And a parent of this academy still cannot do staff things')
 const { data: parentRow } = await admin
   .from('academy_members')
   .select('profile_id')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .eq('role', 'parent')
   .eq('status', 'active')
   .limit(1)
@@ -219,7 +219,7 @@ const { data: parentRow } = await admin
 const parent = await sess(parentRow.profile_id)
 await refuses(
   'a parent creating a channel',
-  parent.rpc('create_channel', { p_academy: NRIFA, p_name: 'TENANTGUARD by parent' })
+  parent.rpc('create_channel', { p_academy: DEMO_ACADEMY, p_name: 'TENANTGUARD by parent' })
 )
 
 head('6. A real coach of this academy still can')
@@ -227,14 +227,14 @@ head('6. A real coach of this academy still can')
 const { data: coachRow } = await admin
   .from('academy_members')
   .select('profile_id')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .in('role', ['owner', 'admin', 'coach'])
   .eq('status', 'active')
   .limit(1)
   .single()
 const coach = await sess(coachRow.profile_id)
 const { data: made, error: coachError } = await coach.rpc('create_event_series', {
-  p_academy: NRIFA,
+  p_academy: DEMO_ACADEMY,
   p_title: 'TENANTGUARD legitimate',
   p_days: [2],
   p_time: '17:00',

@@ -20,7 +20,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
@@ -63,11 +63,11 @@ await admin.from('academy_members').insert([
 
 const { data: comp } = await admin.from('competitions').insert({ organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: OWNER }).select('id').single()
 await admin.from('competition_clubs').insert([
-  { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() },
   { competition_id: comp.id, academy_id: RAVENS, status: 'active', joined_at: new Date().toISOString() },
 ])
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'U8' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'U8' },
   { competition_id: comp.id, academy_id: RAVENS, team_id: null, display_name: 'Ravens U8', division: 'U8' },
 ]).select('id')
 const [home, away] = entries
@@ -77,7 +77,7 @@ const { data: fx } = await admin.from('fixtures').insert([
   { competition_id: comp.id, division: 'U8', round: 'R1', home_entry_id: away.id, away_entry_id: home.id, starts_at: new Date(nextSat.getTime() + 3 * 3600_000).toISOString(), status: 'scheduled', stage: 'group' },
   { competition_id: comp.id, division: 'U8', round: 'R0', home_entry_id: home.id, away_entry_id: away.id, starts_at: new Date(nextSat.getTime() - 7 * 864e5).toISOString(), status: 'final', home_score: 1, away_score: 0, stage: 'group' },
 ]).select('id')
-await admin.from('entry_squads').insert({ competition_id: comp.id, entry_id: home.id, academy_id: NRIFA, player_id: (await admin.from('players').select('id').eq('team_id', U8).limit(1).single()).data.id })
+await admin.from('entry_squads').insert({ competition_id: comp.id, entry_id: home.id, academy_id: DEMO_ACADEMY, player_id: (await admin.from('players').select('id').eq('team_id', U8).limit(1).single()).data.id })
 const kid = (await admin.from('entry_squads').select('player_id').eq('entry_id', home.id).single()).data.player_id
 
 const c = {}
@@ -93,7 +93,7 @@ head('1. Roles are handed out by staff, to members of the league')
   const { error: notStaff } = await c.comp.rpc('grant_league_role', { p_competition: comp.id, p_profile: ids.refs, p_role: 'referee_coordinator' })
   notStaff?.code === '42501' ? ok('a plain member cannot hand out a role') : bad(`a member granted a role: ${notStaff?.message ?? 'no error'}`)
   const { error: stranger } = await c.staff.rpc('grant_league_role', { p_competition: comp.id, p_profile: '00000000-0000-0000-0000-0000000000b1', p_role: 'referee_coordinator' })
-  stranger ? ok(`a NRIFA parent, not in the league, cannot be given one: "${stranger.message}"`) : bad('a non-member was given a league role')
+  stranger ? ok(`a Demo Academy parent, not in the league, cannot be given one: "${stranger.message}"`) : bad('a non-member was given a league role')
   for (const [k, r] of [['refs', 'referee_coordinator'], ['disc', 'discipline_officer'], ['ground', 'ground_manager'], ['comp', 'competition_manager']]) {
     const { error } = await c.staff.rpc('grant_league_role', { p_competition: comp.id, p_profile: ids[k], p_role: r })
     if (error) bad(`${r}: ${error.message}`)
@@ -118,12 +118,12 @@ head('2. Every official sees the draw; none sees a club\'s people')
     if ((sheet ?? []).length !== 3) bad(`${k} sees ${sheet?.length ?? 0} games on the run sheet`)
   }
   ok('all four read the run sheet')
-  const { data: ppl } = await c.refs.from('players').select('id').eq('academy_id', NRIFA)
+  const { data: ppl } = await c.refs.from('players').select('id').eq('academy_id', DEMO_ACADEMY)
   const refsSees = ppl ?? []
-  refsSees.length === 0 ? ok('the coordinator sees no NRIFA player rows') : bad(`the coordinator read ${refsSees.length} NRIFA players`)
-  const { data: msgs } = await c.comp.from('channels').select('id').eq('academy_id', NRIFA)
+  refsSees.length === 0 ? ok('the coordinator sees no Demo Academy player rows') : bad(`the coordinator read ${refsSees.length} Demo Academy players`)
+  const { data: msgs } = await c.comp.from('channels').select('id').eq('academy_id', DEMO_ACADEMY)
   const compSees = msgs ?? []
-  compSees.length === 0 ? ok('the competition manager sees no NRIFA channels') : bad('a league official read a club\'s channels')
+  compSees.length === 0 ? ok('the competition manager sees no Demo Academy channels') : bad('a league official read a club\'s channels')
 }
 
 head('3. Each role runs its area and no other')

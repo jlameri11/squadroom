@@ -38,7 +38,7 @@ const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const LEO = '00000000-0000-0000-0000-0000000e0001'
 const ZOE = '00000000-0000-0000-0000-0000000e0006'
@@ -56,15 +56,15 @@ const has0226 = !no0226
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
 async function tidy() {
-  const { data: reqs } = await admin.from('payment_requests').select('id').eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  const { data: reqs } = await admin.from('payment_requests').select('id').eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
   for (const r of reqs ?? []) {
     await admin.from('notification_queue').delete().filter('payload->>request_id', 'eq', r.id)
     await admin.from('payments').delete().eq('request_id', r.id)
   }
-  await admin.from('payment_requests').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('payment_requests').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
 }
 await tidy()
-const { data: req } = await admin.from('payment_requests').insert({ academy_id: NRIFA, team_id: U8, title: `${TAG} U8 kit`, amount_cents: 6000, per_player: true, created_by: owner.session.user.id }).select('id').single()
+const { data: req } = await admin.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, team_id: U8, title: `${TAG} U8 kit`, amount_cents: 6000, per_player: true, created_by: owner.session.user.id }).select('id').single()
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
 const cookieOf = (who) => ({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
@@ -75,7 +75,7 @@ async function open(who, path, answers = null) {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.setCookie(cookieOf(who))
-  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
   if (answers) {
     await page.setRequestInterception(true)
     page.on('request', (r) => {
@@ -120,7 +120,7 @@ async function send(type, session) {
 }
 const statusOf = async (sessionId) => (await admin.from('payments').select('status, stripe_payment_intent').eq('stripe_session_id', sessionId).maybeSingle()).data
 const pendingRow = async (player, sessionId) =>
-  admin.from('payments').insert({ academy_id: NRIFA, request_id: req.id, profile_id: sam.session.user.id, player_id: player, stripe_session_id: sessionId, amount_cents: 6000, status: 'pending' })
+  admin.from('payments').insert({ academy_id: DEMO_ACADEMY, request_id: req.id, profile_id: sam.session.user.id, player_id: player, stripe_session_id: sessionId, amount_cents: 6000, status: 'pending' })
 
 try {
   // ---------------------------------------------------------------------------
@@ -187,21 +187,21 @@ try {
 
       // The checkout will not take the money twice while it clears. The
       // billing row is stood in and put back exactly as it was.
-      const { data: billingBefore } = await admin.from('academy_billing').select('*').eq('academy_id', NRIFA).maybeSingle()
+      const { data: billingBefore } = await admin.from('academy_billing').select('*').eq('academy_id', DEMO_ACADEMY).maybeSingle()
       // The club's Payments page (part 2) asks Stripe for the account's real
       // state through the Connect read-back and writes it a few seconds
       // later — which landed after this upsert and undid it. Flush that
       // read-back first, as the owner, and wait for it; then write and read
       // back until they agree.
-      await fetch(`${BASE}/api/payments/connect?academyId=${NRIFA}`, { headers: { cookie: `${cookieOf(owner).name}=${cookieOf(owner).value}` } }).catch(() => null)
+      await fetch(`${BASE}/api/payments/connect?academyId=${DEMO_ACADEMY}`, { headers: { cookie: `${cookieOf(owner).name}=${cookieOf(owner).value}` } }).catch(() => null)
       await sleep(1500)
       let billingErr = null
       let billingNow = null
       for (let i = 0; i < 6 && !billingNow?.charges_enabled; i++) {
         if (i) await sleep(1000)
-        ;({ error: billingErr } = await admin.from('academy_billing').upsert({ academy_id: NRIFA, stripe_account_id: billingBefore?.stripe_account_id ?? 'acct_test_squadroom', charges_enabled: true }, { onConflict: 'academy_id' }))
+        ;({ error: billingErr } = await admin.from('academy_billing').upsert({ academy_id: DEMO_ACADEMY, stripe_account_id: billingBefore?.stripe_account_id ?? 'acct_test_squadroom', charges_enabled: true }, { onConflict: 'academy_id' }))
         await sleep(300)
-        ;({ data: billingNow } = await admin.from('academy_billing').select('stripe_account_id, charges_enabled').eq('academy_id', NRIFA).maybeSingle())
+        ;({ data: billingNow } = await admin.from('academy_billing').select('stripe_account_id, charges_enabled').eq('academy_id', DEMO_ACADEMY).maybeSingle())
       }
       if (billingErr || !billingNow?.charges_enabled) bad(`the club's card payments could not be switched on for the check: ${billingErr?.message ?? JSON.stringify(billingNow)}`)
       try {
@@ -214,14 +214,14 @@ try {
         res.status === 409 && /still clearing/.test(body.error ?? '') ? ok(`Sam cannot pay it again: ${res.status} "${body.error}"`) : bad(`checkout while clearing: ${res.status} ${JSON.stringify(body)}`)
       } finally {
         if (billingBefore) await admin.from('academy_billing').upsert(billingBefore, { onConflict: 'academy_id' })
-        else await admin.from('academy_billing').delete().eq('academy_id', NRIFA)
+        else await admin.from('academy_billing').delete().eq('academy_id', DEMO_ACADEMY)
       }
 
       await send('checkout.session.async_payment_succeeded', { id: clearing, payment_status: 'paid', payment_intent: 'pi_test_clear', metadata: { kind: 'request' } })
       row = await statusOf(clearing)
       row?.status === 'paid' ? ok('then Stripe says the money arrived, and it is paid') : bad(`after succeeded: ${JSON.stringify(row)}`)
 
-      const { data: mine } = await sam.client.rpc('my_payment_requests', { p_academy: NRIFA })
+      const { data: mine } = await sam.client.rpc('my_payment_requests', { p_academy: DEMO_ACADEMY })
       const leo = (mine ?? []).find((o) => o.request_id === req.id && o.player_id === LEO)
       leo?.status === 'paid' ? ok("and Sam's own list agrees") : bad(`Sam sees ${JSON.stringify(leo)}`)
     }

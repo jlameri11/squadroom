@@ -9,7 +9,7 @@ const admin=createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persi
 const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
-const NRIFA='00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001'
 async function sess(email){
   const { data:l } = await admin.auth.admin.generateLink({type:'magiclink', email})
   // generateLink is rate limited per project as well as verifyOtp, and
@@ -38,7 +38,7 @@ await admin.from('user_settings').update({ quiet_hours_enabled: false }).neq('pr
 
 head('1. A message notifies the channel, but never its sender')
 const { data: m1 } = await coach.client.from('messages')
-  .insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id, body: 'NOTIF::kit is navy' })
+  .insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id, body: 'NOTIF::kit is navy' })
   .select('id').single()
 const { data: q1 } = await admin.from('notification_queue').select('profile_id, title, body').eq('kind','message')
 // Counted from the channel, not hard-coded.
@@ -60,14 +60,14 @@ q1[0].body.startsWith('Joey Lameri: ') ? ok(`body reads "${q1[0].body}"`) : bad(
 head('2. Muting a channel spares you the noise')
 await clear()
 await admin.from('channel_members').update({ muted: true }).eq('channel_id', u8.id).eq('profile_id', sam.id)
-await coach.client.from('messages').insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::chatter' })
+await coach.client.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::chatter' })
 const { data: q2 } = await admin.from('notification_queue').select('profile_id').eq('kind','message')
 q2.some(r => r.profile_id === sam.id) ? bad('notified a muted member') : ok('muted member skipped')
 
 head('3. But an announcement still gets through')
 await clear()
 await coach.client.from('messages').insert({
-  academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::TRAINING CANCELLED', is_announcement: true })
+  academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::TRAINING CANCELLED', is_announcement: true })
 const { data: q3 } = await admin.from('notification_queue').select('profile_id, kind').eq('kind','announcement')
 q3.some(r => r.profile_id === sam.id) ? ok('a muted member still hears an announcement') : bad('announcement suppressed by mute')
 await admin.from('channel_members').update({ muted: false }).eq('channel_id', u8.id).eq('profile_id', sam.id)
@@ -75,7 +75,7 @@ await admin.from('channel_members').update({ muted: false }).eq('channel_id', u8
 head('4. Turning messages off is respected')
 await clear()
 await admin.from('user_settings').update({ notify_messages: false }).eq('profile_id', sam.id)
-await coach.client.from('messages').insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::more' })
+await coach.client.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::more' })
 const { data: q4 } = await admin.from('notification_queue').select('profile_id').eq('kind','message')
 q4.some(r => r.profile_id === sam.id) ? bad('notified someone who turned it off') : ok('opt-out respected')
 await admin.from('user_settings').update({ notify_messages: true }).eq('profile_id', sam.id)
@@ -86,7 +86,7 @@ await clear()
 await admin.from('user_settings').update({
   quiet_hours_enabled: true, quiet_hours_start: '00:00', quiet_hours_end: '23:59',
 }).eq('profile_id', sam.id)
-await coach.client.from('messages').insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::late night' })
+await coach.client.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::late night' })
 const { data: q5 } = await admin.from('notification_queue').select('profile_id, scheduled_for').eq('kind','message')
 const samRow = q5.find(r => r.profile_id === sam.id)
 samRow && new Date(samRow.scheduled_for) > new Date(Date.now() + 3600e3)
@@ -96,7 +96,7 @@ samRow && new Date(samRow.scheduled_for) > new Date(Date.now() + 3600e3)
 head('6. An announcement ignores quiet hours')
 await clear()
 await coach.client.from('messages').insert({
-  academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::URGENT', is_announcement: true })
+  academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::URGENT', is_announcement: true })
 const { data: q6 } = await admin.from('notification_queue').select('profile_id, scheduled_for').eq('kind','announcement')
 const now6 = q6.find(r => r.profile_id === sam.id)
 now6 && new Date(now6.scheduled_for) <= new Date(Date.now() + 60e3)
@@ -112,7 +112,7 @@ await clear()
 // midnight is not due, so it would never be claimed. Turn them off, or this
 // measures the wrong thing.
 await admin.from('user_settings').update({ quiet_hours_enabled: false }).eq('profile_id', sam.id)
-await coach.client.from('messages').insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::claim me' })
+await coach.client.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: coach.id, body:'NOTIF::claim me' })
 // Named explicitly. This used to read `.eq('kind','message').limit(1)` with
 // no ordering, which is whichever row Postgres happened to return first —
 // it passed for months and then failed the day a migration moved the heap

@@ -3,7 +3,7 @@
 //   Registrations screen at 375px, light and dark)
 //
 // Part C item 5 (0259): the registrations as a spreadsheet, answers and
-// all. A throwaway camp on NRIFA with three questions and two requests, a
+// all. A throwaway camp on Demo Academy with three questions and two requests, a
 // second program with one: the owner downloads the whole club's file and
 // one program's; a column per question headed by its label; the answers as
 // a person would write them; a parent is refused; the Registrations screen
@@ -25,12 +25,12 @@ const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode 
 const head = (m) => console.log(`\n${m}`)
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const TAG = 'Zz CSV'
 
 async function cleanup() {
-  const { data: progs } = await admin.from('programs').select('id').eq('academy_id', NRIFA).like('name', `${TAG} %`)
+  const { data: progs } = await admin.from('programs').select('id').eq('academy_id', DEMO_ACADEMY).like('name', `${TAG} %`)
   for (const p of progs ?? []) {
     await admin.from('registration_requests').delete().eq('program_id', p.id)
     await admin.from('programs').delete().eq('id', p.id)
@@ -39,21 +39,21 @@ async function cleanup() {
 await cleanup()
 
 const { data: camp } = await admin.from('programs').insert({
-  academy_id: NRIFA, name: `${TAG} Camp`, kind: 'camp', status: 'open', season: '2026', created_by: OWNER,
+  academy_id: DEMO_ACADEMY, name: `${TAG} Camp`, kind: 'camp', status: 'open', season: '2026', created_by: OWNER,
   questions: [
     { id: 'school', label: 'Which school?', type: 'text' },
     { id: 'swim', label: 'Can they swim?', type: 'yesno', required: true },
     { id: 'size', label: 'Jacket size', type: 'choice', options: ['S', 'M', 'L'] },
   ],
 }).select('id').single()
-const { data: other } = await admin.from('programs').insert({ academy_id: NRIFA, name: `${TAG} Other`, kind: 'camp', status: 'open', season: '2026', created_by: OWNER }).select('id').single()
+const { data: other } = await admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Other`, kind: 'camp', status: 'open', season: '2026', created_by: OWNER }).select('id').single()
 const inWeek = new Date(Date.now() + 7 * 864e5).toISOString()
 // Every row with every key: supabase-js sends null for a key one row lacks,
 // and answers and consents are not-null columns.
 const { error: reqErr } = await admin.from('registration_requests').insert([
-  { academy_id: NRIFA, program_id: camp.id, guardian_name: 'Zz Guardian One', guardian_phone: '+61400009911', guardian_email: 'zz-one@squadroom.invalid', child_name: 'Zz Child One', child_dob: '2017-03-03', answers: { school: 'Summer Hill PS', swim: true, size: 'M' }, consents: [{ id: 'code_of_conduct', accepted_at: '2026-11-11T00:00:00Z' }], secret_hash: 'zz1', expires_at: inWeek },
-  { academy_id: NRIFA, program_id: camp.id, guardian_name: 'Zz Guardian Two', guardian_phone: null, guardian_email: null, child_name: 'Zz Child, Two', child_dob: '2016-04-04', answers: { school: 'Dulwich Hill "Public"', swim: false }, consents: [], secret_hash: 'zz2', expires_at: inWeek },
-  { academy_id: NRIFA, program_id: other.id, guardian_name: 'Zz Guardian Three', guardian_phone: null, guardian_email: null, child_name: 'Zz Child Three', child_dob: '2015-05-05', answers: {}, consents: [], secret_hash: 'zz3', expires_at: inWeek },
+  { academy_id: DEMO_ACADEMY, program_id: camp.id, guardian_name: 'Zz Guardian One', guardian_phone: '+61400009911', guardian_email: 'zz-one@squadroom.invalid', child_name: 'Zz Child One', child_dob: '2017-03-03', answers: { school: 'Summer Hill PS', swim: true, size: 'M' }, consents: [{ id: 'code_of_conduct', accepted_at: '2026-11-11T00:00:00Z' }], secret_hash: 'zz1', expires_at: inWeek },
+  { academy_id: DEMO_ACADEMY, program_id: camp.id, guardian_name: 'Zz Guardian Two', guardian_phone: null, guardian_email: null, child_name: 'Zz Child, Two', child_dob: '2016-04-04', answers: { school: 'Dulwich Hill "Public"', swim: false }, consents: [], secret_hash: 'zz2', expires_at: inWeek },
+  { academy_id: DEMO_ACADEMY, program_id: other.id, guardian_name: 'Zz Guardian Three', guardian_phone: null, guardian_email: null, child_name: 'Zz Child Three', child_dob: '2015-05-05', answers: {}, consents: [], secret_hash: 'zz3', expires_at: inWeek },
 ])
 if (reqErr) { console.log(`  could not make the requests: ${reqErr.message}`); await cleanup(); process.exit(1) }
 
@@ -82,7 +82,7 @@ const parse = (text) => text.trim().split('\r\n').map((line) => {
 try {
   head('1. The whole club, as the owner')
   {
-    const res = await get(`/api/export/registrations?academyId=${NRIFA}`, headOf)
+    const res = await get(`/api/export/registrations?academyId=${DEMO_ACADEMY}`, headOf)
     const text = await res.text()
     res.status === 200 && /text\/csv/.test(res.headers.get('content-type') ?? '') ? ok(`200, text/csv, ${text.length} bytes`) : bad(`${res.status} ${res.headers.get('content-type')}: ${text.slice(0, 120)}`)
     const rows = parse(text)
@@ -106,15 +106,15 @@ try {
 
   head('2. One program; a parent refused')
   {
-    const res = await get(`/api/export/registrations?academyId=${NRIFA}&programId=${camp.id}`, headOf)
+    const res = await get(`/api/export/registrations?academyId=${DEMO_ACADEMY}&programId=${camp.id}`, headOf)
     const rows = parse(await res.text())
     const children = rows.slice(1).map((r) => r[rows[0].indexOf('Child')])
     res.status === 200 && children.length === 2 && !children.includes('Zz Child Three') ? ok(`the camp's file: ${children.join(', ')}`) : bad(`program file: ${res.status} ${JSON.stringify(children)}`)
     const named = /filename="registrations-program-/.test(res.headers.get('content-disposition') ?? '')
     named ? ok('named for one program') : bad(`disposition: ${res.headers.get('content-disposition')}`)
-    const parent = await get(`/api/export/registrations?academyId=${NRIFA}`, sam)
+    const parent = await get(`/api/export/registrations?academyId=${DEMO_ACADEMY}`, sam)
     parent.status === 403 ? ok('a parent is refused (403)') : bad(`a parent got ${parent.status}`)
-    const nobody = await get(`/api/export/registrations?academyId=${NRIFA}`)
+    const nobody = await get(`/api/export/registrations?academyId=${DEMO_ACADEMY}`)
     nobody.status === 401 ? ok('signed out, 401') : bad(`signed out got ${nobody.status}`)
   }
 
@@ -127,11 +127,11 @@ try {
       await page.setViewport({ width: 375, height: 812 })
       await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }])
       await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(headOf.session)).toString('base64'), domain: 'localhost', path: '/' })
-      await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+      await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
       await page.goto(`${BASE}/admin/registrations`, { waitUntil: 'networkidle2', timeout: 90000 })
       const href = await page.waitForSelector('[data-registrations-csv]', { timeout: 30000 }).then((el) => el.evaluate((a) => a.getAttribute('href'))).catch(() => null)
       const fits = await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1)
-      href && href.includes(`/api/export/registrations?academyId=${NRIFA}`) && fits ? ok(`${scheme}: "Download the spreadsheet" links to the file, 375px`) : bad(`${scheme}: href ${href}, fits ${fits}`)
+      href && href.includes(`/api/export/registrations?academyId=${DEMO_ACADEMY}`) && fits ? ok(`${scheme}: "Download the spreadsheet" links to the file, 375px`) : bad(`${scheme}: href ${href}, fits ${fits}`)
       if (SHOTS) await page.screenshot({ path: `.shots/registrations-csv-${scheme}.png`, fullPage: true })
       await context.close()
     }
@@ -142,7 +142,7 @@ try {
   bad(`threw: ${e.message}`)
 } finally {
   await cleanup()
-  const { count } = await admin.from('programs').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('name', `${TAG} %`)
+  const { count } = await admin.from('programs').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('name', `${TAG} %`)
   count === 0 ? ok('everything made here is gone') : bad(`${count} programs left behind`)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32mthe registrations as a spreadsheet, answers and all\x1b[0m\n')

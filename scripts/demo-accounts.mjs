@@ -1,8 +1,8 @@
 // Run: node --env-file=.env.local scripts/demo-accounts.mjs
 //
 // Two demo sign-ins that show one role each (Joey, 9 Nov 2026):
-//   Head of academy   — NRIFA's owner, nothing else
-//   League organiser  — the Sydney Premier League's staff, nothing else
+//   Head of academy   — the Demo Academy's owner, nothing else
+//   League organiser  — the Demo Premier League's staff, nothing else
 // Joey's own account keeps both. Password squadroom-demo (docs/DEMO.md).
 // DEV ONLY, idempotent: made once, kept in step every run. Each has an email
 // (0214) nobody can receive, marked confirmed; both organisations are
@@ -17,10 +17,10 @@ if (!process.env.NEXT_PUBLIC_SUPABASE_URL?.includes(PROJECT_REF)) {
   process.exit(1)
 }
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'squadroom-demo'
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const ACCOUNTS = [
-  { email: 'head@squadroom-demo.test', name: 'Head of Academy', academy: NRIFA, role: 'owner' },
+  { email: 'head@squadroom-demo.test', name: 'Head of Academy', academy: DEMO_ACADEMY, role: 'owner' },
   { email: 'organiser@squadroom-demo.test', name: 'League Organiser', academy: SPL, role: 'admin' },
 ]
 

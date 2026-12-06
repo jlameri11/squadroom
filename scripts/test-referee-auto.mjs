@@ -20,7 +20,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
@@ -65,7 +65,7 @@ if (!official || !pat || !parent) {
 }
 
 const { data: comp } = await admin.from('competitions').insert({ organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: OWNER }).select('id').single()
-await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() })
+await admin.from('competition_clubs').insert({ competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() })
 const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
 await admin.from('competition_divisions').insert({ competition_id: comp.id, division: 'U10', match_length_mins: 40, allow_playing_up: true })
 const { data: entries } = await admin.from('competition_entries').insert(names.map((n) => ({ competition_id: comp.id, display_name: `Team ${n}`, division: 'U10' }))).select('id, display_name')

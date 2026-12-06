@@ -1,7 +1,7 @@
 // Run: node --env-file=.env.local scripts/test-register-as.mjs
 //   (the dev server on :3000; SHOTS=1 saves the screens at 375px)
 //
-// The registration brief, gap 6 (0267): Register as. From NRIFA's public
+// The registration brief, gap 6 (0267): Register as. From the Demo Academy's public
 // form, adults register themselves as a coach, a team manager, a volunteer
 // and a referee, giving their Working With Children Check number and its
 // expiry; a coach without one, and a 16-year-old, are refused. The owner
@@ -31,9 +31,9 @@ const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode 
 const head = (m) => console.log(`\n${m}`)
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
-const SLUG = 'nrifa'
+const SLUG = 'demo-academy'
 const TAG = 'Zz Role'
 // Each has an account first (the sign-up brief, 12 Nov 2026): demo
 // addresses, whose code is shown rather than sent.
@@ -62,8 +62,8 @@ const consents = (pub?.consents ?? []).map((c) => ({ id: c.id, version: c.versio
 await admin.from('registration_attempts').delete().gte('created_at', '1970-01-01')
 
 async function cleanup() {
-  await admin.from('registration_requests').delete().eq('academy_id', NRIFA).like('child_name', `${TAG} %`)
-  await admin.from('referees').delete().eq('academy_id', NRIFA).like('full_name', `${TAG} %`)
+  await admin.from('registration_requests').delete().eq('academy_id', DEMO_ACADEMY).like('child_name', `${TAG} %`)
+  await admin.from('referees').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', `${TAG} %`)
   const { data: users } = await listAllUsers(admin)
   for (const p of Object.values(PEOPLE)) {
     const u = users?.users?.find((x) => x.phone === p.phone.replace('+', ''))
@@ -96,7 +96,7 @@ async function open(who, path, scheme) {
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }])
   if (who?.session) {
     await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
   } else if (who?.browserCookies) {
     await page.setCookie(...who.browserCookies)
   }
@@ -129,7 +129,7 @@ try {
   young.status === 400 && /18 or over/.test(young.error ?? '') ? ok('a 16-year-old is refused') : bad(`young: ${young.status} ${young.error ?? ''}`)
   const expired = await register('referee', { ...PEOPLE.referee, phone: '+61400009968', name: `${TAG} Expired` }, { wwccExpiresOn: '2020-01-01' })
   expired.status === 400 && /expired/.test(expired.error ?? '') ? ok('an expired WWCC is refused') : bad(`expired: ${expired.status} ${expired.error ?? ''}`)
-  const { data: rows } = await owner.client.rpc('registration_queue', { p_academy: NRIFA, p_status: 'pending' })
+  const { data: rows } = await owner.client.rpc('registration_queue', { p_academy: DEMO_ACADEMY, p_status: 'pending' })
   const q = (rows ?? []).find((x) => x.request_id === made.coach?.requestId)
   q && q.register_as === 'coach' && q.wwcc_number === 'WWC1234567E' && q.program_id === null && q.role_note === 'U8s on Saturdays' ? ok('the queue carries the role, the WWCC number and the note, and no program') : bad(`queue row: ${JSON.stringify(q)?.slice(0, 200)}`)
 
@@ -139,7 +139,7 @@ try {
   // The account exists from the start now (the sign-up brief); a refused
   // approval must grant it nothing.
   const coachBefore = await profileOf(PEOPLE.coach.phone)
-  const { count: hats } = coachBefore ? await admin.from('academy_members').select('*', { count: 'exact', head: true }).eq('academy_id', NRIFA).eq('profile_id', coachBefore) : { count: 0 }
+  const { count: hats } = coachBefore ? await admin.from('academy_members').select('*', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('profile_id', coachBefore) : { count: 0 }
   hats === 0 ? ok('and nothing was granted — their account is still a stranger to the club') : bad(`${hats} membership rows after a refused approval`)
   for (const role of ['coach', 'team_manager', 'referee']) {
     const { error } = await owner.client.rpc('confirm_wwcc_check', { p_request: made[role].requestId, p_checked: true })
@@ -151,29 +151,29 @@ try {
   head('3. Approved: each gets the right thing')
   const a = await post('/api/register/approve', { requestId: made.coach.requestId, decision: 'approve', teamId: U8 }, cookie)
   const coachId = await profileOf(PEOPLE.coach.phone)
-  const { data: coachHats } = coachId ? await admin.from('academy_members').select('roles').eq('academy_id', NRIFA).eq('profile_id', coachId).maybeSingle() : { data: null }
+  const { data: coachHats } = coachId ? await admin.from('academy_members').select('roles').eq('academy_id', DEMO_ACADEMY).eq('profile_id', coachId).maybeSingle() : { data: null }
   const { data: coachSquad } = coachId ? await admin.from('team_members').select('role').eq('team_id', U8).eq('profile_id', coachId).maybeSingle() : { data: null }
-  const { data: coachClear } = coachId ? await admin.from('staff_clearances').select('number, outcome, expires_on, verified_by').eq('academy_id', NRIFA).eq('profile_id', coachId).maybeSingle() : { data: null }
+  const { data: coachClear } = coachId ? await admin.from('staff_clearances').select('number, outcome, expires_on, verified_by').eq('academy_id', DEMO_ACADEMY).eq('profile_id', coachId).maybeSingle() : { data: null }
   a.status === 200 && a.role === 'coach' && (coachHats?.roles ?? []).includes('coach') && coachSquad?.role === 'coach' ? ok('the coach: an account, the coach hat, the U8 squad as its coach') : bad(`coach: ${a.status} ${a.error ?? ''}; hats ${JSON.stringify(coachHats)}; squad ${JSON.stringify(coachSquad)}`)
   coachClear?.number === 'WWC1234567E' && coachClear.outcome === 'cleared' && coachClear.expires_on === inTwoYears && coachClear.verified_by === owner.session.user.id ? ok('their clearance recorded: the number, the expiry, checked by the owner') : bad(`clearance ${JSON.stringify(coachClear)}`)
-  const { count: players } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).eq('full_name', PEOPLE.coach.name)
+  const { count: players } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('full_name', PEOPLE.coach.name)
   players === 0 ? ok('and no player row for a coach') : bad(`${players} player rows for the coach`)
 
   const m = await post('/api/register/approve', { requestId: made.team_manager.requestId, decision: 'approve', teamId: U8 }, cookie)
   const managerId = await profileOf(PEOPLE.team_manager.phone)
-  const { data: managerRole } = managerId ? await admin.from('club_roles').select('role, scope_kind, team_id').eq('academy_id', NRIFA).eq('profile_id', managerId).maybeSingle() : { data: null }
-  const { data: managerHats } = managerId ? await admin.from('academy_members').select('roles').eq('academy_id', NRIFA).eq('profile_id', managerId).maybeSingle() : { data: null }
+  const { data: managerRole } = managerId ? await admin.from('club_roles').select('role, scope_kind, team_id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', managerId).maybeSingle() : { data: null }
+  const { data: managerHats } = managerId ? await admin.from('academy_members').select('roles').eq('academy_id', DEMO_ACADEMY).eq('profile_id', managerId).maybeSingle() : { data: null }
   m.status === 200 && managerRole?.role === 'team_manager' && managerRole.scope_kind === 'team' && managerRole.team_id === U8 && (managerHats?.roles ?? []).includes('parent') ? ok('the team manager: the club role on the U8s, a member') : bad(`manager: ${m.status} ${m.error ?? ''}; role ${JSON.stringify(managerRole)}; hats ${JSON.stringify(managerHats)}`)
 
   const v = await post('/api/register/approve', { requestId: made.volunteer.requestId, decision: 'approve' }, cookie)
   const volunteerId = await profileOf(PEOPLE.volunteer.phone)
-  const { data: volunteerRole } = volunteerId ? await admin.from('club_roles').select('role, scope_kind').eq('academy_id', NRIFA).eq('profile_id', volunteerId).maybeSingle() : { data: null }
+  const { data: volunteerRole } = volunteerId ? await admin.from('club_roles').select('role, scope_kind').eq('academy_id', DEMO_ACADEMY).eq('profile_id', volunteerId).maybeSingle() : { data: null }
   const { count: volunteerClear } = volunteerId ? await admin.from('staff_clearances').select('id', { count: 'exact', head: true }).eq('profile_id', volunteerId) : { count: 0 }
   v.status === 200 && volunteerRole?.role === 'volunteer' && volunteerRole.scope_kind === 'club' && volunteerClear === 0 ? ok('the volunteer: the club role, no squad needed, no clearance to record') : bad(`volunteer: ${v.status} ${v.error ?? ''}; role ${JSON.stringify(volunteerRole)}; clearances ${volunteerClear}`)
 
   const r = await post('/api/register/approve', { requestId: made.referee.requestId, decision: 'approve' }, cookie)
   const refereeId = await profileOf(PEOPLE.referee.phone)
-  const { data: pool } = refereeId ? await admin.from('referees').select('status, claimed_at, full_name').eq('academy_id', NRIFA).eq('profile_id', refereeId).maybeSingle() : { data: null }
+  const { data: pool } = refereeId ? await admin.from('referees').select('status, claimed_at, full_name').eq('academy_id', DEMO_ACADEMY).eq('profile_id', refereeId).maybeSingle() : { data: null }
   const { data: refClear } = refereeId ? await admin.from('staff_clearances').select('number').eq('profile_id', refereeId).maybeSingle() : { data: null }
   r.status === 200 && pool?.status === 'active' && pool.claimed_at && pool.full_name === PEOPLE.referee.name && refClear?.number === 'WWC1234567E' ? ok('the referee: in the pool, claimed, with the clearance') : bad(`referee: ${r.status} ${r.error ?? ''}; pool ${JSON.stringify(pool)}; clearance ${JSON.stringify(refClear)}`)
   const { data: decided } = await admin.from('registration_requests').select('status, profile_id').eq('id', made.referee.requestId).single()
@@ -218,7 +218,7 @@ try {
         await shot(page, 'form-review-light')
         await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /Send to the club/.test(b.textContent ?? ''))?.click())
         await page.waitForFunction(() => document.body.innerText.includes('Sent to the club'), { timeout: 30000 }).catch(() => {})
-        const { data: sent } = await admin.from('registration_requests').select('register_as, wwcc_number, program_id, for_self').eq('academy_id', NRIFA).eq('child_name', PEOPLE.browser.name).maybeSingle()
+        const { data: sent } = await admin.from('registration_requests').select('register_as, wwcc_number, program_id, for_self').eq('academy_id', DEMO_ACADEMY).eq('child_name', PEOPLE.browser.name).maybeSingle()
         sent?.register_as === 'coach' && sent.wwcc_number === 'WWC7654321E' && sent.program_id === null && sent.for_self === true ? ok('sent from the browser: a coach\'s request with the WWCC, no program, their own') : bad(`browser request: ${JSON.stringify(sent)}`)
       }
     }
@@ -251,7 +251,7 @@ try {
 } finally {
   await browser.close()
   await cleanup()
-  const { count } = await admin.from('registration_requests').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).like('child_name', `${TAG} %`)
+  const { count } = await admin.from('registration_requests').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('child_name', `${TAG} %`)
   const { data: users } = await listAllUsers(admin)
   const left = Object.values(PEOPLE).filter((p) => users?.users?.some((x) => x.phone === p.phone.replace('+', ''))).length
   count === 0 && left === 0 ? ok('everything made here is gone') : bad(`${count} requests, ${left} accounts left`)

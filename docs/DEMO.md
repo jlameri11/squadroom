@@ -10,13 +10,37 @@ what is thin before a club does.
 
 ---
 
+## Demo and real (7 Dec 2026)
+
+The live site holds both, side by side:
+
+- **Demo Academy** (`/demo-academy`) is the club every demo family, team,
+  chat and season lives in. Until 7 Dec it was called NRIFA Football Academy.
+  It still wears NRIFA's crest and blue.
+- **Demo Premier League** is the demo league (was "Sydney Premier League").
+  Its seasons keep their names (SPL Season 3, SPL Season 4), and the demo
+  club's teams in them are "Demo U8 SPL", "Demo U10", "Demo U12".
+- **NRIFA Football Academy** (`/nrifa`) is the real club: empty, owned by
+  you, with the crest and colour, for real families. No demo account is in
+  it, and nothing in this walkthrough happens there.
+
+`node --env-file=.env.local scripts/check-real-nrifa.mjs` checks that the
+real club holds no demo account. The suite runner makes the same check
+after every suite. `scripts/split-demo-from-nrifa.mjs` is what made the
+split, and is safe to run again.
+
+Demo in **Demo Academy**. If your crest menu is showing NRIFA Football
+Academy, tap it and switch first.
+
+---
+
 ## Signing in
 
 | Who | Email | Password |
 |---|---|---|
-| You — **NRIFA's owner**, and nothing at the league (Joey, 16 Nov: NRIFA and the SPL are separate organisations with separate owners). NRIFA is entered in the SPL, so you see the league as a club head — its notices, the Clubs chat, fixtures, results, ladders, fees owed — never its admin tools | `joeylameri@outlook.com` | yours |
-| **Head of academy** — NRIFA's owner, nothing else (Joey, 9 Nov) | `head@squadroom-demo.test` | `squadroom-demo` |
-| **League organiser** — **owns the Sydney Premier League** (the organiser organisation is the organiser group, 0246), with the SPL's own staff beside them | `organiser@squadroom-demo.test` | `squadroom-demo` |
+| You — **owner of Demo Academy and of the real NRIFA Football Academy** (tap the crest to switch), and nothing at the league. Demo Academy is entered in the Demo Premier League, so there you see the league as a club head — its notices, the Clubs chat, fixtures, results, ladders, fees owed — never its admin tools | `joeylameri@outlook.com` | yours |
+| **Head of academy** — Demo Academy's owner, nothing else (Joey, 9 Nov) | `head@squadroom-demo.test` | `squadroom-demo` |
+| **League organiser** — **owns the Demo Premier League** (the organiser organisation is the organiser group, 0246), with the SPL's own staff beside them | `organiser@squadroom-demo.test` | `squadroom-demo` |
 | Marcus Obi — coach only, no admin rights | `p61400000002@squadroom.invalid` | `squadroom-demo` |
 | Sam Whitfield — parent of Leo and Zoe | `p61400000011@squadroom.invalid` | `squadroom-demo` |
 
@@ -34,7 +58,7 @@ address), so a demo is never waiting on an inbox. Real addresses need
 Resend (NEEDS JOEY #19). The demo accounts above all have a password, so
 none is asked to set one.
 
-**Two-step sign-in in the demo (0232).** NRIFA and the SPL do not require
+**Two-step sign-in in the demo (0232).** Demo Academy and the SPL do not require
 it yet (the switch is in Club settings, one way). Where an organisation does,
 its owners and admins are asked for a six-digit code; a real account is
 texted it, and a demo or placeholder account — which can receive nothing —
@@ -54,9 +78,9 @@ the next fixtures — a screen and a half at most. Nothing to navigate to; the
 chats are one tap away on the Chat tab.
 
 ### 2. Two organisations, two owners — and one account that sits in both
-NRIFA Football Academy (an academy, yours) and Sydney Premier League (a
-league, the League organiser's). Since 16 Nov your crest menu shows NRIFA
-only: the SPL reaches you as a club head, through NRIFA's entry — Home's
+Demo Academy (an academy, yours) and Demo Premier League (a
+league, the League organiser's). Since 16 Nov your crest menu shows Demo Academy
+only: the SPL reaches you as a club head, through Demo Academy's entry — Home's
 competitions, the league's Notices, the Clubs chat, fixtures, results,
 ladders and the entry fees owed — with none of the league's admin tools.
 Sign in as `organiser@squadroom-demo.test` for the league's side, or as
@@ -110,7 +134,7 @@ assigning a squad leaves a family approved and still seeing nothing.
   draw*. Choose **One day** or **A round a week**.
 
 ### 8. The public page — **Spring Gala Day → Clubs tab**
-The code is already published: **https://squadroom-dev.netlify.app/c/nrifa-spring-gala**
+The code is already published: **https://squadroom-dev.netlify.app/c/demo-spring-gala**
 
 Open it in a private window. No login. Fixtures, results, three ladders and
 **Squads** with named players and shirt numbers.
@@ -147,14 +171,14 @@ Children do not get accounts in Squadroom at all.
 ### 10b. A game, as a match preview — as Sam, **Fixtures → the next SPL game**
 
 The top of the page is the game: both crests (the other side's initials
-until 0210 is applied), "In 9 days" and the kick-off, on NRIFA's colour.
+until 0210 is applied), "In 9 days" and the kick-off, on Demo Academy's colour.
 **Preview** starts with Leo and Zoe's Going / Maybe / Out, then the ground
 and its map, both sides' last five and their two rows of the ladder — tap
 **Full ladder**. A played game (Spring Gala, Round 3) opens on the **Match
 sheet** with "Full time 1–3". Every time is Sydney's, whatever the phone
 says.
 
-### 11. What a stranger sees — open **https://squadroom-dev.netlify.app/nrifa** in a private window
+### 11. What a stranger sees — open **https://squadroom-dev.netlify.app/demo-academy** in a private window
 The club's front door: crest, colour, the three open programs with the price
 and the places left, **Register**, and the public draw. Nothing about a
 person. An unknown slug says "not found" with a 200 — no enumeration oracle.
@@ -272,7 +296,7 @@ could add one.
 
 ### 14. A club in its own colours — sign in as Joey, **Settings → Club settings**
 
-1. **Club logo and colours** is at the top. NRIFA's crest is its logo; tap
+1. **Club logo and colours** is at the top. Demo Academy's crest is its logo; tap
    **Change logo** and pick any PNG, JPG or SVG — the colours in it are
    suggested at once ("From your logo"), **Use these** puts them on the two
    phones underneath (light and dark), and nothing changes for anyone until
@@ -281,11 +305,11 @@ could add one.
 2. Sign in as the **League organiser** (`organiser@squadroom-demo.test`):
    the bar turns the league's green with its logo. (That logo is a stand-in
    until the league sends theirs — NEEDS JOEY #16.) Your own account is
-   NRIFA's only, so the SPL is not in your crest menu.
+   Demo Academy's only, so the SPL is not in your crest menu.
 3. As Sam: **Settings → Appearance** — Club colours or Black & white, and
    Match my phone, Light or Dark. It changes at once, for Sam only.
 4. Sign-in and **/for-clubs** stay Squadroom's black and white, whatever the
-   club; **/nrifa** is always in NRIFA's colours, whoever opens it.
+   club; **/demo-academy** is always in Demo Academy's colours, whoever opens it.
 
 Until migration 0209 is applied (NEEDS JOEY #12) the second colour is not
 saved and Appearance lives on the phone rather than in the profile.
@@ -294,7 +318,7 @@ saved and Appearance lives on the phone rather than in the profile.
 
 | | |
 |---|---|
-| **Taking a payment** | Works end to end on Stripe test mode on the laptop (3 Nov, `test-stripe-e2e`). **On the live site** the Stripe keys are not on Netlify yet and NRIFA's Stripe onboarding has not been clicked through, so a parent sees the bill and the screen says the club is still setting up, rather than offering a dead button (NIGHT_LOG, NEEDS JOEY #14). |
+| **Taking a payment** | Works end to end on Stripe test mode on the laptop (3 Nov, `test-stripe-e2e`). **On the live site** the Stripe keys are not on Netlify yet and Demo Academy's Stripe onboarding has not been clicked through, so a parent sees the bill and the screen says the club is still setting up, rather than offering a dead button (NIGHT_LOG, NEEDS JOEY #14). |
 | **Push on a phone** | Works, but needs the PWA installed on a device. No notifications in a desktop browser. |
 | **Live chat delivery** | Fixed (X-18): messages arrive by broadcast, 40 of 40 in the measurement. Still worth two phones in your hands at a ground before a club sees it. |
 | **Native iOS app** | Needs an Apple Developer account. The Capacitor shell is written and has never been compiled. |

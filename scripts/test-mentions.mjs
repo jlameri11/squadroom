@@ -18,7 +18,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
@@ -64,11 +64,11 @@ head(`1. Who can be named in ${ch.name}`)
 head('2. A mention gets through a mute; a plain message does not')
 {
   await admin.from('channel_members').update({ muted: true }).eq('channel_id', ch.id).eq('profile_id', PARENT)
-  const { data: plain, error: e1 } = await marcus.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} training moved to 5pm`, status: 'published' }).select('id').single()
+  const { data: plain, error: e1 } = await marcus.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} training moved to 5pm`, status: 'published' }).select('id').single()
   e1 ? bad(`plain: ${e1.message}`) : ok('the coach posts a plain message')
   const p1 = await pushes(plain.id, PARENT)
   p1.length === 0 ? ok('the muted parent hears nothing') : bad(`muted parent got ${JSON.stringify(p1)}`)
-  const { data: named } = await marcus.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} @${parentName} can you bring the oranges?`, status: 'published', mentions: [PARENT] }).select('id').single()
+  const { data: named } = await marcus.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} @${parentName} can you bring the oranges?`, status: 'published', mentions: [PARENT] }).select('id').single()
   const p2 = await pushes(named.id, PARENT)
   p2.length === 1 && p2[0].kind === 'mention' && /mentioned you/.test(p2[0].title) ? ok(`named, the parent gets a push: "${p2[0].title}"`) : bad(JSON.stringify(p2))
   const p2o = await pushes(named.id, OWNER)
@@ -77,14 +77,14 @@ head('2. A mention gets through a mute; a plain message does not')
 
 head('3. @everyone: a host means it; a parent is just typing')
 {
-  const { data: fromParent } = await parent.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: PARENT, body: `${TAG} @everyone party at ours`, status: 'published', mention_everyone: true }).select('id').single()
+  const { data: fromParent } = await parent.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: PARENT, body: `${TAG} @everyone party at ours`, status: 'published', mention_everyone: true }).select('id').single()
   if (!fromParent) {
     ok('(a parent cannot post in this channel at all — the host-only rule stands in for the test)')
   } else {
     const toMarcus = await pushes(fromParent.id, MARCUS)
     toMarcus.every((p) => p.kind !== 'mention') ? ok('a parent\'s @everyone mentions nobody') : bad(JSON.stringify(toMarcus))
   }
-  const { data: fromHost } = await marcus.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} @everyone kick-off is 8am not 9`, status: 'published', mention_everyone: true }).select('id').single()
+  const { data: fromHost } = await marcus.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: MARCUS, body: `${TAG} @everyone kick-off is 8am not 9`, status: 'published', mention_everyone: true }).select('id').single()
   const p3 = await pushes(fromHost.id, PARENT)
   p3.length === 1 && p3[0].kind === 'mention' ? ok('the host\'s @everyone reaches the muted parent as a mention') : bad(JSON.stringify(p3))
   const { count } = await admin.from('notification_queue').select('id', { count: 'exact', head: true }).filter('payload->>message_id', 'eq', fromHost.id).eq('kind', 'mention')

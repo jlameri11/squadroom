@@ -17,7 +17,7 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'adults-only-test'
 
@@ -53,7 +53,7 @@ const { data: u } = await admin.auth.admin.createUser({
 })
 const kidProfile = u.user.id
 const { error: e1 } = await admin.from('academy_members').insert({
-  academy_id: NRIFA, profile_id: kidProfile, role: 'player', status: 'active',
+  academy_id: DEMO_ACADEMY, profile_id: kidProfile, role: 'player', status: 'active',
 })
 e1 ? ok(`refused: ${e1.message.slice(0, 70)}…`) : bad('a player account was created')
 
@@ -64,21 +64,21 @@ e1 && /invite their parent|add the player/i.test(e1.message)
 
 head('2. The same refusal through an ordinary signed-in coach')
 const { error: e2 } = await coach.client.from('academy_members').insert({
-  academy_id: NRIFA, profile_id: kidProfile, role: 'player', status: 'active',
+  academy_id: DEMO_ACADEMY, profile_id: kidProfile, role: 'player', status: 'active',
 })
 e2 ? ok('refused for a coach too') : bad('a coach created a player account')
 
 head('3. Promoting an existing member to player is refused')
 await admin.from('academy_members').insert({
-  academy_id: NRIFA, profile_id: kidProfile, role: 'parent', status: 'active',
+  academy_id: DEMO_ACADEMY, profile_id: kidProfile, role: 'parent', status: 'active',
 })
 const { error: e3 } = await admin.from('academy_members')
-  .update({ role: 'player' }).eq('profile_id', kidProfile).eq('academy_id', NRIFA)
+  .update({ role: 'player' }).eq('profile_id', kidProfile).eq('academy_id', DEMO_ACADEMY)
 e3 ? ok('an existing parent cannot be demoted to player') : bad('role was changed to player')
 
 head('4. A roster record cannot be given a login')
 const { data: player } = await admin.from('players').insert({
-  academy_id: NRIFA, team_id: U8, full_name: 'Adults Only Test Kid',
+  academy_id: DEMO_ACADEMY, team_id: U8, full_name: 'Adults Only Test Kid',
   dob: '2015-06-01', notes: TAG,
 }).select('id').single()
 
@@ -88,7 +88,7 @@ e4 ? ok(`refused: ${e4.message.slice(0, 70)}…`) : bad('a player row was linked
 
 head('5. Nor at insert time')
 const { error: e5 } = await admin.from('players').insert({
-  academy_id: NRIFA, team_id: U8, full_name: 'Adults Only Test Kid 2',
+  academy_id: DEMO_ACADEMY, team_id: U8, full_name: 'Adults Only Test Kid 2',
   dob: '2015-06-01', notes: TAG, profile_id: kidProfile,
 })
 e5 ? ok('refused on insert as well as update') : bad('a player row was created with an account')
@@ -103,7 +103,7 @@ e6 ? ok("a coach's own account cannot be put on a roster row") : bad('an adult w
 
 head('7. The parent route still works — that is the whole point')
 const { error: e7 } = await admin.from('player_guardians').insert({
-  academy_id: NRIFA, player_id: player.id, profile_id: coach.id,
+  academy_id: DEMO_ACADEMY, player_id: player.id, profile_id: coach.id,
   relationship: 'parent', is_primary: true,
 })
 e7 ? bad(`a guardian could not be linked: ${e7.message}`) : ok('a parent links to the child normally')

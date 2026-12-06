@@ -31,7 +31,7 @@ const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode 
 const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const SAM = '00000000-0000-0000-0000-0000000000b1'
@@ -51,7 +51,7 @@ const tidy = async () => {
 }
 await tidy()
 const { data: link } = await admin.from('join_links')
-  .insert({ academy_id: NRIFA, team_id: U8, role: 'parent', label: 'TEST:: required-email', created_by: OWNER })
+  .insert({ academy_id: DEMO_ACADEMY, team_id: U8, role: 'parent', label: 'TEST:: required-email', created_by: OWNER })
   .select('token').single()
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
@@ -62,7 +62,7 @@ async function open(person, path) {
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   if (person?.session) await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(person.session)).toString('base64'), domain: 'localhost', path: '/' })
   else if (person?.browserCookies) await page.setCookie(...person.browserCookies)
-  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
   return { context, page }
 }
@@ -120,7 +120,7 @@ try {
 
   head('2. No registering a child without an account')
   {
-    const res = await post('/api/register/request', { slug: 'nrifa', programId: '00000000-0000-0000-0000-000000000000', guardianName: 'TEST Guardian', guardianPhone: PHONE, childName: 'TEST Child', childDob: '2017-01-01', consents: [] })
+    const res = await post('/api/register/request', { slug: 'demo-academy', programId: '00000000-0000-0000-0000-000000000000', guardianName: 'TEST Guardian', guardianPhone: PHONE, childName: 'TEST Child', childDob: '2017-01-01', consents: [] })
     const body = await res.json().catch(() => ({}))
     res.status === 401 && /account/i.test(body.error ?? '') ? ok(`refused: “${body.error}”`) : bad(`no account at registration → ${res.status} ${JSON.stringify(body)}`)
   }

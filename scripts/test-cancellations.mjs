@@ -4,7 +4,7 @@ const admin=createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persi
 const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
-const NRIFA='00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001'
 const U8='00000000-0000-0000-0000-0000000d0008'
 
 async function sess(email){
@@ -30,7 +30,7 @@ const clear = () => admin.from('notification_queue').delete()
 async function makeEvent(daysAhead) {
   const start = new Date(Date.now() + daysAhead*864e5)
   const { data, error } = await admin.from('events').insert({
-    academy_id: NRIFA, team_id: U8, type:'match', title:'Cancellation probe',
+    academy_id: DEMO_ACADEMY, team_id: U8, type:'match', title:'Cancellation probe',
     starts_at: start.toISOString(), ends_at: new Date(+start + 5400e3).toISOString(),
     venue:'ELS Hall Park, Field 3',
   }).select('id').single()

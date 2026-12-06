@@ -3,7 +3,7 @@
 //   screens at 375px, light and dark, in .shots/)
 //
 // Part A fix 1 (Joey, 10 Nov 2026; 0237): one membership, many hats. On
-// squadroom-dev, at NRIFA, Sam — Leo and Zoe's parent — is made a coach, the
+// squadroom-dev, at DEMO_ACADEMY, Sam — Leo and Zoe's parent — is made a coach, the
 // President and U8's team manager too, by the Head of academy. Home offers
 // four hats; each shows its own jobs and nothing of the others; the
 // parent's hat is still the parent's (his children's games); a one-role
@@ -38,11 +38,11 @@ const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SAM = '00000000-0000-0000-0000-0000000000b1'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 
-const { data: probe, error: no0237 } = await admin.from('academy_members').select('roles').eq('academy_id', NRIFA).eq('profile_id', SAM).maybeSingle()
+const { data: probe, error: no0237 } = await admin.from('academy_members').select('roles').eq('academy_id', DEMO_ACADEMY).eq('profile_id', SAM).maybeSingle()
 if (no0237) {
   note('waiting for 0237 on squadroom-dev — test-rls 184–186 prove it locally meanwhile')
   process.exit(0)
@@ -57,19 +57,19 @@ if (!owner || !sam) {
 }
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const { data: clearance } = await admin.from('staff_clearances').select('profile_id').eq('academy_id', NRIFA).eq('profile_id', SAM).maybeSingle()
+const { data: clearance } = await admin.from('staff_clearances').select('profile_id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', SAM).maybeSingle()
 const hadClearance = Boolean(clearance)
 if (!hadClearance) {
-  await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: SAM, kind: 'wwcc', number: 'TEST-HATS', outcome: 'cleared', expires_on: new Date(Date.now() + 300 * 864e5).toISOString().slice(0, 10), verified_by: owner.session.user.id })
+  await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: SAM, kind: 'wwcc', number: 'TEST-HATS', outcome: 'cleared', expires_on: new Date(Date.now() + 300 * 864e5).toISOString().slice(0, 10), verified_by: owner.session.user.id })
 }
 async function tidy() {
-  const { data: roles } = await admin.from('club_roles').select('id').eq('academy_id', NRIFA).eq('profile_id', SAM)
+  const { data: roles } = await admin.from('club_roles').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', SAM)
   for (const r of roles ?? []) await admin.from('club_roles').delete().eq('id', r.id)
-  await admin.from('academy_members').update({ roles: rolesBefore }).eq('academy_id', NRIFA).eq('profile_id', SAM)
+  await admin.from('academy_members').update({ roles: rolesBefore }).eq('academy_id', DEMO_ACADEMY).eq('profile_id', SAM)
   // The coach's hat put Sam in the Coaches room; the parent's hat alone does not belong there.
-  const { data: coaches } = await admin.from('channels').select('id').eq('academy_id', NRIFA).eq('type', 'coaches').maybeSingle()
+  const { data: coaches } = await admin.from('channels').select('id').eq('academy_id', DEMO_ACADEMY).eq('type', 'coaches').maybeSingle()
   if (coaches && !rolesBefore.includes('coach')) await admin.from('channel_members').delete().eq('channel_id', coaches.id).eq('profile_id', SAM)
-  if (!hadClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', SAM)
+  if (!hadClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', SAM)
 }
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
@@ -79,7 +79,7 @@ async function open(who, path, hat) {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((o, h) => { try { localStorage.setItem('squadroom.org', o); if (h) localStorage.setItem(`squadroom.hat:${o}`, h); else localStorage.removeItem(`squadroom.hat:${o}`) } catch {} }, NRIFA, hat ?? null)
+  await page.evaluateOnNewDocument((o, h) => { try { localStorage.setItem('squadroom.org', o); if (h) localStorage.setItem(`squadroom.hat:${o}`, h); else localStorage.removeItem(`squadroom.hat:${o}`) } catch {} }, DEMO_ACADEMY, hat ?? null)
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
   await page.waitForSelector('[data-persona]', { timeout: 20000 }).catch(() => null)
   await sleep(400)
@@ -100,23 +100,23 @@ async function bothThemes(page, name) {
 
 try {
   head('1. Four hats on one membership')
-  const { data: r1, error: e1 } = await owner.client.rpc('add_member_role', { p_academy: NRIFA, p_profile: SAM, p_role: 'coach' })
+  const { data: r1, error: e1 } = await owner.client.rpc('add_member_role', { p_academy: DEMO_ACADEMY, p_profile: SAM, p_role: 'coach' })
   e1 ? bad(`coach hat: ${e1.message}`) : ok(`Sam gains the coach's hat: ${(r1 ?? []).join(', ')}`)
-  const { error: e2 } = await owner.client.rpc('grant_club_role', { p_academy: NRIFA, p_profile: SAM, p_role: 'president' })
+  const { error: e2 } = await owner.client.rpc('grant_club_role', { p_academy: DEMO_ACADEMY, p_profile: SAM, p_role: 'president' })
   e2 ? bad(`president: ${e2.message}`) : ok('and the President\'s')
-  const { error: e3 } = await owner.client.rpc('grant_club_role', { p_academy: NRIFA, p_profile: SAM, p_role: 'team_manager', p_scope_kind: 'team', p_team: U8 })
+  const { error: e3 } = await owner.client.rpc('grant_club_role', { p_academy: DEMO_ACADEMY, p_profile: SAM, p_role: 'team_manager', p_scope_kind: 'team', p_team: U8 })
   e3 ? bad(`manager: ${e3.message}`) : ok("and U8's team manager")
-  const { data: row } = await admin.from('academy_members').select('role, roles').eq('academy_id', NRIFA).eq('profile_id', SAM).single()
+  const { data: row } = await admin.from('academy_members').select('role, roles').eq('academy_id', DEMO_ACADEMY).eq('profile_id', SAM).single()
   row?.role === 'coach' && (row.roles ?? []).includes('parent') && (row.roles ?? []).includes('coach') ? ok(`one membership: role ${row.role} (the strongest), roles ${row.roles.join(' + ')}`) : bad(`membership: ${JSON.stringify(row)}`)
 
   head('2. Home: each hat its own jobs, nothing of the others')
-  const { data: home } = await sam.client.rpc('home_jobs', { p_academy: NRIFA })
+  const { data: home } = await sam.client.rpc('home_jobs', { p_academy: DEMO_ACADEMY })
   const hats = home?.hats ?? []
   ;['president', 'manager', 'coach', 'parent'].every((h) => hats.includes(h)) ? ok(`hats: ${hats.join(' · ')}`) : bad(`hats: ${JSON.stringify(hats)}`)
   home?.persona === 'president' ? ok('the biggest hat first: President (Club HQ)') : bad(`default persona: ${home?.persona}`)
   const byHat = {}
   for (const h of ['president', 'manager', 'coach', 'parent']) {
-    const { data } = await sam.client.rpc('home_jobs', { p_academy: NRIFA, p_persona: h })
+    const { data } = await sam.client.rpc('home_jobs', { p_academy: DEMO_ACADEMY, p_persona: h })
     byHat[h] = data
   }
   const ids = (h) => (byHat[h]?.jobs ?? []).map((j) => j.id).join(',')
@@ -124,9 +124,9 @@ try {
   byHat.manager?.persona === 'manager' && ids('manager') === 'availability,sheet,chat' ? ok(`Team manager: ${ids('manager')}`) : bad(`manager jobs: ${ids('manager')}`)
   byHat.coach?.persona === 'coach' && ids('coach') === 'post,squad,attendance' ? ok(`Coach: ${ids('coach')}`) : bad(`coach jobs: ${ids('coach')}`)
   byHat.parent?.persona === 'parent' && ids('parent') === 'rsvp,chat,pay' ? ok(`Parent: ${ids('parent')} — his own children's games`) : bad(`parent jobs: ${ids('parent')}`)
-  const { data: notMine } = await sam.client.rpc('home_jobs', { p_academy: NRIFA, p_persona: 'treasurer' })
+  const { data: notMine } = await sam.client.rpc('home_jobs', { p_academy: DEMO_ACADEMY, p_persona: 'treasurer' })
   notMine?.persona !== 'treasurer' ? ok('a hat he does not wear is not shown (asked for Treasurer, got ' + notMine?.persona + ')') : bad('wore the Treasurer\'s hat')
-  const { error: money } = await sam.client.rpc('outstanding_fees', { p_academy: NRIFA })
+  const { error: money } = await sam.client.rpc('outstanding_fees', { p_academy: DEMO_ACADEMY })
   // The President runs the whole club, money included; that is the brief.
   money ? bad(`a President was refused the money: ${money.message}`) : ok('the President reads who owes (the whole club is theirs)')
 
@@ -134,7 +134,7 @@ try {
   const KIND = { president: 'owner', manager: 'coach', coach: 'coach', parent: 'parent' }
   const lean = {}
   for (const h of Object.keys(KIND)) {
-    const { data, error } = await sam.client.rpc('simple_home', { p_academy: NRIFA, p_persona: h })
+    const { data, error } = await sam.client.rpc('simple_home', { p_academy: DEMO_ACADEMY, p_persona: h })
     lean[h] = error ? { error: error.message } : data
   }
   Object.entries(KIND).every(([h, k]) => lean[h]?.persona === h && lean[h]?.kind === k)
@@ -146,15 +146,15 @@ try {
   lean.parent?.parent && !lean.parent.owner && !lean.parent.coach ? ok('the parent\'s carries his children and nothing of the club') : bad(`the parent's answer has: ${Object.keys(lean.parent ?? {}).join(', ')}`)
   const squads = (lean.manager?.coach?.squads ?? []).map((q) => q.team_id)
   squads.includes(U8) && !lean.manager.owner && !lean.manager.parent ? ok('the team manager\'s carries U8, the squad he manages') : bad(`the manager's squads: ${JSON.stringify(squads)}`)
-  const { data: notMineLean } = await sam.client.rpc('simple_home', { p_academy: NRIFA, p_persona: 'treasurer' })
+  const { data: notMineLean } = await sam.client.rpc('simple_home', { p_academy: DEMO_ACADEMY, p_persona: 'treasurer' })
   notMineLean?.persona !== 'treasurer' ? ok(`asked for the Treasurer's lean Home, got the ${notMineLean?.persona}'s`) : bad('the lean Home wore the Treasurer\'s hat')
 
   head('3. A one-role write from an older caller keeps the other hats')
-  await admin.from('academy_members').update({ role: 'admin' }).eq('academy_id', NRIFA).eq('profile_id', SAM)
-  const { data: after } = await admin.from('academy_members').select('role, roles').eq('academy_id', NRIFA).eq('profile_id', SAM).single()
+  await admin.from('academy_members').update({ role: 'admin' }).eq('academy_id', DEMO_ACADEMY).eq('profile_id', SAM)
+  const { data: after } = await admin.from('academy_members').select('role, roles').eq('academy_id', DEMO_ACADEMY).eq('profile_id', SAM).single()
   after?.role === 'admin' && (after.roles ?? []).includes('parent') && !(after.roles ?? []).includes('coach') ? ok(`role set to admin the old way: coach swapped out, parent kept (${after.roles.join(' + ')})`) : bad(`after: ${JSON.stringify(after)}`)
-  await owner.client.rpc('remove_member_role', { p_academy: NRIFA, p_profile: SAM, p_role: 'admin' })
-  await owner.client.rpc('add_member_role', { p_academy: NRIFA, p_profile: SAM, p_role: 'coach' })
+  await owner.client.rpc('remove_member_role', { p_academy: DEMO_ACADEMY, p_profile: SAM, p_role: 'admin' })
+  await owner.client.rpc('add_member_role', { p_academy: DEMO_ACADEMY, p_profile: SAM, p_role: 'coach' })
 
   head('4. The screens, at 375px: one control on Home, and the hat changes Home, the tabs and More')
   const tabLabels = (page) => page.evaluate(() => [...document.querySelectorAll('nav[data-tabs] a')].map((a) => [...a.querySelectorAll(':scope > span')].filter((s) => !s.querySelector('svg') && s.textContent.trim()).map((s) => s.textContent.trim()).join('')))

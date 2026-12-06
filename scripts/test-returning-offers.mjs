@@ -33,7 +33,7 @@ const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 const OUTSIDER = '00000000-0000-0000-0000-0000000000c2'
@@ -66,7 +66,7 @@ async function open(who, path, answers = null) {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
   const calls = []
   if (answers) {
     await page.setRequestInterception(true)
@@ -197,7 +197,7 @@ try {
     await page.$eval('[data-offer-button]', (b) => b.click())
     await page.waitForSelector('[data-offered]', { timeout: 10000 }).catch(() => null)
     const sent = calls.filter((c) => c.fn === 'offer_returning_places')
-    sent.length === 1 && sent[0].body.p_until === inDays(14) && !('p_players' in sent[0].body) && sent[0].body.p_academy === NRIFA
+    sent.length === 1 && sent[0].body.p_until === inDays(14) && !('p_players' in sent[0].body) && sent[0].body.p_academy === DEMO_ACADEMY
       ? ok('"Offer 2 places" sends the season and the date, for everyone')
       : bad(`sent: ${JSON.stringify(sent)}`)
     ;(await text(page)).includes('Offered 2 places, to accept by') ? ok('and says what went') : bad('no result line')
@@ -228,59 +228,59 @@ console.log(process.exitCode ? '' : '\n  \x1b[32mlast season\'s players are offe
 
 // -----------------------------------------------------------------------------
 async function cleanup() {
-  const { data: kids } = await admin.from('players').select('id').eq('academy_id', NRIFA).like('full_name', `% ${TAG}`)
+  const { data: kids } = await admin.from('players').select('id').eq('academy_id', DEMO_ACADEMY).like('full_name', `% ${TAG}`)
   for (const k of kids ?? []) {
     await admin.from('notification_queue').delete().in('kind', ['offer', 'reregister_nudge']).filter('payload->>player_id', 'eq', k.id)
     await admin.from('offers').delete().eq('player_id', k.id)
     await admin.from('program_registrations').delete().eq('player_id', k.id)
     await admin.from('player_guardians').delete().eq('player_id', k.id)
   }
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', `% ${TAG}`)
-  const { data: progs } = await admin.from('programs').select('id').eq('academy_id', NRIFA).like('name', `${TAG} %`)
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', `% ${TAG}`)
+  const { data: progs } = await admin.from('programs').select('id').eq('academy_id', DEMO_ACADEMY).like('name', `${TAG} %`)
   const pids = (progs ?? []).map((p) => p.id)
   if (pids.length) {
     await admin.from('payment_requests').delete().in('program_id', pids)
     await admin.from('programs').delete().in('id', pids)
   }
-  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', NRIFA).like('name', `${TAG} %`)
+  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).like('name', `${TAG} %`)
   for (const t of teams ?? []) await admin.from('teams').delete().eq('id', t.id)
 }
 
 async function endToEnd() {
   // Last season's squad, next season's rolled from it with its program and
   // fee, three children on it (Sam's), and a newcomer of Sam's not on it.
-  const { data: old } = await admin.from('teams').insert({ academy_id: NRIFA, name: `${TAG} U8`, age_group: 'U8', season: 'R20-old', status: 'ended' }).select('id').single()
-  const { data: team } = await admin.from('teams').insert({ academy_id: NRIFA, name: `${TAG} U9`, age_group: 'U9', season: 'R20-new', status: 'active', capacity: 3, rolled_from: old.id }).select('id').single()
-  const { data: prog } = await admin.from('programs').insert({ academy_id: NRIFA, name: `${TAG} U9 — R20-new season`, kind: 'squad', status: 'open', season: 'R20-new', team_id: team.id, capacity: 3, created_by: OWNER }).select('id').single()
-  const { data: fee } = await admin.from('payment_requests').insert({ academy_id: NRIFA, title: `${TAG} season fee`, amount_cents: 42000, program_id: prog.id, created_by: OWNER }).select('id').single()
+  const { data: old } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} U8`, age_group: 'U8', season: 'R20-old', status: 'ended' }).select('id').single()
+  const { data: team } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} U9`, age_group: 'U9', season: 'R20-new', status: 'active', capacity: 3, rolled_from: old.id }).select('id').single()
+  const { data: prog } = await admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} U9 — R20-new season`, kind: 'squad', status: 'open', season: 'R20-new', team_id: team.id, capacity: 3, created_by: OWNER }).select('id').single()
+  const { data: fee } = await admin.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, title: `${TAG} season fee`, amount_cents: 42000, program_id: prog.id, created_by: OWNER }).select('id').single()
   const { data: kids } = await admin.from('players')
-    .insert(['Ava', 'Ben', 'Cal', 'Dan'].map((n, i) => ({ academy_id: NRIFA, full_name: `${n} ${TAG}`, dob: `2018-0${i + 1}-01`, team_id: n === 'Dan' ? null : team.id })))
+    .insert(['Ava', 'Ben', 'Cal', 'Dan'].map((n, i) => ({ academy_id: DEMO_ACADEMY, full_name: `${n} ${TAG}`, dob: `2018-0${i + 1}-01`, team_id: n === 'Dan' ? null : team.id })))
     .select('id, full_name')
-  for (const k of kids) await admin.from('player_guardians').insert({ academy_id: NRIFA, player_id: k.id, profile_id: PARENT, relationship: 'parent' })
+  for (const k of kids) await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: k.id, profile_id: PARENT, relationship: 'parent' })
   const [ava, ben, cal, dan] = kids
   const offerOf = async (kid) => (await admin.from('offers').select('*').eq('player_id', kid.id).eq('squad_program_id', prog.id).maybeSingle()).data
 
   {
-    const { error: e1 } = await parent.client.rpc('offer_returning_places', { p_academy: NRIFA, p_season: 'R20-new', p_until: sydneyDay(10) })
-    const { error: e2 } = await outsider.client.rpc('offer_returning_places', { p_academy: NRIFA, p_season: 'R20-new', p_until: sydneyDay(10) })
+    const { error: e1 } = await parent.client.rpc('offer_returning_places', { p_academy: DEMO_ACADEMY, p_season: 'R20-new', p_until: sydneyDay(10) })
+    const { error: e2 } = await outsider.client.rpc('offer_returning_places', { p_academy: DEMO_ACADEMY, p_season: 'R20-new', p_until: sydneyDay(10) })
     e1?.code === '42501' && e2?.code === '42501' ? ok('a parent and another club cannot offer places') : bad(`${e1?.message} / ${e2?.message}`)
   }
   {
-    const { data: r1, error } = await owner.client.rpc('offer_returning_places', { p_academy: NRIFA, p_season: 'R20-new', p_until: sydneyDay(10) })
+    const { data: r1, error } = await owner.client.rpc('offer_returning_places', { p_academy: DEMO_ACADEMY, p_season: 'R20-new', p_until: sydneyDay(10) })
     r1?.offered === 3 ? ok('the owner offers the three returning children their places') : bad(`offered: ${JSON.stringify(r1)} ${error?.message ?? ''}`)
     const { data: pushes } = await admin.from('notification_queue').select('url, title, payload').eq('kind', 'offer').in('payload->>player_id', [ava.id, ben.id, cal.id])
     pushes?.length === 3 && pushes.every((p) => p.url.startsWith('/offer/') && p.title.endsWith('place for R20-new')) ? ok('Sam is told once per child, and the push opens the offer') : bad(`pushes: ${JSON.stringify(pushes)}`)
-    const { data: r2 } = await owner.client.rpc('offer_returning_places', { p_academy: NRIFA, p_season: 'R20-new', p_until: sydneyDay(10) })
+    const { data: r2 } = await owner.client.rpc('offer_returning_places', { p_academy: DEMO_ACADEMY, p_season: 'R20-new', p_until: sydneyDay(10) })
     r2?.offered === 0 && r2?.unchanged === 3 ? ok('sent again with the same date, nobody is told twice') : bad(`again: ${JSON.stringify(r2)}`)
   }
   {
-    const { data: needs } = await parent.client.rpc('needs_you', { p_academy: NRIFA })
+    const { data: needs } = await parent.client.rpc('needs_you', { p_academy: DEMO_ACADEMY })
     const row = (needs ?? []).find((i) => i.kind === 'offers')
     row?.urgent && row.count >= 3 && row.title.includes('places to accept') ? ok(`Home's Needs you: "${row.title}" — ${row.detail}`) : bad(`needs_you: ${JSON.stringify(needs)}`)
   }
   {
     const { data: reg, error } = await parent.client.from('program_registrations')
-      .insert({ academy_id: NRIFA, program_id: prog.id, player_id: dan.id, submitted_by: PARENT }).select('status').single()
+      .insert({ academy_id: DEMO_ACADEMY, program_id: prog.id, player_id: dan.id, submitted_by: PARENT }).select('status').single()
     reg?.status === 'waitlisted' ? ok('three open offers hold three places: a newcomer is waitlisted') : bad(`newcomer: ${reg?.status} ${error?.message ?? ''}`)
   }
   {
@@ -293,16 +293,16 @@ async function endToEnd() {
   {
     await parent.client.rpc('decline_offer', { p_offer: (await offerOf(ben)).id })
     const { data: b } = await admin.from('players').select('team_id').eq('id', ben.id).single()
-    const { data: rep } = await owner.client.rpc('rollover_report', { p_academy: NRIFA, p_season: 'R20-new' })
+    const { data: rep } = await owner.client.rpc('rollover_report', { p_academy: DEMO_ACADEMY, p_season: 'R20-new' })
     const sq = (rep ?? []).find((r) => r.team_id === team.id)
     b?.team_id === null && sq?.declined?.some((d) => d.player_id === ben.id) ? ok('Sam says Ben won\'t be back: Ben is off the squad, and the report says so') : bad(`ben ${JSON.stringify(b)}, report ${JSON.stringify(sq?.declined)}`)
-    const { data: again } = await owner.client.rpc('offer_returning_places', { p_academy: NRIFA, p_season: 'R20-new', p_until: sydneyDay(10), p_players: [ben.id] })
+    const { data: again } = await owner.client.rpc('offer_returning_places', { p_academy: DEMO_ACADEMY, p_season: 'R20-new', p_until: sydneyDay(10), p_players: [ben.id] })
     await parent.client.rpc('accept_offer', { p_offer: (await offerOf(ben)).id })
     const { data: b2 } = await admin.from('players').select('team_id').eq('id', ben.id).single()
     again?.offered === 1 && b2?.team_id === team.id ? ok('the club asks again by name; accepting puts Ben back in the squad') : bad(`again ${JSON.stringify(again)}, ben ${JSON.stringify(b2)}`)
   }
   {
-    const n = (await owner.client.rpc('nudge_unregistered', { p_academy: NRIFA, p_season: 'R20-new' })).data
+    const n = (await owner.client.rpc('nudge_unregistered', { p_academy: DEMO_ACADEMY, p_season: 'R20-new' })).data
     const { data: nudge } = await admin.from('notification_queue').select('url, body').eq('kind', 'reregister_nudge').filter('payload->>player_id', 'eq', cal.id).maybeSingle()
     n >= 1 && nudge?.url === `/offer/${(await offerOf(cal)).id}` && nudge.body.includes('Accept it by') ? ok('the reminder for Cal is the offer, with its date') : bad(`nudge: ${n} ${JSON.stringify(nudge)}`)
   }

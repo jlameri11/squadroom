@@ -22,7 +22,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const LEAGUE_OWNER = '3ec941d6-6d58-456e-99c6-b7898c0dfc10' // organiser@squadroom-demo.test — owns the SPL since the ownership fix of 16 Nov 2026 (docs/DEMO.md)
@@ -75,34 +75,34 @@ const { data: vkids } = await admin.from('players').insert(
 // Marcus coaches the U8s. The seed has no clearance for him and the RLS
 // suite relies on that, so one is recorded only if missing and removed at
 // the end; coaching is added only if missing and left in place.
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 let addedClearance = false
 if (!cl) {
   addedClearance = true
   await admin.from('staff_clearances').insert({
-    academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared',
+    academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared',
     expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER,
   })
 }
 const { data: mc } = await admin.from('team_members').select('role').eq('team_id', U8).eq('profile_id', MARCUS).maybeSingle()
-if (!mc) await admin.from('team_members').insert({ academy_id: NRIFA, team_id: U8, profile_id: MARCUS, role: 'coach' })
+if (!mc) await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: MARCUS, role: 'coach' })
 
 // ---- the competition, run by the SPL, two divisions ----
 const { data: comp } = await admin.from('competitions').insert({
   organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: LEAGUE_OWNER,
 }).select('id').single()
 await admin.from('competition_clubs').insert([
-  { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() },
   { competition_id: comp.id, academy_id: club.id, status: 'active', joined_at: new Date().toISOString() },
 ])
-const { data: others } = await admin.from('players').select('team_id, teams!inner(status)').eq('academy_id', NRIFA).neq('team_id', U8).eq('teams.status', 'active')
+const { data: others } = await admin.from('players').select('team_id, teams!inner(status)').eq('academy_id', DEMO_ACADEMY).neq('team_id', U8).eq('teams.status', 'active')
 const counts = {}
 for (const p of others ?? []) counts[p.team_id] = (counts[p.team_id] ?? 0) + 1
 const u10team = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0]
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'U8 Test' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'U8 Test' },
   { competition_id: comp.id, academy_id: club.id, team_id: vteam.id, display_name: `${TAG} U8`, division: 'U8 Test' },
-  { competition_id: comp.id, academy_id: NRIFA, team_id: u10team, display_name: 'NRIFA U10', division: 'U10 Test' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: u10team, display_name: 'Demo U10', division: 'U10 Test' },
 ]).select('id, display_name')
 const [nrifa8, visitor8, nrifa10] = entries
 
@@ -206,7 +206,7 @@ head('3. L-19: editable until ended; after that, corrections go to the league')
   const parentSees = pc ?? []
   parentSees.length === 0 ? ok('a parent sees no corrections') : bad('a parent read the corrections')
   const { data: lc } = await league.rpc('match_corrections_view', { p_competition: comp.id })
-  lc?.length === 1 && lc[0].status === 'open' && lc[0].home === 'NRIFA U8' ? ok('the league sees it open, with the game named') : bad(JSON.stringify(lc))
+  lc?.length === 1 && lc[0].status === 'open' && lc[0].home === 'Demo U8' ? ok('the league sees it open, with the game named') : bad(JSON.stringify(lc))
   const { data: vc } = await vera.rpc('match_corrections_view', { p_competition: comp.id })
   vc?.length === 1 ? ok('the other club in the game sees it too') : bad(`Vera sees ${vc?.length}`)
   const { error: pd } = await parent.rpc('decide_match_correction', { p_correction: corr, p_apply: true })
@@ -268,5 +268,5 @@ head('5. L-21: a final needs two of the season\'s games behind a player')
 }
 
 await cleanup()
-if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 console.log(process.exitCode ? '\n\x1b[31mTHE SHEET RULES ARE WRONG\x1b[0m\n' : '\n\x1b[32mall good\x1b[0m\n')

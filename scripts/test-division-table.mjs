@@ -41,7 +41,7 @@ const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'TESTDIV'
 
@@ -55,7 +55,7 @@ if (!owner || !sam || !ravens) {
 const OWNER = owner.session.user.id
 // Import a file is a feature a club adds (More → Add features). Lent for the
 // run where NRIFA has not added it, and exactly what was lent is taken back.
-const takeBack = await lendAll(admin, [NRIFA])
+const takeBack = await lendAll(admin, [DEMO_ACADEMY])
 const { error: no0228 } = await admin.from('imported_games').select('id').limit(1)
 const has0228 = !no0228
 if (SHOTS) mkdirSync('.shots', { recursive: true })
@@ -72,11 +72,11 @@ async function tidy() {
   const { data: evs } = await admin.from('events').select('id').like('title', `${TAG}%`)
   for (const e of evs ?? []) await admin.from('notification_queue').delete().filter('payload->>event_id', 'eq', e.id)
   await admin.from('events').delete().like('title', `${TAG}%`)
-  if (has0228) await admin.from('imported_games').delete().eq('academy_id', NRIFA).like('home', `${TAG} %`)
+  if (has0228) await admin.from('imported_games').delete().eq('academy_id', DEMO_ACADEMY).like('home', `${TAG} %`)
 }
 await tidy()
 const when = new Date(Date.now() + 2 * 864e5)
-const { data: game } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: `${TAG} v Hornsby`, opponent: 'Hornsby U8', starts_at: when.toISOString(), ends_at: new Date(when.getTime() + 3600e3).toISOString(), created_by: OWNER }).select('id').single()
+const { data: game } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: `${TAG} v Hornsby`, opponent: 'Hornsby U8', starts_at: when.toISOString(), ends_at: new Date(when.getTime() + 3600e3).toISOString(), created_by: OWNER }).select('id').single()
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
 
@@ -86,7 +86,7 @@ async function open(who, path, answers = null) {
   await page.setViewport({ width: 375, height: 812 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((org) => { try { localStorage.setItem('squadroom.org', org) } catch {} }, DEMO_ACADEMY)
   const calls = []
   if (answers) {
     await page.setRequestInterception(true)
@@ -153,7 +153,7 @@ try {
       await m.context.close()
     }
     const { context, page, calls } = await open(owner, '/admin/import', {
-      import_screen: { academy: { id: NRIFA, name: 'NRIFA Football Academy', timezone: 'Australia/Sydney' }, teams: [{ id: U8, name: 'U8 SPL', external_ref: `${TAG} NRFA U8`, skip_import: false, season: '2026' }] },
+      import_screen: { academy: { id: DEMO_ACADEMY, name: 'NRIFA Football Academy', timezone: 'Australia/Sydney' }, teams: [{ id: U8, name: 'U8 SPL', external_ref: `${TAG} NRFA U8`, skip_import: false, season: '2026' }] },
       preview_imported_events: (b) => ({ rows: b.p_events.map((e) => ({ verdict: 'new', event_id: null, title: e.title, round: e.round, venue: e.venue, was_at: null, now_at: new Date().toISOString(), was_venue: null })), missing: [], covers: null }),
       create_imported_events: [{ created: 2, updated: 0, skipped: 0, cancelled: 0 }],
       apply_imported_results: { results: 1, unmatched: 0 },
@@ -268,9 +268,9 @@ try {
         { round: '2', local_date: ymd(7), home: `${TAG} Manly U8`, away: `${TAG} NRFA U8`, home_score: 1, away_score: 4, external_ref: `${TAG}-4` },
         { round: '2', local_date: ymd(7), home: `${TAG} Hornsby U9`, away: `${TAG} Mosman U9`, home_score: 5, away_score: 5 },
       ]
-      const { error: e1 } = await sam.client.rpc('store_imported_games', { p_academy: NRIFA, p_season: u8.season, p_rows: rows })
+      const { error: e1 } = await sam.client.rpc('store_imported_games', { p_academy: DEMO_ACADEMY, p_season: u8.season, p_rows: rows })
       e1?.code === '42501' ? ok('a family cannot store a file\'s games') : bad(`parent stored: ${e1?.message ?? 'allowed'}`)
-      const { data: st, error: e2 } = await owner.client.rpc('store_imported_games', { p_academy: NRIFA, p_season: u8.season, p_rows: rows })
+      const { data: st, error: e2 } = await owner.client.rpc('store_imported_games', { p_academy: DEMO_ACADEMY, p_season: u8.season, p_rows: rows })
       st?.added === 5 ? ok('the owner stores five games') : bad(`store: ${e2?.message} ${JSON.stringify(st)}`)
       const { data: tb } = await sam.client.rpc('division_table', { p_team: U8 })
       const names = (tb?.rows ?? []).map((r) => r.team)
@@ -278,7 +278,7 @@ try {
         ? ok('Sam\'s table: the four U8 sides, NRFA on top with 6, not the U9s')
         : bad(`table: ${JSON.stringify(tb)}`)
       const { error: e3 } = await ravens.client.rpc('division_table', { p_team: U8 })
-      const { data: peek } = await ravens.client.from('imported_games').select('id').eq('academy_id', NRIFA)
+      const { data: peek } = await ravens.client.from('imported_games').select('id').eq('academy_id', DEMO_ACADEMY)
       e3 && (peek ?? []).length === 0 ? ok('another club reads none of it') : bad('another club reached the table')
       for (const [who, name] of [[owner, 'the owner'], [sam, 'Sam']]) {
         const { context, page } = await open(who, `/calendar/${game.id}`)

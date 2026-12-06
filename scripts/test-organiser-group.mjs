@@ -32,7 +32,7 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL_ORG = '00000000-0000-0000-0000-0000000a0003'
 const LEAGUE_OWNER = '00000000-0000-0000-0000-0000000000e1'
 const AAA_SLUG = 'organiser-group-aaa'
@@ -46,7 +46,7 @@ const pubOrganiser = (Array.isArray(pub?.academies) ? pub.academies[0] : pub?.ac
 if (!spl) { bad('no SPL Season 4 in the demo'); process.exit(1) }
 
 const league = await signInBoth(admin, 'p61400000301@squadroom.invalid') // the SPL's owner
-const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent at NRIFA, which is in the SPL
+const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent at DEMO_ACADEMY, which is in the SPL
 if (!league || !sam) {
   console.log("  could not sign in — the project's auth rate limit, not a failure")
   process.exit(2)
@@ -79,8 +79,8 @@ head('1. The group sees everything it runs, and only its staff do')
   // A parent: no overview, and nothing under their club in the switcher.
   const { data: parentOver } = await sam.client.rpc('group_overview', { p_academy: SPL_ORG })
   parentOver === null ? ok("a parent gets no overview of the league's group") : bad(`a parent read: ${JSON.stringify(parentOver).slice(0, 120)}`)
-  const { data: ownOver } = await sam.client.rpc('group_overview', { p_academy: NRIFA })
-  ownOver === null ? ok('nor of their own club (owners, admins and league roles only)') : bad(`a parent read NRIFA's: ${JSON.stringify(ownOver).slice(0, 120)}`)
+  const { data: ownOver } = await sam.client.rpc('group_overview', { p_academy: DEMO_ACADEMY })
+  ownOver === null ? ok('nor of their own club (owners, admins and league roles only)') : bad(`a parent read the Demo Academy's: ${JSON.stringify(ownOver).slice(0, 120)}`)
   const { data: parentOrgs } = await sam.client.rpc('my_organisations_with_competitions')
   const listed = (parentOrgs ?? []).flatMap((o) => o.competitions ?? [])
   ;(parentOrgs ?? []).length >= 1 && listed.length === 0
@@ -188,7 +188,7 @@ try {
 
   head('5. A parent sees the plain list, no overview')
   {
-    const { context, page } = await open(sam, '/competitions', NRIFA, 'a[href^="/competitions/"]')
+    const { context, page } = await open(sam, '/competitions', DEMO_ACADEMY, 'a[href^="/competitions/"]')
     await sleep(1500)
     const over = await page.$('[data-group-overview]')
     !over ? ok('no overview for a parent') : bad('a parent sees the overview')

@@ -18,7 +18,7 @@ const admin = createClient(
   { auth: { persistSession: false } }
 )
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const say = (m) => console.log('  ' + m)
 const die = (m) => {
   throw new Error(m)
@@ -38,11 +38,11 @@ if (!owner) die('no owner profile — run scripts/refresh-demo.mjs first')
 const { data: existing } = await admin
   .from('programs')
   .select('id')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
 for (const p of existing ?? []) {
   await admin.from('program_registrations').delete().eq('program_id', p.id)
 }
-await admin.from('programs').delete().eq('academy_id', NRIFA)
+await admin.from('programs').delete().eq('academy_id', DEMO_ACADEMY)
 
 const year = new Date().getFullYear()
 const inDays = (n) => new Date(Date.now() + n * 864e5).toISOString()
@@ -100,7 +100,7 @@ const made = {}
 for (const p of PROGRAMS) {
   const { data, error } = await admin
     .from('programs')
-    .insert({ academy_id: NRIFA, season: String(year + 1), created_by: owner.id, ...p })
+    .insert({ academy_id: DEMO_ACADEMY, season: String(year + 1), created_by: owner.id, ...p })
     .select('id, name, capacity')
     .single()
   if (error) die(`${p.name}: ${error.message}`)
@@ -115,7 +115,7 @@ const camp = made['January Holiday Camp']
 const { data: eligible } = await admin
   .from('players')
   .select('id, full_name, dob, player_guardians(profile_id)')
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .not('dob', 'is', null)
   .gte('dob', `${year - 12}-01-01`)
   .lte('dob', `${year - 7}-12-31`)
@@ -135,7 +135,7 @@ for (const child of withGuardian.slice(0, 7)) {
   const { data, error } = await admin
     .from('program_registrations')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       program_id: camp.id,
       player_id: child.id,
       submitted_by: guardian,
@@ -183,7 +183,7 @@ const POSITIONS = ['Goalkeeper', 'Centre back', 'Winger', 'Striker', 'Midfield']
 let trialCount = 0
 for (const [i, child] of eligibleForTrials.slice(0, 5).entries()) {
   const { error } = await admin.from('program_registrations').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     program_id: trials.id,
     player_id: child.id,
     submitted_by: child.player_guardians[0].profile_id,
@@ -196,10 +196,10 @@ if (trialCount === 0) die('no child is eligible for trials — check the birth y
 say(`${trialCount} trial registrations with answers`)
 
 // --- a code of conduct, versioned -----------------------------------------
-await admin.from('consent_documents').delete().eq('academy_id', NRIFA)
+await admin.from('consent_documents').delete().eq('academy_id', DEMO_ACADEMY)
 const { error: docError } = await admin.from('consent_documents').insert([
   {
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     kind: 'code_of_conduct',
     title: 'Player and Parent Code of Conduct',
     version: 1,
@@ -209,7 +209,7 @@ const { error: docError } = await admin.from('consent_documents').insert([
     created_by: owner.id,
   },
   {
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     kind: 'photo_media',
     title: 'Photography and social media',
     version: 1,
@@ -228,14 +228,14 @@ say('2 consent documents, one required and one genuinely optional')
 const { data: gala } = await admin
   .from('competitions')
   .select('id, name')
-  .eq('organiser_id', NRIFA)
+  .eq('organiser_id', DEMO_ACADEMY)
   .eq('name', 'Spring Gala Day')
   .maybeSingle()
 
 if (gala) {
   const { error } = await admin
     .from('competitions')
-    .update({ public_slug: 'nrifa-spring-gala', published_at: new Date().toISOString() })
+    .update({ public_slug: 'demo-spring-gala', published_at: new Date().toISOString() })
     .eq('id', gala.id)
   if (error) die(`publishing the gala day: ${error.message}`)
 
@@ -248,18 +248,18 @@ if (gala) {
     { auth: { persistSession: false } }
   )
   const { data: page, error: readError } = await anon.rpc('public_match_centre', {
-    p_slug: 'nrifa-spring-gala',
+    p_slug: 'demo-spring-gala',
   })
   if (readError) die(`reading it back as a stranger: ${readError.message}`)
   if (!page) die('published, but the public page returns nothing')
-  say(`public page live: /c/nrifa-spring-gala — ${page.fixtures.length} fixtures, ${page.divisions.length} divisions`)
+  say(`public page live: /c/demo-spring-gala — ${page.fixtures.length} fixtures, ${page.divisions.length} divisions`)
 
   // And prove the boundary, rather than trusting the comment in 0079.
   const body = JSON.stringify(page)
   const { data: kids } = await admin
     .from('players')
     .select('full_name')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .limit(50)
   const leaked = (kids ?? []).filter((k) => body.includes(k.full_name))
   if (leaked.length) die(`the public page names ${leaked.length} children — stop and fix 0079`)

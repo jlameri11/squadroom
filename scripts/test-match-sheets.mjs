@@ -22,7 +22,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const LEAGUE_OWNER = '3ec941d6-6d58-456e-99c6-b7898c0dfc10' // organiser@squadroom-demo.test — owns the SPL since the ownership fix of 16 Nov 2026 (docs/DEMO.md)
@@ -67,13 +67,13 @@ const { data: vkids } = await admin.from('players').insert(
 
 // Marcus coaches the U8s. Nobody coaches without a clearance (0120), so he
 // is given one first if he has none; both are left in place afterwards.
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 let addedClearance = false
 let addedCoaching = false
 if (!cl) {
   addedClearance = true
   const { error } = await admin.from('staff_clearances').insert({
-    academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared',
+    academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared',
     expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER,
   })
   if (error) console.log('  (clearance insert:', error.message + ')')
@@ -81,7 +81,7 @@ if (!cl) {
 const { data: mc } = await admin.from('team_members').select('role').eq('team_id', U8).eq('profile_id', MARCUS).maybeSingle()
 if (!mc) {
   addedCoaching = true
-  const { error } = await admin.from('team_members').insert({ academy_id: NRIFA, team_id: U8, profile_id: MARCUS, role: 'coach' })
+  const { error } = await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: MARCUS, role: 'coach' })
   if (error) {
     bad(`could not make Marcus the U8 coach: ${error.message}`)
     await cleanup()
@@ -94,23 +94,23 @@ const { data: comp } = await admin.from('competitions').insert({
   organiser_id: SPL, name: `${TAG} League`, type: 'season', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: LEAGUE_OWNER,
 }).select('id').single()
 await admin.from('competition_clubs').insert([
-  { competition_id: comp.id, academy_id: NRIFA, status: 'active', joined_at: new Date().toISOString() },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() },
   { competition_id: comp.id, academy_id: club.id, status: 'active', joined_at: new Date().toISOString() },
 ])
-// The "U10s" for the playing-up check: the active NRIFA squad other than
+// The "U10s" for the playing-up check: the active Demo Academy squad other than
 // the U8s with the most players on it, whatever it is called.
-const { data: others } = await admin.from('players').select('team_id, teams!inner(status)').eq('academy_id', NRIFA).neq('team_id', U8).eq('teams.status', 'active')
+const { data: others } = await admin.from('players').select('team_id, teams!inner(status)').eq('academy_id', DEMO_ACADEMY).neq('team_id', U8).eq('teams.status', 'active')
 const counts = {}
 for (const p of others ?? []) counts[p.team_id] = (counts[p.team_id] ?? 0) + 1
 const u10team = { id: Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] }
 if (!u10team.id) {
-  bad('no second NRIFA squad with players to test playing up')
+  bad('no second Demo Academy squad with players to test playing up')
   process.exit(1)
 }
 const { data: entries } = await admin.from('competition_entries').insert([
-  { competition_id: comp.id, academy_id: NRIFA, team_id: U8, display_name: 'NRIFA U8', division: 'U8 Test' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: U8, display_name: 'Demo U8', division: 'U8 Test' },
   { competition_id: comp.id, academy_id: club.id, team_id: vteam.id, display_name: `${TAG} U8`, division: 'U8 Test' },
-  { competition_id: comp.id, academy_id: NRIFA, team_id: u10team.id, display_name: 'NRIFA U10', division: 'U10 Test' },
+  { competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: u10team.id, display_name: 'Demo U10', division: 'U10 Test' },
 ]).select('id, display_name')
 const [nrifa8, visitor8, nrifa10] = entries
 const { error: divErr } = await admin.from('competition_divisions').insert([
@@ -143,11 +143,11 @@ if (!marcus || !vera || !owner || !parent) {
 
 head('1. Season squads, from each club\'s roster')
 const { data: n1, error: s1 } = await marcus.rpc('seed_entry_squad', { p_entry: nrifa8.id })
-s1 ? bad(`Marcus seeding NRIFA U8: ${s1.message}`) : ok(`NRIFA U8: ${n1} players from the roster`)
+s1 ? bad(`Marcus seeding Demo U8: ${s1.message}`) : ok(`Demo U8: ${n1} players from the roster`)
 const { data: n2, error: s2 } = await vera.rpc('seed_entry_squad', { p_entry: visitor8.id })
 s2 ? bad(`Vera seeding: ${s2.message}`) : ok(`${TAG} U8: ${n2} players`)
 const { error: s3 } = await vera.rpc('seed_entry_squad', { p_entry: nrifa8.id })
-s3?.code === '42501' ? ok("Vera cannot touch NRIFA's squad") : bad('Vera seeded another club\'s squad')
+s3?.code === '42501' ? ok("Vera cannot touch the Demo Academy's squad") : bad('Vera seeded another club\'s squad')
 await owner.rpc('seed_entry_squad', { p_entry: nrifa10.id })
 const { data: squad8 } = await admin.from('entry_squads').select('player_id').eq('entry_id', nrifa8.id)
 const { data: squad10 } = await admin.from('entry_squads').select('player_id').eq('entry_id', nrifa10.id)
@@ -182,11 +182,11 @@ head('4. Both sides submit; each confirms the other; events against the sheet')
 const eleven = u8ids.slice(0, 11).map((id, i) => row(id, i + 1))
 {
   const { error } = await marcus.rpc('submit_match_sheet', { p_fixture: f1, p_entry: nrifa8.id, p_players: eleven, p_captain: u8ids[0], p_keeper: u8ids[1] })
-  error ? bad(`NRIFA sheet: ${error.message}`) : ok('NRIFA U8 submitted eleven, captain and keeper')
+  error ? bad(`Demo Academy sheet: ${error.message}`) : ok('Demo U8 submitted eleven, captain and keeper')
   const { error: self } = await marcus.rpc('confirm_match_sheet', { p_fixture: f1, p_entry: nrifa8.id })
   self?.code === '42501' ? ok('Marcus cannot confirm his own sheet') : bad('a team confirmed its own sheet')
   const { error: c1 } = await vera.rpc('confirm_match_sheet', { p_fixture: f1, p_entry: nrifa8.id })
-  c1 ? bad(`Vera confirming: ${c1.message}`) : ok("Vera confirms NRIFA's")
+  c1 ? bad(`Vera confirming: ${c1.message}`) : ok("Vera confirms the Demo Academy's")
   const vrows = vkids.slice(0, 9).map((k, i) => row(k.id, i + 1))
   const { error: v } = await vera.rpc('submit_match_sheet', { p_fixture: f1, p_entry: visitor8.id, p_players: vrows })
   v ? bad(`visitor sheet: ${v.message}`) : ok(`${TAG} U8 submitted nine`)
@@ -195,7 +195,7 @@ const eleven = u8ids.slice(0, 11).map((id, i) => row(id, i + 1))
   const { error: g } = await marcus.rpc('record_match_event', { p_fixture: f1, p_entry: nrifa8.id, p_kind: 'goal', p_player: u8ids[2], p_minute: 12 })
   g ? bad(`goal: ${g.message}`) : ok('a goal at 12 minutes, recorded against a player on the sheet')
   const { error: y } = await vera.rpc('record_match_event', { p_fixture: f1, p_entry: nrifa8.id, p_kind: 'yellow', p_player: u8ids[3], p_minute: 40 })
-  y ? bad(`opposition card: ${y.message}`) : ok("a yellow against NRIFA, recorded by the other team's manager")
+  y ? bad(`opposition card: ${y.message}`) : ok("a yellow against DEMO_ACADEMY, recorded by the other team's manager")
   const { error: off } = await marcus.rpc('record_match_event', { p_fixture: f1, p_entry: nrifa8.id, p_kind: 'goal', p_player: u8ids[11] ?? u10ids[0], p_minute: 50 })
   off && /not on this team's sheet/.test(off.message) ? ok('a goal for somebody not on the sheet is refused') : bad(off ? off.message : 'an off-sheet goal was accepted')
 }
@@ -203,14 +203,14 @@ const eleven = u8ids.slice(0, 11).map((id, i) => row(id, i + 1))
 head('5. Both scores agree → final; the ladder moves')
 {
   const { data: r1 } = await marcus.rpc('enter_sheet_score', { p_fixture: f1, p_entry: nrifa8.id, p_ours: 2, p_theirs: 1 })
-  r1?.state === 'waiting' ? ok('NRIFA entered 2–1; waiting for the other team') : bad(JSON.stringify(r1))
+  r1?.state === 'waiting' ? ok('Demo Academy entered 2–1; waiting for the other team') : bad(JSON.stringify(r1))
   const { data: r2 } = await vera.rpc('enter_sheet_score', { p_fixture: f1, p_entry: visitor8.id, p_ours: 1, p_theirs: 2 })
   r2?.state === 'final' && r2?.home === 2 && r2?.away === 1 ? ok('the visitors entered 1–2 from their side; final 2–1') : bad(JSON.stringify(r2))
   const { data: fx } = await admin.from('fixtures').select('status, home_score, away_score, score_disputed').eq('id', f1).single()
   fx?.status === 'final' && fx?.home_score === 2 && !fx?.score_disputed ? ok('the fixture is final and not disputed') : bad(JSON.stringify(fx))
   const { data: ladder } = await owner.rpc('competition_ladder', { p_competition: comp.id, p_division: 'U8 Test' })
   const top = ladder?.find((l) => l.entry_id === nrifa8.id)
-  top?.points === 3 && top?.played === 1 ? ok('NRIFA U8: 3 points from 1 game') : bad(JSON.stringify(top))
+  top?.points === 3 && top?.played === 1 ? ok('Demo U8: 3 points from 1 game') : bad(JSON.stringify(top))
   const { error: late } = await marcus.rpc('enter_sheet_score', { p_fixture: f1, p_entry: nrifa8.id, p_ours: 5, p_theirs: 0 })
   late ? ok('a final game\'s score cannot be re-entered by a team') : bad('a team changed a final score')
 }
@@ -260,5 +260,5 @@ await cleanup()
 // Only what this run added. A seed row is not ours to remove; a row we
 // made would collide with test-rls's own clearance probe if left.
 if (addedCoaching) await admin.from('team_members').delete().eq('team_id', U8).eq('profile_id', MARCUS).eq('role', 'coach')
-if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 console.log(process.exitCode ? '\n\x1b[31mMATCH SHEETS ARE WRONG\x1b[0m\n' : '\n\x1b[32mall good\x1b[0m\n')

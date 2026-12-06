@@ -2,7 +2,7 @@
  * Fills the demo academy out into something you can actually use.
  *
  * A chat app with three messages in it cannot be judged, and neither can an
- * RSVP screen where nobody has answered. This makes NRIFA's U8 SPL team look
+ * RSVP screen where nobody has answered. This makes the Demo Academy's U8 SPL team look
  * like a real team mid-season: a full squad with parents, a season of
  * fixtures behind and ahead, conversation with replies and reactions, and
  * enough RSVPs that the tallies mean something.
@@ -18,7 +18,7 @@ const admin = createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
 })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const say = (m) => console.log('  ' + m)
 
@@ -64,28 +64,28 @@ async function upsertFamily([name, phone, kids]) {
     { onConflict: 'id' }
   )
   await admin.from('academy_members').upsert(
-    { academy_id: NRIFA, profile_id: user.id, role: 'parent', status: 'active' },
+    { academy_id: DEMO_ACADEMY, profile_id: user.id, role: 'parent', status: 'active' },
     { onConflict: 'academy_id,profile_id' }
   )
   await admin.from('team_members').upsert(
-    { academy_id: NRIFA, team_id: U8, profile_id: user.id, role: 'parent' },
+    { academy_id: DEMO_ACADEMY, team_id: U8, profile_id: user.id, role: 'parent' },
     { onConflict: 'team_id,profile_id' }
   )
 
   const playerIds = []
   for (const kid of kids) {
     const { data: found } = await admin.from('players').select('id')
-      .eq('academy_id', NRIFA).eq('team_id', U8).eq('full_name', kid).maybeSingle()
+      .eq('academy_id', DEMO_ACADEMY).eq('team_id', U8).eq('full_name', kid).maybeSingle()
     let pid = found?.id
     if (!pid) {
       const { data, error } = await admin.from('players')
-        .insert({ academy_id: NRIFA, team_id: U8, full_name: kid })
+        .insert({ academy_id: DEMO_ACADEMY, team_id: U8, full_name: kid })
         .select('id').single()
       if (error) throw new Error(`${kid}: ${error.message}`)
       pid = data.id
     }
     const { error: linkError } = await admin.from('player_guardians').upsert(
-      { player_id: pid, profile_id: user.id, academy_id: NRIFA },
+      { player_id: pid, profile_id: user.id, academy_id: DEMO_ACADEMY },
       { onConflict: 'player_id,profile_id' }
     )
     if (linkError) throw new Error(`linking ${kid} to ${name}: ${linkError.message}`)
@@ -94,7 +94,7 @@ async function upsertFamily([name, phone, kids]) {
   return { id: user.id, name, playerIds }
 }
 
-console.log('\nSeeding a season for NRIFA U8 SPL\n')
+console.log('\nSeeding a season for Demo U8 SPL\n')
 
 const parents = []
 for (const f of FAMILIES) parents.push(await upsertFamily(f))
@@ -105,14 +105,14 @@ const { data: channel } = await admin.from('channels').select('id')
   .eq('team_id', U8).eq('type', 'team').single()
 for (const p of parents) {
   await admin.from('channel_members').upsert(
-    { channel_id: channel.id, academy_id: NRIFA, profile_id: p.id, role: 'member' },
+    { channel_id: channel.id, academy_id: DEMO_ACADEMY, profile_id: p.id, role: 'member' },
     { onConflict: 'channel_id,profile_id' }
   )
 }
 say(`all in the team channel`)
 
 // --- a season of fixtures -------------------------------------------------
-await admin.from('events').delete().eq('academy_id', NRIFA).like('title', 'Round %')
+await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', 'Round %')
 
 const day = 864e5
 const saturday = (weeksFromNow) => {
@@ -128,7 +128,7 @@ for (let i = 0; i < 12; i++) {
   const start = saturday(weeks)
   start.setHours(9 + (i % 3), i % 2 ? 30 : 0, 0, 0)
   fixtures.push({
-    academy_id: NRIFA, team_id: U8, type: 'match',
+    academy_id: DEMO_ACADEMY, team_id: U8, type: 'match',
     title: `Round ${i + 8} vs ${OPPONENTS[i % OPPONENTS.length]}`,
     opponent: OPPONENTS[i % OPPONENTS.length],
     venue: GROUNDS[i % GROUNDS.length],
@@ -146,7 +146,7 @@ for (let i = 0; i < 4; i++) {
   const untilTue = (2 - d.getDay() + 7) % 7
   const start = new Date(+d + (untilTue + i * 7) * day)
   fixtures.push({
-    academy_id: NRIFA, team_id: U8, type: 'training',
+    academy_id: DEMO_ACADEMY, team_id: U8, type: 'training',
     title: 'Tuesday training', venue: 'Christie Park, Field 2',
     starts_at: start.toISOString(),
     ends_at: new Date(+start + 3600e3).toISOString(),
@@ -168,7 +168,7 @@ for (const e of upcoming.slice(0, 4)) {
       if (r > 0.82) continue
       const status = r > 0.68 ? 'maybe' : r > 0.58 ? 'no' : 'yes'
       await admin.from('event_rsvps').upsert(
-        { academy_id: NRIFA, event_id: e.id, profile_id: p.id, player_id: playerId, status },
+        { academy_id: DEMO_ACADEMY, event_id: e.id, profile_id: p.id, player_id: playerId, status },
         { onConflict: 'event_id,profile_id,player_id' }
       )
       rsvpCount++
@@ -220,7 +220,7 @@ const now = Date.now()
 const inserted = []
 for (const [sender, body, daysAgo] of THREAD) {
   const { data, error } = await admin.from('messages').insert({
-    academy_id: NRIFA, channel_id: channel.id, sender_id: sender, body,
+    academy_id: DEMO_ACADEMY, channel_id: channel.id, sender_id: sender, body,
     created_at: new Date(now - daysAgo * day).toISOString(),
   }).select('id').single()
   if (error) throw new Error(error.message)
@@ -235,7 +235,7 @@ for (const id of inserted.slice(0, 10)) {
   for (const p of parents.slice(0, 3 + Math.floor(Math.random() * 4))) {
     if (Math.random() > 0.55) continue
     await admin.from('message_reactions').upsert({
-      academy_id: NRIFA, message_id: id, profile_id: p.id,
+      academy_id: DEMO_ACADEMY, message_id: id, profile_id: p.id,
       emoji: EMOJI[Math.floor(Math.random() * EMOJI.length)],
     }, { onConflict: 'message_id,profile_id,emoji' })
     reacted++
@@ -247,7 +247,7 @@ say(`${reacted} reactions`)
 // group chat.
 if (nextMatch) {
   await admin.from('messages').insert({
-    academy_id: NRIFA, channel_id: channel.id, sender_id: coachId,
+    academy_id: DEMO_ACADEMY, channel_id: channel.id, sender_id: coachId,
     event_id: nextMatch.id, body: null,
     created_at: new Date(now - 0.3 * day).toISOString(),
   })
@@ -257,7 +257,7 @@ if (nextMatch) {
 // An announcement, so the pinned bar and the announcement bubble have
 // something to show.
 const { data: ann } = await admin.from('messages').insert({
-  academy_id: NRIFA, channel_id: channel.id, sender_id: coachId,
+  academy_id: DEMO_ACADEMY, channel_id: channel.id, sender_id: coachId,
   body: 'Presentation day is Sunday 12 October at Magdala Park, 11am. Every player gets a trophy — please let me know numbers for catering.',
   is_announcement: true,
   created_at: new Date(now - 0.2 * day).toISOString(),
@@ -268,9 +268,9 @@ if (ann) {
 }
 
 // Something to pay for.
-await admin.from('payment_requests').delete().eq('academy_id', NRIFA).eq('title', 'Spring Gala Day entry')
+await admin.from('payment_requests').delete().eq('academy_id', DEMO_ACADEMY).eq('title', 'Spring Gala Day entry')
 await admin.from('payment_requests').insert({
-  academy_id: NRIFA, team_id: U8, title: 'Spring Gala Day entry',
+  academy_id: DEMO_ACADEMY, team_id: U8, title: 'Spring Gala Day entry',
   description: 'Covers referees, ground hire and a medal for every player.',
   amount_cents: 4500, due_on: new Date(now + 12 * day).toISOString().slice(0, 10),
   created_by: coachId,
@@ -281,7 +281,7 @@ say('a $45 gala day fee to collect')
 // Empty channels make the chat list look broken. This is the one every
 // family is in, so it is the first thing a new parent sees.
 const { data: wide } = await admin.from('channels').select('id')
-  .eq('academy_id', NRIFA).eq('type', 'academy_wide').maybeSingle()
+  .eq('academy_id', DEMO_ACADEMY).eq('type', 'academy_wide').maybeSingle()
 
 if (wide) {
   const { count: already } = await admin.from('messages')
@@ -289,7 +289,7 @@ if (wide) {
   if (!already) {
     for (const p of parents) {
       await admin.from('channel_members').upsert(
-        { channel_id: wide.id, academy_id: NRIFA, profile_id: p.id, role: 'member' },
+        { channel_id: wide.id, academy_id: DEMO_ACADEMY, profile_id: p.id, role: 'member' },
         { onConflict: 'channel_id,profile_id' }
       )
     }
@@ -301,7 +301,7 @@ if (wide) {
     ]
     for (const [body, announcement, daysAgo] of WIDE) {
       await admin.from('messages').insert({
-        academy_id: NRIFA, channel_id: wide.id, sender_id: coachId, body,
+        academy_id: DEMO_ACADEMY, channel_id: wide.id, sender_id: coachId, body,
         is_announcement: announcement,
         created_at: new Date(now - daysAgo * day).toISOString(),
       })

@@ -29,7 +29,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const TAG = 'TESTRESULT'
 const STARTED = new Date().toISOString()
@@ -69,17 +69,17 @@ async function clean() {
   const { data: evs } = await admin
     .from('events')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', `${TAG}%`)
   for (const e of evs ?? []) {
     await admin.from('notification_queue').delete().eq('payload->>event_id', e.id)
     await admin.from('event_rsvps').delete().eq('event_id', e.id)
   }
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
   // A final score is posted to the squad's chat ("🏁 Full time: …") with no
   // event_id on the message, so deleting the event leaves it behind (the demo
   // guard found five, 12 Nov 2026). Only what this run posted.
-  await admin.from('messages').delete().eq('academy_id', NRIFA).like('body', '🏁 Full time%').gte('created_at', STARTED)
+  await admin.from('messages').delete().eq('academy_id', DEMO_ACADEMY).like('body', '🏁 Full time%').gte('created_at', STARTED)
 }
 await clean()
 
@@ -87,7 +87,7 @@ const make = async (extra = {}) => {
   const { data, error } = await admin
     .from('events')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: U8,
       type: 'match',
       title: `${TAG} vs Gladesville`,
@@ -234,7 +234,7 @@ head('8. A competition game keeps ONE score, on the fixture')
   const { data: mirrored } = await admin
     .from('events')
     .select('id, team_id, fixture_id, academy_id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .not('fixture_id', 'is', null)
     .limit(20)
 

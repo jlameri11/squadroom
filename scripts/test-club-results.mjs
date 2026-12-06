@@ -14,7 +14,7 @@ const ok = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`)
 const bad = (m) => { console.log(`  \x1b[31m✗\x1b[0m ${m}`); process.exitCode = 1 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
@@ -28,31 +28,31 @@ if (!coachS || !parentS || !ravensS) {
   process.exit(2)
 }
 const coach = coachS.client, parent = parentS.client, ravens = ravensS.client
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', NRIFA).eq('profile_id', MARCUS).maybeSingle()
+const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
 const addedClearance = !cl
-if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: NRIFA, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 const { data: mc } = await admin.from('team_members').select('role').eq('team_id', U8).eq('profile_id', MARCUS).maybeSingle()
-if (!mc) await admin.from('team_members').insert({ academy_id: NRIFA, team_id: U8, profile_id: MARCUS, role: 'coach' })
+if (!mc) await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: MARCUS, role: 'coach' })
 
 const tidy = async () => {
   const { data: evs } = await admin.from('events').select('id').like('title', 'TEST:: club%')
   for (const e of evs ?? []) await admin.from('messages').delete().eq('event_id', e.id)
   await admin.from('events').delete().like('title', 'TEST:: club%')
-  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', NRIFA).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
+  if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 }
 await tidy()
 const ago = (d) => new Date(Date.now() - d * 864e5).toISOString()
-const { data: g1 } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: 'TEST:: club win', opponent: 'Hornsby Heat', starts_at: ago(8), our_score: 3, their_score: 1, created_by: OWNER }).select('id').single()
-const { data: g2 } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: 'TEST:: club loss', opponent: 'Ravens', starts_at: ago(1), our_score: 0, their_score: 2, created_by: OWNER }).select('id').single()
+const { data: g1 } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: 'TEST:: club win', opponent: 'Hornsby Heat', starts_at: ago(8), our_score: 3, their_score: 1, created_by: OWNER }).select('id').single()
+const { data: g2 } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: 'TEST:: club loss', opponent: 'Ravens', starts_at: ago(1), our_score: 0, their_score: 2, created_by: OWNER }).select('id').single()
 
 head('1. Results across the club')
-const { data: table, error: te } = await parent.rpc('academy_results', { p_academy: NRIFA })
+const { data: table, error: te } = await parent.rpc('academy_results', { p_academy: DEMO_ACADEMY })
 if (te) { bad(`academy_results: ${te.message}`); await tidy(); process.exit(1) }
 const u8 = table.find((r) => r.team_id === U8)
 u8 && u8.played >= 2 && u8.won >= 1 && u8.lost >= 1 ? ok(`a parent reads the club table: U8 P${u8.played} W${u8.won} D${u8.drawn} L${u8.lost} ${u8.gf}–${u8.ga}`) : bad(`U8 row: ${JSON.stringify(u8)}`)
 u8 && u8.last[0] === 'L' && u8.latest?.opponent === 'Ravens' ? ok('newest first: the Ravens loss is the latest') : bad(`last: ${JSON.stringify(u8?.last)} latest: ${JSON.stringify(u8?.latest)}`)
 table.every((r) => r.season) && table.length >= 2 ? ok(`${table.length} active squads listed, each with its season`) : bad(`table: ${table.length} rows`)
-const { error: ve } = await ravens.rpc('academy_results', { p_academy: NRIFA })
+const { error: ve } = await ravens.rpc('academy_results', { p_academy: DEMO_ACADEMY })
 ve?.code === '42501' ? ok("another club's owner cannot read it") : bad(`Ravens: ${ve?.code ?? 'allowed'}`)
 
 head('2. How was today?')
@@ -66,7 +66,7 @@ const { data: mine } = await parent.rpc('event_pulse_view', { p_event: g2.id })
 mine.mine?.mood === 2 && mine.summary === null && !mine.is_coach ? ok('the family sees its own answer and nobody else’s') : bad(`parent view: ${JSON.stringify(mine)}`)
 const { data: sum } = await coach.rpc('event_pulse_view', { p_event: g2.id })
 sum.is_coach && sum.summary.so_so === 1 && sum.summary.answers[0]?.name === 'Sam Whitfield' ? ok(`the coach sees it with the name: ${sum.summary.answers[0].name} 😐`) : bad(`coach view: ${JSON.stringify(sum.summary)}`)
-const { data: future } = await admin.from('events').insert({ academy_id: NRIFA, team_id: U8, type: 'match', title: 'TEST:: club next week', opponent: 'X', starts_at: new Date(Date.now() + 3 * 864e5).toISOString(), created_by: OWNER }).select('id').single()
+const { data: future } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: 'TEST:: club next week', opponent: 'X', starts_at: new Date(Date.now() + 3 * 864e5).toISOString(), created_by: OWNER }).select('id').single()
 const { error: notYet } = await parent.rpc('pulse_in', { p_event: future.id, p_mood: 3 })
 notYet ? ok('not before the game') : bad('a pulse before the game was accepted')
 const { error: re } = await ravens.rpc('pulse_in', { p_event: g2.id, p_mood: 3 })

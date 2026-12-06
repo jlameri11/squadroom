@@ -42,7 +42,7 @@ const SUPA = new URL(URL_).host
 const ref = SUPA.split('.')[0]
 const admin = createClient(URL_, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const SPL_ORG = '00000000-0000-0000-0000-0000000a0003'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 
@@ -70,14 +70,14 @@ if (Object.values(who).some((p) => !p)) {
 }
 
 const SCREENS = [
-  { name: 'Home', as: 'parent', path: '/', org: NRIFA },
-  { name: 'Chat list', as: 'parent', path: '/chat', org: NRIFA },
-  { name: 'U8 chat', as: 'parent', path: `/chat/${u8chat.id}`, org: NRIFA },
-  { name: 'Fixtures', as: 'parent', path: '/calendar', org: NRIFA },
-  ...(game ? [{ name: 'Next game', as: 'parent', path: `/calendar/${game.id}`, org: NRIFA }] : []),
-  { name: 'Home', as: 'coach', path: '/', org: NRIFA },
-  { name: 'Admin', as: 'coach', path: '/admin', org: NRIFA },
-  { name: 'Admin', as: 'owner', path: '/admin', org: NRIFA },
+  { name: 'Home', as: 'parent', path: '/', org: DEMO_ACADEMY },
+  { name: 'Chat list', as: 'parent', path: '/chat', org: DEMO_ACADEMY },
+  { name: 'U8 chat', as: 'parent', path: `/chat/${u8chat.id}`, org: DEMO_ACADEMY },
+  { name: 'Fixtures', as: 'parent', path: '/calendar', org: DEMO_ACADEMY },
+  ...(game ? [{ name: 'Next game', as: 'parent', path: `/calendar/${game.id}`, org: DEMO_ACADEMY }] : []),
+  { name: 'Home', as: 'coach', path: '/', org: DEMO_ACADEMY },
+  { name: 'Admin', as: 'coach', path: '/admin', org: DEMO_ACADEMY },
+  { name: 'Admin', as: 'owner', path: '/admin', org: DEMO_ACADEMY },
   { name: 'Ladder', as: 'league', path: `/competitions/${spl.id}?tab=ladder`, org: SPL_ORG },
   ...(pub ? [{ name: 'Match centre', as: 'stranger', path: `/c/${pub.public_slug}`, org: null }] : []),
 ]

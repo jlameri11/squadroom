@@ -15,7 +15,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 const OUTSIDER = '00000000-0000-0000-0000-0000000000c2'
@@ -38,17 +38,17 @@ if (!owner || !parent || !outsider) {
 }
 
 async function cleanup() {
-  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', NRIFA).like('name', `${TAG} %`)
-  const { data: progs } = await admin.from('programs').select('id').eq('academy_id', NRIFA).like('name', `${TAG} %`)
+  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).like('name', `${TAG} %`)
+  const { data: progs } = await admin.from('programs').select('id').eq('academy_id', DEMO_ACADEMY).like('name', `${TAG} %`)
   const pids = (progs ?? []).map((p) => p.id)
-  const { data: kids } = await admin.from('players').select('id').eq('academy_id', NRIFA).like('full_name', `% ${TAG}`)
+  const { data: kids } = await admin.from('players').select('id').eq('academy_id', DEMO_ACADEMY).like('full_name', `% ${TAG}`)
   for (const k of kids ?? []) {
     await admin.from('notification_queue').delete().eq('kind', 'offer').filter('payload->>player_id', 'eq', k.id)
     await admin.from('offers').delete().eq('player_id', k.id)
     await admin.from('program_registrations').delete().eq('player_id', k.id)
     await admin.from('player_guardians').delete().eq('player_id', k.id)
   }
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', `% ${TAG}`)
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', `% ${TAG}`)
   if (pids.length) {
     await admin.from('payment_requests').delete().in('program_id', pids)
     await admin.from('programs').delete().in('id', pids)
@@ -58,18 +58,18 @@ async function cleanup() {
 await cleanup()
 
 // A trial, a squad program with a team and a fee, and three trialists.
-const { data: team } = await admin.from('teams').insert({ academy_id: NRIFA, name: `${TAG} U9`, age_group: 'U9', season: '2027', status: 'active' }).select('id').single()
-const { data: trial } = await admin.from('programs').insert({ academy_id: NRIFA, name: `${TAG} Trials`, kind: 'trial', status: 'open', created_by: OWNER }).select('id').single()
-const { data: squad } = await admin.from('programs').insert({ academy_id: NRIFA, name: `${TAG} U9 Squad`, kind: 'squad', status: 'open', team_id: team.id, capacity: 2, created_by: OWNER }).select('id').single()
-const { data: fee } = await admin.from('payment_requests').insert({ academy_id: NRIFA, title: `${TAG} season fee`, amount_cents: 42000, program_id: squad.id, created_by: OWNER }).select('id').single()
+const { data: team } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} U9`, age_group: 'U9', season: '2027', status: 'active' }).select('id').single()
+const { data: trial } = await admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Trials`, kind: 'trial', status: 'open', created_by: OWNER }).select('id').single()
+const { data: squad } = await admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} U9 Squad`, kind: 'squad', status: 'open', team_id: team.id, capacity: 2, created_by: OWNER }).select('id').single()
+const { data: fee } = await admin.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, title: `${TAG} season fee`, amount_cents: 42000, program_id: squad.id, created_by: OWNER }).select('id').single()
 const { data: kids } = await admin
   .from('players')
-  .insert(['Ava', 'Ben', 'Cal'].map((n, i) => ({ academy_id: NRIFA, full_name: `${n} ${TAG}`, dob: `2018-0${i + 1}-01` })))
+  .insert(['Ava', 'Ben', 'Cal'].map((n, i) => ({ academy_id: DEMO_ACADEMY, full_name: `${n} ${TAG}`, dob: `2018-0${i + 1}-01` })))
   .select('id, full_name')
-for (const k of kids) await admin.from('player_guardians').insert({ academy_id: NRIFA, player_id: k.id, profile_id: PARENT, relationship: 'parent' })
+for (const k of kids) await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: k.id, profile_id: PARENT, relationship: 'parent' })
 const { data: regs } = await admin
   .from('program_registrations')
-  .insert(kids.map((k) => ({ academy_id: NRIFA, program_id: trial.id, player_id: k.id, submitted_by: PARENT, status: 'approved' })))
+  .insert(kids.map((k) => ({ academy_id: DEMO_ACADEMY, program_id: trial.id, player_id: k.id, submitted_by: PARENT, status: 'approved' })))
   .select('id, player_id')
 const regOf = (kid) => regs.find((r) => r.player_id === kid.id).id
 const [ava, ben, cal] = kids
@@ -140,8 +140,8 @@ head('5. A full squad is the club\'s mistake, not the family\'s')
 {
   // Capacity 2: Ava is in; fill the other place; then Ben's revived offer
   // must fail loudly rather than quietly waitlist a child who was told "in".
-  const { data: filler } = await admin.from('players').insert({ academy_id: NRIFA, full_name: `Dee ${TAG}`, dob: '2018-05-05' }).select('id').single()
-  await admin.from('program_registrations').insert({ academy_id: NRIFA, program_id: squad.id, player_id: filler.id, submitted_by: OWNER, status: 'approved' })
+  const { data: filler } = await admin.from('players').insert({ academy_id: DEMO_ACADEMY, full_name: `Dee ${TAG}`, dob: '2018-05-05' }).select('id').single()
+  await admin.from('program_registrations').insert({ academy_id: DEMO_ACADEMY, program_id: squad.id, player_id: filler.id, submitted_by: OWNER, status: 'approved' })
   const { data: mine } = await parent.rpc('my_offers')
   const ben = (mine ?? []).find((x) => x.player_id === kids[1].id)
   const { error } = await parent.rpc('accept_offer', { p_offer: ben.id })

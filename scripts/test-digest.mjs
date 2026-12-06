@@ -18,7 +18,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const PARENT = '00000000-0000-0000-0000-0000000000b1'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
@@ -47,7 +47,7 @@ if (!marcus || !parent) {
 // Quiet hours off for the test, so the timing assertion is about the window.
 await admin.from('user_settings').update({ quiet_hours_enabled: false }).eq('profile_id', PARENT)
 await admin.from('channel_members').update({ muted: false }).eq('channel_id', ch.id).eq('profile_id', PARENT)
-const post = (body, extra = {}) => marcus.from('messages').insert({ academy_id: NRIFA, channel_id: ch.id, sender_id: MARCUS, body, status: 'published', ...extra }).select('id').single()
+const post = (body, extra = {}) => marcus.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: ch.id, sender_id: MARCUS, body, status: 'published', ...extra }).select('id').single()
 const parentPushes = async () => (await admin.from('notification_queue').select('kind, body, scheduled_for, dedupe_key, payload').eq('profile_id', PARENT).or(`dedupe_key.like.digest:${ch.id}:${PARENT}:%,payload->>message_id.in.(${(await admin.from('messages').select('id').like('body', `${TAG}%`)).data.map((m) => m.id).join(',') || '00000000-0000-0000-0000-000000000000'})`)).data ?? []
 
 head('1. Off: one push per message')

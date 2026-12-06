@@ -30,15 +30,15 @@ const note = (m) => console.log(`  \x1b[2m… ${m}\x1b[0m`)
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const RAVENS = '00000000-0000-0000-0000-0000000a0002'
 const SPL_ORG = '00000000-0000-0000-0000-0000000a0003'
 const TAG = 'TEST:: clubs-chat'
 
 const league = await signInBoth(admin, 'p61400000301@squadroom.invalid') // the SPL's owner
 const ravens = await signInBoth(admin, 'p61400000091@squadroom.invalid') // Ravens FC's owner — an entered club's head
-const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent at NRIFA
-const marcus = await signInBoth(admin, 'p61400000002@squadroom.invalid') // a coach at NRIFA
+const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent at DEMO_ACADEMY
+const marcus = await signInBoth(admin, 'p61400000002@squadroom.invalid') // a coach at DEMO_ACADEMY
 if (!league || !ravens || !sam || !marcus) {
   console.log("  could not sign in — the project's auth rate limit, not a failure")
   process.exit(2)
@@ -92,7 +92,7 @@ try {
   p2 ? bad(`the head could not reply: ${p2.message}`) : ok('and replies — it is two-way')
   const { data: mineRavens } = await ravens.client.rpc('my_channels', { p_academy: RAVENS })
   ;(mineRavens ?? []).some((c) => c.channel_id === ch.id) ? ok("it is in Ravens' owner's own chat list, under their own club") : bad('not in the head\'s list')
-  for (const [who, label, org] of [[sam, 'Sam, a parent', NRIFA], [marcus, 'Marcus, a coach', NRIFA]]) {
+  for (const [who, label, org] of [[sam, 'Sam, a parent', DEMO_ACADEMY], [marcus, 'Marcus, a coach', DEMO_ACADEMY]]) {
     const { data: mine } = await who.client.rpc('my_channels', { p_academy: org })
     const { data: read, error: re } = await who.client.rpc('channel_messages', { p_channel: ch.id, p_limit: 50 })
     const { error: post } = await who.client.from('messages').insert({ academy_id: SPL_ORG, channel_id: ch.id, sender_id: who.session.user.id, body: `${TAG} should not land` })

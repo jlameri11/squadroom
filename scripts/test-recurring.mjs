@@ -24,7 +24,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const SYDNEY = 'Australia/Sydney'
 const TITLE = 'TESTSERIES Training'
@@ -63,7 +63,7 @@ async function clean() {
   const { data: series } = await admin
     .from('event_series')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', 'TESTSERIES%')
   for (const s of series ?? []) {
     const { data: evs } = await admin.from('events').select('id').eq('series_id', s.id)
@@ -74,7 +74,7 @@ async function clean() {
     await admin.from('events').delete().eq('series_id', s.id)
     await admin.from('event_series').delete().eq('id', s.id)
   }
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', 'TESTSERIES%')
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', 'TESTSERIES%')
 }
 await clean()
 
@@ -90,7 +90,7 @@ const dayName = (iso) =>
 
 head('1. A parent cannot schedule anything')
 const { error: parentError } = await parent.client.rpc('create_event_series', {
-  p_academy: NRIFA,
+  p_academy: DEMO_ACADEMY,
   p_title: TITLE,
   p_days: [2],
   p_time: '17:00',
@@ -101,7 +101,7 @@ parentError ? ok('refused') : bad('a parent created a training series')
 
 head('2. Tuesdays and Thursdays, one decision')
 const { data: made, error: makeError } = await coach.client.rpc('create_event_series', {
-  p_academy: NRIFA,
+  p_academy: DEMO_ACADEMY,
   p_title: TITLE,
   p_team: U8,
   p_days: [2, 4],
@@ -147,7 +147,7 @@ head('3. Daylight saving does not move training')
 // adding 7 × 24 hours to a UTC instant holds UTC constant and so slides to
 // 16:00 local — twenty families an hour late, once.
 const { data: dst, error: dstError } = await coach.client.rpc('create_event_series', {
-  p_academy: NRIFA,
+  p_academy: DEMO_ACADEMY,
   p_title: `${TITLE} across April`,
   p_days: [2],
   p_time: '17:00',
@@ -177,7 +177,7 @@ if (dstError) {
 
 head('4. A typo in the end date is refused, not half-applied')
 const { error: tooMany } = await coach.client.rpc('create_event_series', {
-  p_academy: NRIFA,
+  p_academy: DEMO_ACADEMY,
   p_title: `${TITLE} decade`,
   p_days: [1, 2, 3, 4, 5],
   p_time: '17:00',
@@ -187,7 +187,7 @@ const { error: tooMany } = await coach.client.rpc('create_event_series', {
 tooMany ? ok(`refused: "${tooMany.message.slice(0, 55)}…"`) : bad('created a decade of sessions')
 
 const { error: noneFall } = await coach.client.rpc('create_event_series', {
-  p_academy: NRIFA,
+  p_academy: DEMO_ACADEMY,
   p_title: `${TITLE} impossible`,
   p_days: [0],
   p_time: '17:00',
@@ -199,7 +199,7 @@ noneFall ? ok('a window with no matching day is refused') : bad('created an empt
 const { count: leftovers } = await admin
   .from('event_series')
   .select('id', { count: 'exact', head: true })
-  .eq('academy_id', NRIFA)
+  .eq('academy_id', DEMO_ACADEMY)
   .like('title', '%decade%')
 leftovers === 0 ? ok('and nothing was left behind') : bad(`${leftovers} orphan series rows`)
 
@@ -224,7 +224,7 @@ const { data: kids } = await admin
 
 if (kids) {
   const { error: rsvpError } = await parent.client.from('event_rsvps').insert({
-    academy_id: NRIFA,
+    academy_id: DEMO_ACADEMY,
     event_id: firstRow.id,
     profile_id: parent.id,
     player_id: kids.player_id,
@@ -236,7 +236,7 @@ if (kids) {
 }
 
 const { data: upcoming } = await parent.client.rpc('my_upcoming_events', {
-  p_academy: NRIFA,
+  p_academy: DEMO_ACADEMY,
   p_days: 1000,
 })
 ;(upcoming ?? []).some((e) => e.title === TITLE)
@@ -306,10 +306,10 @@ if (ravens) {
     const { data: seen } = await outsider.client
       .from('event_series')
       .select('id')
-      .eq('academy_id', NRIFA)
+      .eq('academy_id', DEMO_ACADEMY)
     seen?.length === 0 ? ok('event_series: nothing') : bad(`${seen?.length} series leaked`)
     const { error: hijack } = await outsider.client.rpc('create_event_series', {
-      p_academy: NRIFA,
+      p_academy: DEMO_ACADEMY,
       p_title: 'TESTSERIES hijack',
       p_days: [2],
       p_time: '17:00',

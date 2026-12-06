@@ -31,7 +31,7 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 if (SHOTS) mkdirSync('.shots', { recursive: true })
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const MARCUS = '00000000-0000-0000-0000-0000000000a2'
 const COURSE = 'Zz Foundation of Football'
 const TEAM = 'Zz Safety U12'
@@ -45,24 +45,24 @@ const placeholder = async (profileId) => {
 }
 
 async function cleanup() {
-  const { data: accs } = await admin.from('staff_accreditations').select('id').eq('academy_id', NRIFA).eq('title', COURSE)
+  const { data: accs } = await admin.from('staff_accreditations').select('id').eq('academy_id', DEMO_ACADEMY).eq('title', COURSE)
   for (const a of accs ?? []) {
     await admin.from('notification_queue').delete().contains('payload', { accreditation_id: a.id })
     await admin.from('staff_accreditations').delete().eq('id', a.id)
   }
-  const { data: incs } = await admin.from('incident_reports').select('id').eq('academy_id', NRIFA).like('what', 'Zz %')
+  const { data: incs } = await admin.from('incident_reports').select('id').eq('academy_id', DEMO_ACADEMY).like('what', 'Zz %')
   for (const i of incs ?? []) {
     await admin.from('notification_queue').delete().contains('payload', { report: 'incident_reports', id: i.id })
     await admin.from('incident_reports').delete().eq('id', i.id)
   }
-  await admin.from('activity_log').delete().eq('academy_id', NRIFA).in('action', ['accreditation_recorded', 'accreditation_removed']).gte('at', started)
-  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', NRIFA).eq('name', TEAM)
+  await admin.from('activity_log').delete().eq('academy_id', DEMO_ACADEMY).in('action', ['accreditation_recorded', 'accreditation_removed']).gte('at', started)
+  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).eq('name', TEAM)
   for (const t of teams ?? []) { await admin.from('events').delete().eq('team_id', t.id); await admin.from('teams').delete().eq('id', t.id) }
-  await admin.from('players').delete().eq('academy_id', NRIFA).like('full_name', 'Zz Safety %')
+  await admin.from('players').delete().eq('academy_id', DEMO_ACADEMY).like('full_name', 'Zz Safety %')
 }
 await cleanup()
 
-const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // NRIFA's owner
+const headOf = await signInBoth(admin, 'head@squadroom-demo.test') // the Demo Academy's owner
 const sam = await signInBoth(admin, 'p61400000011@squadroom.invalid') // a parent
 const marcusEmail = await placeholder(MARCUS)
 const marcus = marcusEmail ? await signInBoth(admin, marcusEmail) : null
@@ -72,12 +72,12 @@ if (!headOf || !sam || !marcus) {
 }
 const headId = headOf.session.user.id
 // The welfare people, to read the register: the first officer or President who is not the owner.
-const { data: welfare } = await headOf.client.rpc('welfare_contacts', { p_academy: NRIFA })
+const { data: welfare } = await headOf.client.rpc('welfare_contacts', { p_academy: DEMO_ACADEMY })
 
 // A squad, a child, a game this morning.
-const { data: team } = await admin.from('teams').insert({ academy_id: NRIFA, name: TEAM, age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
-const { data: kid } = await admin.from('players').insert({ academy_id: NRIFA, team_id: team.id, full_name: 'Zz Safety Kid', dob: '2014-06-06' }).select('id').single()
-const { data: game } = await admin.from('events').insert({ academy_id: NRIFA, team_id: team.id, type: 'match', title: 'Zz Safety v Rovers', opponent: 'Zz Rovers', starts_at: new Date(Date.now() - 2 * 3600e3).toISOString(), ends_at: new Date(Date.now() - 3600e3).toISOString(), venue: 'Zz Oval', source: 'manual' }).select('id').single()
+const { data: team } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: TEAM, age_group: 'U12', season: '2026', status: 'active' }).select('id').single()
+const { data: kid } = await admin.from('players').insert({ academy_id: DEMO_ACADEMY, team_id: team.id, full_name: 'Zz Safety Kid', dob: '2014-06-06' }).select('id').single()
+const { data: game } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: team.id, type: 'match', title: 'Zz Safety v Rovers', opponent: 'Zz Rovers', starts_at: new Date(Date.now() - 2 * 3600e3).toISOString(), ends_at: new Date(Date.now() - 3600e3).toISOString(), venue: 'Zz Oval', source: 'manual' }).select('id').single()
 
 let accId = null
 let incidentId = null
@@ -85,18 +85,18 @@ try {
   head('1. Accreditation: recorded for someone else, read by the right people')
   {
     const soon = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10)
-    const { data: id, error } = await headOf.client.rpc('record_accreditation', { p_academy: NRIFA, p_profile: MARCUS, p_title: COURSE, p_expires_on: soon, p_number: 'FFA-ZZ-1', p_note: null })
+    const { data: id, error } = await headOf.client.rpc('record_accreditation', { p_academy: DEMO_ACADEMY, p_profile: MARCUS, p_title: COURSE, p_expires_on: soon, p_number: 'FFA-ZZ-1', p_note: null })
     !error && id ? ok(`the owner records Marcus's ${COURSE}, runs out in 20 days`) : bad(`record: ${error?.message}`)
     accId = id
-    const { error: self } = await headOf.client.rpc('record_accreditation', { p_academy: NRIFA, p_profile: headId, p_title: 'Zz own', p_expires_on: soon, p_number: null, p_note: null })
+    const { error: self } = await headOf.client.rpc('record_accreditation', { p_academy: DEMO_ACADEMY, p_profile: headId, p_title: 'Zz own', p_expires_on: soon, p_number: null, p_note: null })
     self && /somebody else/.test(self.message) ? ok('nobody records their own') : bad(`self: ${self?.message ?? 'allowed'}`)
-    const { error: pe } = await sam.client.rpc('record_accreditation', { p_academy: NRIFA, p_profile: MARCUS, p_title: 'Zz parent', p_expires_on: soon, p_number: null, p_note: null })
+    const { error: pe } = await sam.client.rpc('record_accreditation', { p_academy: DEMO_ACADEMY, p_profile: MARCUS, p_title: 'Zz parent', p_expires_on: soon, p_number: null, p_note: null })
     pe ? ok('a parent records none') : bad('a parent recorded one')
-    const { data: board } = await headOf.client.rpc('accreditation_board', { p_academy: NRIFA })
+    const { data: board } = await headOf.client.rpc('accreditation_board', { p_academy: DEMO_ACADEMY })
     const row = (board ?? []).find((r) => r.profile_id === MARCUS)
     const acc = row?.accreditations?.find((a) => a.id === id)
     acc && acc.state === 'expiring' && acc.days_left <= 20 ? ok(`the board: Marcus's is expiring, ${acc.days_left} days left`) : bad(`board: ${JSON.stringify(row).slice(0, 200)}`)
-    const { data: pb } = await sam.client.rpc('accreditation_board', { p_academy: NRIFA })
+    const { data: pb } = await sam.client.rpc('accreditation_board', { p_academy: DEMO_ACADEMY })
     pb === null ? ok('a parent reads no board') : bad('a parent read the board')
     const { data: own } = await marcus.client.from('staff_accreditations').select('id, title').eq('id', id)
     ;(own ?? []).length === 1 ? ok('Marcus reads his own') : bad(`own: ${JSON.stringify(own)}`)
@@ -122,9 +122,9 @@ try {
 
   head('3. An incident from the ground: filed by the coach, read by the welfare people')
   {
-    const { error: pe } = await sam.client.rpc('file_incident_report', { p_academy: NRIFA, p_what: 'Zz a parent filing', p_event: game.id, p_player: kid.id })
+    const { error: pe } = await sam.client.rpc('file_incident_report', { p_academy: DEMO_ACADEMY, p_what: 'Zz a parent filing', p_event: game.id, p_player: kid.id })
     pe ? ok('a parent files none') : bad('a parent filed an incident')
-    const { data: id, error } = await headOf.client.rpc('file_incident_report', { p_academy: NRIFA, p_what: 'Zz twisted ankle in the second half', p_event: game.id, p_player: kid.id, p_first_aid: 'Ice, elevated, walked off', p_ambulance: false, p_parent_told: true })
+    const { data: id, error } = await headOf.client.rpc('file_incident_report', { p_academy: DEMO_ACADEMY, p_what: 'Zz twisted ankle in the second half', p_event: game.id, p_player: kid.id, p_first_aid: 'Ice, elevated, walked off', p_ambulance: false, p_parent_told: true })
     !error && id ? ok('the coach files it: who, what, first aid, the parent told') : bad(`file: ${error?.message}`)
     incidentId = id
     const { data: mine } = await headOf.client.from('incident_reports').select('id, what').eq('id', id)
@@ -147,7 +147,7 @@ try {
     }
     if (!reader) note('no welfare contact could sign in by phone; the register is covered by test-rls 206')
     else {
-      const { data: reg } = await reader.who.client.rpc('incident_register', { p_academy: NRIFA })
+      const { data: reg } = await reader.who.client.rpc('incident_register', { p_academy: DEMO_ACADEMY })
       const row = (reg ?? []).find((r) => r.id === id)
       row && row.who === 'Zz Safety Kid' && row.parent_told && row.status === 'open' ? ok(`${reader.name} reads the register: ${row.who}, "${row.what}"`) : bad(`register: ${JSON.stringify(reg).slice(0, 200)}`)
       const { error: re } = await reader.who.client.rpc('review_incident', { p_report: id, p_outcome: 'Parent rang, fine by Monday' })
@@ -165,7 +165,7 @@ try {
     await page.setViewport({ width: 375, height: 812 })
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
     await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(who.session)).toString('base64'), domain: 'localhost', path: '/' })
-    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+    await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
     await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
     if (waitFor) await page.waitForSelector(waitFor, { timeout: 30000 }).catch(() => null)
     await sleep(300)
@@ -217,8 +217,8 @@ try {
   }
 } finally {
   await cleanup()
-  const { count: t } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).eq('name', TEAM)
-  const { count: a } = await admin.from('staff_accreditations').select('id', { count: 'exact', head: true }).eq('academy_id', NRIFA).eq('title', COURSE)
+  const { count: t } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('name', TEAM)
+  const { count: a } = await admin.from('staff_accreditations').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('title', COURSE)
   t === 0 && a === 0 ? ok('the demo is as it was') : bad(`left behind: ${t} squads, ${a} accreditations`)
 }
 console.log(process.exitCode ? '' : '\n  \x1b[32msafety: accreditation with dates and warnings, incidents from the ground to the welfare people\x1b[0m\n')

@@ -4,7 +4,7 @@ const admin=createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persi
 const anon =createClient(URL, PUB,{auth:{persistSession:false}})
 const ok=m=>console.log(`  \x1b[32m✓\x1b[0m ${m}`), bad=m=>{console.log(`  \x1b[31m✗\x1b[0m ${m}`);process.exitCode=1}
 const head=m=>console.log(`\n${m}`)
-const NRIFA='00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY='00000000-0000-0000-0000-0000000a0001'
 async function sess(email){
   const { data:l } = await admin.auth.admin.generateLink({type:'magiclink', email})
   // generateLink is rate limited per project as well as verifyOtp, and
@@ -27,42 +27,42 @@ const ravens  = await sess('p61400000092@squadroom.invalid')    // other academy
 // The conversations that were here before this suite: kept. It used to
 // delete every direct message in the club before it started — a demo's real
 // conversations included — and then left its own two behind (5 Nov 2026).
-const { data: dmsBefore } = await admin.from('channels').select('id').eq('type','direct').eq('academy_id', NRIFA)
+const { data: dmsBefore } = await admin.from('channels').select('id').eq('type','direct').eq('academy_id', DEMO_ACADEMY)
 const existedBefore = new Set((dmsBefore ?? []).map((c) => c.id))
 
 head('1. A parent can message their coach')
-const { data: dm, error: e1 } = await sam.client.rpc('open_direct_channel', { p_academy: NRIFA, p_other: coach.id })
+const { data: dm, error: e1 } = await sam.client.rpc('open_direct_channel', { p_academy: DEMO_ACADEMY, p_other: coach.id })
 e1 ? bad(e1.message) : ok('DM opened')
 
 head('2. Opening it again returns the same conversation')
-const { data: again } = await sam.client.rpc('open_direct_channel', { p_academy: NRIFA, p_other: coach.id })
+const { data: again } = await sam.client.rpc('open_direct_channel', { p_academy: DEMO_ACADEMY, p_other: coach.id })
 again === dm ? ok('same channel, not a duplicate') : bad(`got a different channel: ${again}`)
 
 head('3. And from the coach’s side too')
-const { data: fromCoach } = await coach.client.rpc('open_direct_channel', { p_academy: NRIFA, p_other: sam.id })
+const { data: fromCoach } = await coach.client.rpc('open_direct_channel', { p_academy: DEMO_ACADEMY, p_other: sam.id })
 fromCoach === dm ? ok('same channel regardless of who opens it') : bad('created a second conversation')
 
 head('4. Parent to parent is refused while the academy is staff_only')
-const { error: e4 } = await sam.client.rpc('open_direct_channel', { p_academy: NRIFA, p_other: priya.id })
+const { error: e4 } = await sam.client.rpc('open_direct_channel', { p_academy: DEMO_ACADEMY, p_other: priya.id })
 e4 ? ok('refused — the safeguarding default holds') : bad('two parents opened a private channel')
 
 head('5. Unless the academy opens it')
-await coach.client.from('academies').update({ dm_policy: 'open' }).eq('id', NRIFA)
-const { error: e5 } = await sam.client.rpc('open_direct_channel', { p_academy: NRIFA, p_other: priya.id })
+await coach.client.from('academies').update({ dm_policy: 'open' }).eq('id', DEMO_ACADEMY)
+const { error: e5 } = await sam.client.rpc('open_direct_channel', { p_academy: DEMO_ACADEMY, p_other: priya.id })
 e5 ? bad(`still refused: ${e5.message}`) : ok('allowed once the academy sets dm_policy = open')
-await coach.client.from('academies').update({ dm_policy: 'staff_only' }).eq('id', NRIFA)
+await coach.client.from('academies').update({ dm_policy: 'staff_only' }).eq('id', DEMO_ACADEMY)
 
 head('6. Nobody can message across academies')
-const { error: e6 } = await sam.client.rpc('open_direct_channel', { p_academy: NRIFA, p_other: ravens.id })
+const { error: e6 } = await sam.client.rpc('open_direct_channel', { p_academy: DEMO_ACADEMY, p_other: ravens.id })
 e6 ? ok('refused — not a member of this academy') : bad('opened a DM with another academy')
 
 head('7. A DM is named after the other person')
-const { data: chans } = await sam.client.rpc('my_channels', { p_academy: NRIFA })
+const { data: chans } = await sam.client.rpc('my_channels', { p_academy: DEMO_ACADEMY })
 const row = chans.find(c => c.channel_id === dm)
 row?.name === 'Joey Lameri' ? ok(`listed as "${row.name}"`) : bad(`named "${row?.name}"`)
 
 head('8. And is private to the two of them')
-const { data: seen } = await priya.client.rpc('my_channels', { p_academy: NRIFA })
+const { data: seen } = await priya.client.rpc('my_channels', { p_academy: DEMO_ACADEMY })
 seen.some(c => c.channel_id === dm) ? bad('another parent sees the DM') : ok('invisible to everyone else')
 
 // ---------- approval queue ----------
@@ -73,7 +73,7 @@ await admin.from('messages').delete().like('body','AQ::%')
 
 head('9. With approval on, a parent’s message is held')
 const { data: held, error: e9 } = await sam.client.from('messages')
-  .insert({ academy_id: NRIFA, channel_id: u8.id, sender_id: sam.id, body:'AQ::held', status:'pending' })
+  .insert({ academy_id: DEMO_ACADEMY, channel_id: u8.id, sender_id: sam.id, body:'AQ::held', status:'pending' })
   .select('id, status').single()
 e9 ? bad(e9.message) : held.status === 'pending' ? ok('queued') : bad(`status ${held.status}`)
 
@@ -113,7 +113,7 @@ const { data: edited } = await admin.from('messages').select('edited_at').eq('id
 await coach.client.from('channels').update({ restrictions: {} }).eq('id', u8.id)
 await admin.from('messages').delete().like('body','AQ::%')
 // Only the conversations this suite opened go.
-const { data: dmsAfter } = await admin.from('channels').select('id').eq('type','direct').eq('academy_id', NRIFA)
+const { data: dmsAfter } = await admin.from('channels').select('id').eq('type','direct').eq('academy_id', DEMO_ACADEMY)
 const opened = (dmsAfter ?? []).map((c) => c.id).filter((id) => !existedBefore.has(id))
 if (opened.length) {
   await admin.from('messages').delete().in('channel_id', opened)

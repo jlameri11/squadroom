@@ -1,5 +1,5 @@
 /**
- * The draw, at NRIFA's real tournament size: 21 teams, 3 groups of 7,
+ * The draw, at the Demo Academy's real tournament size: 21 teams, 3 groups of 7,
  * 4 fields, 20-minute games with a 5-minute gap, from 8am.
  */
 import { createClient } from '@supabase/supabase-js'

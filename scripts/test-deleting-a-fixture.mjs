@@ -26,7 +26,7 @@ const bad = (m) => {
 }
 const head = (m) => console.log(`\n${m}`)
 
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
 const TAG = 'TESTDELFIX'
@@ -43,13 +43,13 @@ async function clean() {
   const { data: evs } = await admin
     .from('events')
     .select('id')
-    .eq('academy_id', NRIFA)
+    .eq('academy_id', DEMO_ACADEMY)
     .like('title', `${TAG}%`)
   for (const e of evs ?? []) {
     await admin.from('notification_queue').delete().eq('payload->>event_id', e.id)
     await admin.from('messages').delete().eq('event_id', e.id)
   }
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
 }
 await clean()
 
@@ -57,7 +57,7 @@ async function fixtureWithCard(body) {
   const { data: event } = await admin
     .from('events')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       team_id: U8,
       type: 'match',
       title: `${TAG} vs Gladesville`,
@@ -70,7 +70,7 @@ async function fixtureWithCard(body) {
   const { data: card, error } = await admin
     .from('messages')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       channel_id: channel.id,
       sender_id: OWNER,
       event_id: event.id,
@@ -129,7 +129,7 @@ head('3. An attachment counts as content too')
   const { data: withPhoto } = await admin
     .from('messages')
     .insert({
-      academy_id: NRIFA,
+      academy_id: DEMO_ACADEMY,
       channel_id: channel.id,
       sender_id: OWNER,
       event_id: event.id,

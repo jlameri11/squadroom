@@ -31,7 +31,7 @@ const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL
 const ref = URL_.split('//')[1].split('.')[0]
 const admin = createClient(URL_, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const NRIFA = '00000000-0000-0000-0000-0000000a0001'
+const DEMO_ACADEMY = '00000000-0000-0000-0000-0000000a0001'
 const U8 = '00000000-0000-0000-0000-0000000d0008'
 const LEO = '00000000-0000-0000-0000-0000000e0001'
 const OWNER = '00000000-0000-0000-0000-0000000000a1'
@@ -55,7 +55,7 @@ const STARTED = new Date().toISOString()
 // The score taps are the squad's coach's: Marcus coaches U8 in the demo, but
 // not always on the team's own roster row (test-live does the same).
 const { data: marcusOnU8 } = await admin.from('team_members').select('profile_id').eq('team_id', U8).eq('profile_id', coach.session.user.id).maybeSingle()
-if (!marcusOnU8) await admin.from('team_members').insert({ academy_id: NRIFA, team_id: U8, profile_id: coach.session.user.id, role: 'coach' })
+if (!marcusOnU8) await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: U8, profile_id: coach.session.user.id, role: 'coach' })
 
 // A game needing Leo's answer: the next U8 match. His answer is put back after.
 const { data: nextGame } = await admin.from('events').select('id').eq('team_id', U8).eq('type', 'match').is('cancelled_at', null)
@@ -76,7 +76,7 @@ async function cleanup() {
   // A builder answers with an error, never throws; the archive may not hold the text at all.
   await admin.from('deleted_message_archive').delete().like('body', `${TAG}%`)
   // The match-day game and everything hanging off it.
-  await admin.from('events').delete().eq('academy_id', NRIFA).like('title', `${TAG}%`)
+  await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
 }
 const restoreCoach = async () => {
   if (!marcusOnU8) await admin.from('team_members').delete().eq('team_id', U8).eq('profile_id', coach.session.user.id)
@@ -93,7 +93,7 @@ async function open(person, path) {
     await page.emulateCPUThrottling(4)
   }
   await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(person.session)).toString('base64'), domain: 'localhost', path: '/' })
-  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, NRIFA)
+  await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 90000 })
   return { context, page }
 }
@@ -190,7 +190,7 @@ try {
     for (let i = 0; i < RUNS; i++) {
       // A match on now, so the taps are offered; the coach kicks off, then +1 Them.
       const { data: game } = await admin.from('events').insert({
-        academy_id: NRIFA, team_id: U8, type: 'match', title: `${TAG} v Timers`, opponent: 'Timers',
+        academy_id: DEMO_ACADEMY, team_id: U8, type: 'match', title: `${TAG} v Timers`, opponent: 'Timers',
         starts_at: new Date(Date.now() - 5 * 60e3).toISOString(), ends_at: new Date(Date.now() + 55 * 60e3).toISOString(), created_by: OWNER,
       }).select('id').single()
       // The score panel lives on the Match sheet tab (#sheet); before kick-off the page opens on the preview.
