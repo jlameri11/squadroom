@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import { LegalLinks } from '@/components/legal/legal-footer'
 
 export const metadata: Metadata = {
   title: 'How Squadroom looks after your info',
@@ -51,7 +53,7 @@ export default function PrivacyPage() {
           </div>
           <div>
             <dt className="font-medium text-ink">Your controls</dt>
-            <dd>Settings → My family: each child&apos;s details, medical notes, agreements (agree or withdraw, versioned), kit sizes, the public-name switch, and who can see what. Settings → Your data: download everything we hold, or erase your account — the function tells you what is kept and why (safeguarding reports, the club&apos;s payment records, WWCC records, and the child&apos;s roster row, which belongs to the club).</dd>
+            <dd>Settings → My family: each child&apos;s details, medical notes, agreements (agree or withdraw, versioned), kit sizes, the public-name switch, and who can see what. Settings → Sign-in → Your data: download everything we hold, or erase your account — the function tells you what is kept and why (safeguarding reports, the club&apos;s payment records, WWCC records, and the child&apos;s roster row, which belongs to the club).</dd>
           </div>
           <div>
             <dt className="font-medium text-ink">Where it lives</dt>
@@ -59,10 +61,54 @@ export default function PrivacyPage() {
           </div>
           <div>
             <dt className="font-medium text-ink">Questions</dt>
-            <dd>Ask your club first — they are the organisation that holds the record. This notice is reviewed against the Children&apos;s Online Privacy Code; a legal review is planned before Squadroom&apos;s second club.</dd>
+            <dd>About your child&apos;s record, ask your club first — they are the organisation that holds it. About Squadroom itself, or to use any of the controls above when you cannot sign in, write to us from the <Link href="/support" className="underline underline-offset-4">support page</Link>. This notice is written with the Children&apos;s Online Privacy Code in mind.</dd>
           </div>
         </dl>
       </section>
+
+      <section className="card mt-4 p-4 text-sm leading-relaxed text-ink-2" data-privacy-adults>
+        <h2 className="font-semibold text-ink">For everyone with an account</h2>
+        <dl className="mt-2 space-y-3">
+          <div>
+            <dt className="font-medium text-ink">Who has an account</dt>
+            <dd>Adults: parents and carers, coaches, referees and the people who run a club or league. From 13 a teenager may have their own login with a parent&apos;s approval. Younger children never do.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">What we hold about you</dt>
+            <dd>Your name, email address and mobile number; your password, stored only as a scrambled hash; your role in each club; the messages, photos, voice messages, answers and forms you send; what you owe and have paid your club; a working with children check number if you are staff and your club records it; and, if you turn notifications on, a token that lets us reach this phone or browser.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">What we do with it</dt>
+            <dd>Run the app for you and your club: show you your teams, tell you when a game moves, let your club reach you. Nothing else. No advertising, no tracking across other apps or sites, nothing sold.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">Your phone</dt>
+            <dd>The camera and microphone are used only when you take a photo or record a voice message. When a coach picks a contact to invite, the app is handed that one person; your address book is never read in bulk and never uploaded. The app does not collect your location.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">Payments</dt>
+            <dd>Card payments to a club are taken by Stripe on Stripe&apos;s own page. Your card number never reaches Squadroom; we keep what was paid, to whom and when.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">Who handles data for us</dt>
+            <dd>Companies that provide the service underneath: Supabase (the database and files, in Sydney), Netlify (the website), Stripe (card payments), Resend (email), Twilio (sign-in codes by text), and Apple and Google (delivering notifications to your phone). Each receives only what its job needs. Some of them operate outside Australia.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">How long</dt>
+            <dd>While your account is open. When you erase it, your details and messages go; the screen tells you first what is kept and why (safeguarding reports, the club&apos;s payment records, working with children check records, and a child&apos;s place on a club&apos;s roster, which is the club&apos;s record).</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">Messages you send us</dt>
+            <dd>A message from the support page is kept with the name and email address you give, so a person can reply.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">Changes</dt>
+            <dd>If this notice changes in a way that matters, we say so in the app before it takes effect. Last updated 7 December 2026.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <LegalLinks current="/privacy" className="mt-6 text-ink-3" />
     </main>
   )
 }

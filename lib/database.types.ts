@@ -1935,6 +1935,61 @@ export type Database = {
           },
         ]
       }
+      contact_messages: {
+        Row: {
+          created_at: string
+          email: string
+          emailed_at: string | null
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          ip_hash: string | null
+          message: string
+          name: string
+          profile_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          emailed_at?: string | null
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          ip_hash?: string | null
+          message: string
+          name: string
+          profile_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          emailed_at?: string | null
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          ip_hash?: string | null
+          message?: string
+          name?: string
+          profile_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_messages_handled_by_fkey"
+            columns: ["handled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contact_messages_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deleted_message_archive: {
         Row: {
           academy_id: string
@@ -9453,6 +9508,40 @@ export type Database = {
           },
         ]
       }
+      user_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_blocks_blocked_id_fkey"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocker_id_fkey"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_settings: {
         Row: {
           compact_lists: boolean
@@ -9964,6 +10053,7 @@ export type Database = {
         Returns: string
       }
       bans_list: { Args: { p_academy: string }; Returns: Json }
+      block_person: { Args: { p_profile: string }; Returns: Json }
       broadcast_to_competition: {
         Args: { p_body: string; p_competition: string; p_urgent?: boolean }
         Returns: number
@@ -10754,6 +10844,10 @@ export type Database = {
       ground_slots: { Args: { p_venue: string }; Returns: Json }
       group_channel_info: { Args: { p_channel: string }; Returns: Json }
       group_overview: { Args: { p_academy: string }; Returns: Json }
+      handle_contact_message: {
+        Args: { p_done?: boolean; p_message: string }
+        Returns: undefined
+      }
       head_to_head: { Args: { p_fixture: string }; Returns: Json }
       help_with: { Args: { p_job: string }; Returns: Json }
       home_competitions: { Args: { p_academy?: string }; Returns: Json }
@@ -10942,6 +11036,14 @@ export type Database = {
       }
       my_account: { Args: Record<PropertyKey, never>; Returns: Json }
       my_appointments: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_blocks: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          full_name: string
+          profile_id: string
+        }[]
+      }
       my_calendar_token: { Args: { p_rotate?: boolean }; Returns: string }
       my_channels: {
         Args: { p_academy: string }
@@ -12149,6 +12251,7 @@ export type Database = {
       two_step_state: { Args: { p_academy: string }; Returns: string }
       two_step_status: { Args: Record<PropertyKey, never>; Returns: Json }
       two_step_trust_this_session: { Args: { p_device: string }; Returns: Json }
+      unblock_person: { Args: { p_profile: string }; Returns: boolean }
       undo_event_import: {
         Args: { p_academy: string; p_refs: string[]; p_team: string }
         Returns: number

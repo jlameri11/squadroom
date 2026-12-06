@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { LegalLinks } from '@/components/legal/legal-footer'
 
 /**
  * The ground every account screen sits on (the sign-up brief, 12 Nov 2026:
@@ -24,6 +25,7 @@ export function AccountFrame({ children }: { children: React.ReactNode }) {
           data-brand-logo
         />
         {children}
+        <LegalLinks className="mt-6 opacity-80" />
       </div>
     </main>
   )

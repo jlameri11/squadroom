@@ -6,6 +6,7 @@ import { WelfareContact } from '@/components/welfare-contact'
 import { HelpScreen } from './help-screen'
 import { RequestARole } from '../role-request'
 import { SettingsLinks } from '../settings-menu'
+import { LegalLinks } from '@/components/legal/legal-footer'
 
 /**
  * Settings → Help. Ask Squadroom (G-03: the screen talks to support_threads
@@ -24,6 +25,7 @@ export default async function HelpPage() {
         />
         <WelfareContact />
         <WhenOn feature="role_requests"><RequestARole /></WhenOn>
+        <LegalLinks className="mt-6 text-ink-3" />
       </div>
     </AppShellPage>
   )

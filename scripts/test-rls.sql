@@ -6155,6 +6155,166 @@ begin
     insert into rls_results values (326,'an invite''s email count is the server''s: the organiser renames the invite but cannot reset the count, and an outsider reads no invite (0334)', r326);
   end;
 
+  -- 0336: a message from the support page — written by the server only, read by the platform admins only.
+  declare
+    r327 text := 'FAIL (did not finish)'; r328 text := 'FAIL (did not finish)'; r329 text := 'FAIL (did not finish)';
+    v_m uuid; v_anon_ins boolean := false; v_auth_ins boolean := false; v_anon_seen int := -1; v_parent_seen int; v_admin_seen int;
+    v_upd int; v_del int; v_refused boolean := false; v_done timestamptz; v_msg text;
+  begin
+    begin
+      insert into public.contact_messages (name, email, message) values ('RLS Probe', 'probe@example.org', 'rls probe message') returning id into v_m;
+      insert into public.platform_admins (profile_id, note) values (COACH, 'rls probe') on conflict do nothing;
+
+      -- 327. No browser writes one: not a visitor, not a signed-in parent.
+      perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
+      execute 'set local role anon';
+      begin
+        insert into public.contact_messages (name, email, message) values ('Direct', 'direct@example.org', 'direct insert by anon');
+        v_anon_ins := true;
+      exception when others then null; end;
+      begin
+        select count(*) into v_anon_seen from public.contact_messages;
+      exception when others then v_anon_seen := 0; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      begin
+        insert into public.contact_messages (name, email, message) values ('Direct', 'direct@example.org', 'direct insert by a parent');
+        v_auth_ins := true;
+      exception when others then null; end;
+      -- 328. A parent reads none, changes none, and cannot tick one off.
+      select count(*) into v_parent_seen from public.contact_messages;
+      begin
+        update public.contact_messages set message = 'changed' where id = v_m;
+        get diagnostics v_upd = row_count;
+      exception when others then v_upd := 0; end;
+      begin
+        delete from public.contact_messages where id = v_m;
+        get diagnostics v_del = row_count;
+      exception when others then v_del := 0; end;
+      begin
+        perform public.handle_contact_message(v_m, true);
+      exception when others then v_refused := true; end;
+      execute 'reset role';
+      -- 329. A platform admin reads it and ticks it off; the words are not theirs to change.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_admin_seen from public.contact_messages where id = v_m;
+      perform public.handle_contact_message(v_m, true);
+      begin
+        update public.contact_messages set message = 'changed by admin' where id = v_m;
+      exception when others then null; end;
+      execute 'reset role';
+      select handled_at, message into v_done, v_msg from public.contact_messages where id = v_m;
+
+      r327 := case when not v_anon_ins and not v_auth_ins then 'PASS'
+                   else 'FAIL (a visitor inserted '||v_anon_ins||', a parent inserted '||v_auth_ins||')' end;
+      r328 := case when v_anon_seen = 0 and v_parent_seen = 0 and v_upd = 0 and v_del = 0 and v_refused then 'PASS'
+                   else 'FAIL (a visitor reads '||v_anon_seen||', a parent reads '||v_parent_seen||', updates '||v_upd||', deletes '||v_del||', tick refused '||v_refused||')' end;
+      r329 := case when v_admin_seen = 1 and v_done is not null and v_msg = 'rls probe message' then 'PASS'
+                   else 'FAIL (admin reads '||v_admin_seen||', done '||coalesce(v_done::text,'null')||', message '||coalesce(v_msg,'null')||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r327 := 'FAIL (stopped: '||sqlerrm||')'; r328 := r327; r329 := r327;
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (327,'a message from the support page is written by the server only: no visitor and no signed-in person inserts one (0336)', r327);
+    insert into rls_results values (328,'nobody but a platform admin reads, changes, deletes or ticks off a support-page message (0336)', r328);
+    insert into rls_results values (329,'a platform admin reads a support-page message and ticks it off, and cannot rewrite it (0336)', r329);
+  end;
+
+  -- 0337: block a person in chat — hidden for the blocker only, staff stay, the private line closes in the database, a report still goes.
+  declare
+    r350 text := 'FAIL (did not finish)'; r351 text := 'FAIL (did not finish)'; r352 text := 'FAIL (did not finish)'; r353 text := 'FAIL (did not finish)';
+    PRIYA constant uuid := '00000000-0000-0000-0000-0000000000b2'; -- another U8 parent
+    v_mp uuid; v_mc uuid; v_m2 uuid; v_dm uuid; v_staff jsonb; v_plain jsonb; v_rep uuid;
+    v_sam_parent int; v_sam_coach int; v_priya_sees int; v_marcus_sees int; v_after int; v_search int;
+    v_theirs int; v_mine int; v_ins boolean := false; v_foreign_del int;
+    v_open boolean := false; v_post boolean := false; v_own_post boolean := false; v_again boolean := false; v_words text := '';
+    v_pushed int;
+  begin
+    begin
+      insert into public.messages (academy_id, channel_id, sender_id, body) values (ACAD_A, v_u8, PRIYA, 'RLS block probe parent') returning id into v_mp;
+      insert into public.messages (academy_id, channel_id, sender_id, body) values (ACAD_A, v_u8, MARCUS, 'RLS block probe coach') returning id into v_mc;
+      -- The coach and the parent already have a private line.
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_dm := public.open_direct_channel(ACAD_A, PARENT);
+      execute 'reset role';
+
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_plain := public.block_person(PRIYA);
+      v_staff := public.block_person(MARCUS);
+      -- 350. Hidden for the blocker; the coach stays in the squad chat.
+      select count(*) filter (where id = v_mp), count(*) filter (where id = v_mc) into v_sam_parent, v_sam_coach from public.channel_messages(v_u8, null, 50);
+      select jsonb_array_length(public.search_chat('RLS block probe', 20, ACAD_A)->'messages') into v_search;
+      -- 351. The table is the blocker's own.
+      select count(*) into v_mine from public.user_blocks;
+      begin insert into public.user_blocks (blocker_id, blocked_id) values (PARENT, OUTSIDER); v_ins := true; exception when others then null; end;
+      -- 353. A report on a blocked person's message still goes.
+      begin v_rep := public.report_message(v_mp, 'bullying', 'rls probe'); exception when others then v_rep := null; end;
+      -- 352. The blocker cannot post into the private line either.
+      begin insert into public.messages (academy_id, channel_id, sender_id, body) values (ACAD_A, v_dm, PARENT, 'RLS block probe dm mine'); v_own_post := true; exception when others then null; end;
+      execute 'reset role';
+
+      perform set_config('request.jwt.claims', json_build_object('sub',PRIYA,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_priya_sees from public.channel_messages(v_u8, null, 50) where id in (v_mp, v_mc);
+      select count(*) into v_theirs from public.user_blocks;
+      delete from public.user_blocks where blocker_id = PARENT;
+      get diagnostics v_foreign_del = row_count;
+      execute 'reset role';
+
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_marcus_sees from public.channel_messages(v_u8, null, 50) where id in (v_mp, v_mc);
+      begin perform public.open_direct_channel(ACAD_A, PARENT); v_open := true; exception when others then v_words := sqlerrm; end;
+      begin insert into public.messages (academy_id, channel_id, sender_id, body) values (ACAD_A, v_dm, MARCUS, 'RLS block probe dm'); v_post := true; exception when others then null; end;
+      execute 'reset role';
+
+      -- No push to the blocker for a message they will not be shown.
+      insert into public.messages (academy_id, channel_id, sender_id, body) values (ACAD_A, v_u8, PRIYA, 'RLS block probe second') returning id into v_m2;
+      select count(*) into v_pushed from public.notification_queue q where q.profile_id = PARENT and q.payload->>'message_id' = v_m2::text;
+
+      -- Unblock: everything back.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      perform public.unblock_person(PRIYA);
+      perform public.unblock_person(MARCUS);
+      select count(*) into v_after from public.channel_messages(v_u8, null, 50) where id in (v_mp, v_mc, v_m2);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      begin insert into public.messages (academy_id, channel_id, sender_id, body) values (ACAD_A, v_dm, MARCUS, 'RLS block probe dm after'); v_again := true; exception when others then null; end;
+      execute 'reset role';
+
+      r350 := case when v_sam_parent = 0 and v_sam_coach = 1 and v_search = 1 and v_priya_sees = 2 and v_marcus_sees = 2 and v_after = 3
+                        and (v_staff->>'staff')::boolean and not (v_plain->>'staff')::boolean and v_pushed = 0 then 'PASS'
+                   else 'FAIL (the blocker sees the parent''s '||v_sam_parent||', the coach''s '||v_sam_coach||', search finds '||v_search||'; the blocked parent sees '||v_priya_sees
+                        ||', the coach '||v_marcus_sees||'; after unblocking '||v_after||'; staff said '||coalesce(v_staff::text,'null')||' / '||coalesce(v_plain::text,'null')||'; pushes '||v_pushed||')' end;
+      r351 := case when v_mine = 2 and v_theirs = 0 and not v_ins and v_foreign_del = 0 then 'PASS'
+                   else 'FAIL (own rows '||v_mine||', another reads '||v_theirs||', a direct insert '||v_ins||', another deleted '||v_foreign_del||')' end;
+      r352 := case when not v_open and not v_post and not v_own_post and v_again and v_words = 'You can''t message this person.' then 'PASS'
+                   else 'FAIL (blocked person opened '||v_open||' ('||v_words||'), posted '||v_post||'; the blocker posted '||v_own_post||'; after unblocking '||v_again||')' end;
+      r353 := case when v_rep is not null then 'PASS' else 'FAIL (the report was refused)' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r350 := 'FAIL (stopped: '||sqlerrm||')'; r351 := r350; r352 := r350; r353 := r350;
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (350,'a blocked parent''s messages are hidden from the blocker alone, in the chat and in search, with no push; a blocked coach stays in the squad chat; unblocking brings it all back (0337)', r350);
+    insert into rls_results values (351,'a person reads and removes only their own blocks, and makes one only through block_person (0337)', r351);
+    insert into rls_results values (352,'a block closes the private line in the database: no new direct chat, no post from either side, and it opens again on unblock (0337)', r352);
+    insert into rls_results values (353,'a report on a blocked person''s message still reaches the Welfare officer (0337)', r353);
+  end;
+
   -- 0313: a tournament in four steps — everything the wizard writes goes through one function.
   declare
     r290 text := 'FAIL (did not finish)'; r291 text := 'FAIL (did not finish)'; r292 text := 'FAIL (did not finish)';

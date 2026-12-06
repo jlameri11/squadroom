@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { ContactInbox } from './contact-inbox'
 
 type Reply = { id: string; body: string; from_staff: boolean; at: string; name: string | null }
 type Thread = { id: string; subject: string; body: string; status: 'open' | 'answered' | 'closed'; created_at: string; updated_at: string; from: { name: string; academy: string | null } | null; replies: Reply[] }
@@ -87,6 +88,8 @@ export function SupportInbox() {
           </article>
         ))}
       </div>
+
+      <ContactInbox />
 
       <h2 className="mt-7 text-xs font-semibold uppercase tracking-wide text-ink-2">Status page notice</h2>
       <div className="mt-2 rounded-xl border p-3" style={line}>

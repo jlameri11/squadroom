@@ -34,9 +34,7 @@ export function apnsConfigFromEnv(): ApnsConfig | null {
   const keyId = process.env.APNS_KEY_ID
   const teamId = process.env.APNS_TEAM_ID
   const bundleId = process.env.APNS_BUNDLE_ID
-  // Netlify env vars cannot hold real newlines, so the .p8 is stored with
-  // literal \n and put back together here.
-  const privateKey = process.env.APNS_PRIVATE_KEY?.replace(/\\n/g, '\n')
+  const privateKey = apnsKeyFromEnv(process.env.APNS_PRIVATE_KEY)
   if (!keyId || !teamId || !bundleId || !privateKey) return null
   return {
     keyId,
@@ -48,6 +46,20 @@ export function apnsConfigFromEnv(): ApnsConfig | null {
     // Xcode is sandbox.
     production: process.env.APNS_ENVIRONMENT !== 'sandbox',
   }
+}
+
+/**
+ * The .p8 as an env var. Two spellings are read: the whole file in base64
+ * on one line (what scripts/native/apns-key.mjs writes: no newlines for an
+ * env file to lose, and no leading dashes for a command line to mistake
+ * for a flag), or the PEM itself with its newlines written as \n.
+ */
+export function apnsKeyFromEnv(raw: string | undefined): string | undefined {
+  const v = raw?.trim()
+  if (!v) return undefined
+  if (v.startsWith('-----')) return v.replace(/\\n/g, '\n')
+  const decoded = Buffer.from(v, 'base64').toString('utf8').trim()
+  return decoded.startsWith('-----') ? decoded : undefined
 }
 
 const b64url = (input: Buffer | string) =>

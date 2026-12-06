@@ -26,12 +26,11 @@ App Store Connect" instead of guessing.
      already be listed (they come from `ios/App/App/App.entitlements`). If
      either is missing, add it with "+ Capability".
    - Do not add Background Modes. The app sends no silent pushes.
-4. Make the push key: Apple Developer → Certificates, Identifiers & Profiles
-   → Keys → "+" → tick Apple Push Notifications service → download the `.p8`
-   (it downloads once). Set the four `APNS_*` variables on Netlify exactly as
-   `native/README.md` shows. `APNS_BUNDLE_ID` is `app.squadroom.mobile`,
-   which is what the project is built as. `APNS_TEAM_ID` is the 10-character
-   Team ID on the Membership page; `APNS_KEY_ID` is on the key's own page.
+4. Make the push key and hand it to the site: **`docs/APPLE_SETUP.md`** has
+   the clicks, and one command
+   (`node scripts/native/apns-key.mjs <the .p8> --team <Team ID>`) writes
+   the four `APNS_*` values into `.env.local` and asks Apple whether they
+   are good. `deploy.mjs --sync-env` then copies them to Netlify.
 5. When the real domain is live: build with
    `CAP_SERVER_URL=https://<domain> npm run ios:prepare` (or change the
    default in `capacitor.config.ts`). The address is baked into each build.
@@ -118,15 +117,27 @@ name.
 
 `football,soccer,team,club,fixtures,junior,coach,league,tournament,ladder,roster,chat,training,kids`
 
-**URLs** — all three are **PLACEHOLDERS** until the domain is live. The
-pages `/privacy` and `/terms` exist on the site today; there is no support
-page yet (a page or a monitored email address is needed before submitting).
+**URLs** — each is the site's base address plus a fixed path. The pages
+are in the app (7 Dec 2026) and open with no sign-in. Today the base is
+`https://squadroom-dev.netlify.app`; **when the domain is bought only the
+base changes**, the paths stay.
 
-| Field | Value |
-|---|---|
-| Privacy Policy URL | `https://<domain>/privacy` |
-| Support URL | `https://<domain>/…` — to be made |
-| Marketing URL (optional) | `https://<domain>/for-clubs` |
+| Field | Value today | After the domain |
+|---|---|---|
+| Support URL | `https://squadroom-dev.netlify.app/support` | `https://<domain>/support` |
+| Privacy Policy URL | `https://squadroom-dev.netlify.app/privacy` | `https://<domain>/privacy` |
+| Marketing URL (optional) | `https://squadroom-dev.netlify.app/for-clubs` | `https://<domain>/for-clubs` |
+| Terms (link it in the description or the EULA field if you use one) | `https://squadroom-dev.netlify.app/terms` | `https://<domain>/terms` |
+
+`/support` has quick answers and a contact form. A message is kept in the
+database and listed on `/platform` ("From the support page"); set
+`SUPPORT_EMAIL` in `.env.local` (and `--sync-env`) to have each one emailed
+to an inbox you read, with the sender as reply-to. **Somebody must read
+them**: Apple checks that the support address reaches a person.
+
+`/privacy` and `/terms` are written in plain words and match what the app
+does, but **have not been read by a lawyer** and name no legal entity. Have
+them reviewed, and add the entity's name, before submitting.
 
 **Copyright**: `2026 <the legal entity on the Apple Developer account>` — PLACEHOLDER.
 

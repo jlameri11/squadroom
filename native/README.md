@@ -56,6 +56,12 @@ ground, and in the project file `CODE_SIGN_ENTITLEMENTS` and iPhone-only.
 
 ## APNs credentials
 
+**The current way is `docs/APPLE_SETUP.md`**: one command,
+`node scripts/native/apns-key.mjs <the .p8> --team <Team ID>`, writes the
+four values into `.env.local` and checks them with Apple, and
+`deploy.mjs --sync-env` copies them to Netlify. What follows is the manual
+way, which still works.
+
 Apple Developer → Certificates, Identifiers & Profiles → Keys → **+**, tick
 Apple Push Notifications service, download the `.p8`. **You can only download
 it once.**

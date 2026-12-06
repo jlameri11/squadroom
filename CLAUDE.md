@@ -718,6 +718,22 @@ one and is meant to reach hundreds of academies.
   lose are listed in `native/README.md`. A tapped native push opens its page
   through `components/native-push-taps.tsx`. Listing text and privacy
   answers: `docs/APP_STORE.md`. NRIFA's first week: `docs/SOFT_START.md`.
+- **Apple's push key** (`docs/APPLE_SETUP.md`, 7 Dec 2026): never pasted by
+  hand. `node scripts/native/apns-key.mjs <AuthKey_….p8> --team <Team ID>`
+  writes the four `APNS_*` lines to `.env.local` and asks Apple if they are
+  good (a made-up device; nothing is sent); `--check` asks again.
+  `APNS_PRIVATE_KEY` is the .p8 in base64 on one line; `lib/push/apns.ts`
+  (`apnsKeyFromEnv`) also reads a PEM with `\n`. Not yet seen working with a
+  real key.
+- **/support, /privacy and /terms are public pages** (7 Dec 2026; in `BARE`
+  and `APP_ROOTS` in `lib/routes.ts`), linked by `LegalLinks`
+  (`components/legal/legal-footer.tsx`) under every account screen and on
+  Settings → Help. The App Store URLs are the site's base + those paths.
+  /support's form posts to `app/api/support/route.ts` (0336,
+  `contact_messages`: service-role insert only, a honeypot, three an hour
+  a sender, sixty in all), listed for platform admins on `/platform`, and
+  emailed to `SUPPORT_EMAIL` when that and a mail key are set. The privacy
+  and terms copy has not been read by a lawyer and names no legal entity.
 - **Two-step sign-in (S-07).** The app's half: enrol in Settings, a gate
   in the root layout (`components/two-step-gate.tsx`) that shows nothing
   until an AAL1 session with a verified factor types its six digits, a nag

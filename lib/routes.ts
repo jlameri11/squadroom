@@ -27,6 +27,9 @@ export const BARE = [
   '/clubs',
   // The terms, linked under every Create account button (12 Nov 2026).
   '/terms',
+  // Support (7 Dec 2026): the App Store listing's support address, open to
+  // someone who cannot sign in.
+  '/support',
 ]
 
 /**
@@ -42,7 +45,7 @@ export const BARE = [
 export const APP_ROOTS = new Set([
   'admin', 'api', 'auth', 'c', 'calendar', 'card', 'chat', 'clubs', 'competitions', 'directory',
   'for-clubs', 'join', 'join-competition', 'more', 'my', 'offer', 'payments', 'platform', 'privacy', 'programs', 'ref', 'referee',
-  'scan', 'settings', 'signin', 'signup', 'start', 'status', 'teams', 'terms',
+  'scan', 'settings', 'signin', 'signup', 'start', 'status', 'support', 'teams', 'terms',
 ])
 
 /** A page opened by somebody who must not be offered a sign-in screen. */
