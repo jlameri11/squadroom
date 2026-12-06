@@ -9,6 +9,7 @@ import { firstUrl } from '@/lib/links'
 import { MessageAttachments } from './attachments'
 import { EventCard, type CardEvent } from './event-card'
 import { ContactSheet } from './contact-sheet'
+import { BlockPerson } from '@/components/block-person'
 import { LinkPreview } from './link-preview'
 import { PollCard, type CardPoll } from './poll-card'
 
@@ -104,6 +105,7 @@ export function MessageBubble({
   const [reactNote, setReactNote] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [reporting, setReporting] = useState(false)
+  const [blocking, setBlocking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [voters, setVoters] = useState<string | null>(null)
   const [showContact, setShowContact] = useState(false)
@@ -450,6 +452,19 @@ export function MessageBubble({
             </button>
           )}
 
+          {/* 0337: Block is about the person, Report about the message. Side
+              by side, so nobody takes one for the other. Not in a league's
+              Notices, where nothing is ever hidden. */}
+          {!message.deleted_at && !mine && !inNotices && message.sender_id && (
+            <button
+              onClick={() => setBlocking(true)}
+              data-block
+              className="tap px-1 text-xs text-ink-3"
+            >
+              Block
+            </button>
+          )}
+
           {!message.deleted_at && (mine || isHost) && (
             <button
               onClick={() => {
@@ -465,6 +480,14 @@ export function MessageBubble({
             </button>
           )}
         </div>
+
+        {blocking && message.sender_id && (
+          <BlockPerson
+            profileId={message.sender_id}
+            name={message.sender_name}
+            onClose={() => setBlocking(false)}
+          />
+        )}
 
         {reporting && (
           <ReportMessage

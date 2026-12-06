@@ -111,6 +111,20 @@ export function useChannelMessages(channelId: string, initial: ChatMessage[]) {
     })
   }, [channelId])
 
+  // 0337: after a block or an unblock, what this reader is shown has
+  // changed, and a merge can only add. Re-read the page and replace.
+  useEffect(() => {
+    const reread = async () => {
+      const { data } = await supabase.current.rpc('channel_messages', { p_channel: channelId, p_limit: 50 })
+      const fresh = ((data ?? []) as ChatMessage[]).slice().reverse()
+      setMessages(fresh)
+      setHasMore(fresh.length >= 50)
+    }
+    const on = () => void reread()
+    window.addEventListener('squadroom:blocks-changed', on)
+    return () => window.removeEventListener('squadroom:blocks-changed', on)
+  }, [channelId])
+
   // Re-seed when the caller navigates to a different channel.
   useEffect(() => {
     queueMicrotask(() => {

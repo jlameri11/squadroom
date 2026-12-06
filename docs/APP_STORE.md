@@ -160,9 +160,14 @@ shows, with these facts:
 Because there is chat, guideline 1.2 expects a way to report content, a way
 to act on it, and published contact details. In the app: any chat message
 can be reported from the message itself, and More → Report a concern goes to
-the club. **Check before submitting** that a person can block another
-person, or be ready to explain that chats exist only inside a club a person
-was invited to; a reviewer may ask. (I did not find a block control.)
+the club. A person can also **block** another person (added 7 Dec 2026):
+"Block" sits under every message from somebody else and on the person's
+card; the blocked person's messages are hidden for the blocker and the two
+can no longer message each other privately; Settings → Sign-in & security →
+Blocked people undoes it. Two things to tell a reviewer if asked: a club's
+coaches and staff stay visible in team chats even when blocked (that is how
+a parent hears a game has moved), and a block never replaces or stops a
+report.
 
 ---
 

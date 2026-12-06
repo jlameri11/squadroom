@@ -24,7 +24,7 @@ const ROWS: RowDef[] = [
   { key: 'family', href: '/settings/family', label: 'My family', hint: 'Your children: medical, emergency contacts, agreements, kit sizes' },
   { key: 'payments', href: '/settings/payments', label: 'Payments', hint: 'Fees, receipts, registrations' },
   { key: 'notifications', href: '/settings/notifications', label: 'Notifications', hint: 'Pushes on this phone, fixtures in your calendar' },
-  { key: 'security', href: '/settings/security', label: 'Sign-in & security', hint: 'Password, two-step, your data' },
+  { key: 'security', href: '/settings/security', label: 'Sign-in & security', hint: 'Password, two-step, blocked people, your data' },
   { key: 'help', href: '/settings/help', label: 'Help', hint: 'Ask Squadroom, report a concern, offer to help the club' },
 ]
 

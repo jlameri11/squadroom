@@ -5,6 +5,7 @@ import { Sheet } from '@/components/sheet'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { BlockPerson, blocksChanged } from '@/components/block-person'
 
 type Contact = {
   profile_id: string
@@ -33,23 +34,43 @@ export function ContactSheet({
   const router = useRouter()
   const [contact, setContact] = useState<Contact | null>(null)
   const [busy, setBusy] = useState(false)
+  // 0337: whether I have blocked this person (my own rows are all I can read).
+  const [blocked, setBlocked] = useState<boolean | null>(null)
+  const [blocking, setBlocking] = useState(false)
+  const [said, setSaid] = useState<string | null>(null)
   const supabase = createClient()
 
   useEffect(() => {
     let cancelled = false
     supabase.rpc('member_contact', { p_academy: academyId, p_profile: profileId })
       .then(({ data }) => { if (!cancelled) setContact((data?.[0] ?? null) as Contact | null) })
+    supabase.from('user_blocks').select('blocked_id').eq('blocked_id', profileId).maybeSingle()
+      .then(({ data }) => { if (!cancelled) setBlocked(!!data) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [academyId, profileId])
 
+  async function unblock() {
+    setBusy(true)
+    const { error } = await supabase.rpc('unblock_person', { p_profile: profileId })
+    setBusy(false)
+    if (error) return setSaid(error.message)
+    setBlocked(false)
+    setSaid('Unblocked.')
+    blocksChanged()
+    // can_dm was answered while the block stood.
+    const { data } = await supabase.rpc('member_contact', { p_academy: academyId, p_profile: profileId })
+    setContact((data?.[0] ?? null) as Contact | null)
+  }
+
   async function openDm() {
     if (!contact) return
     setBusy(true)
-    const { data } = await supabase.rpc('open_direct_channel', {
+    const { data, error } = await supabase.rpc('open_direct_channel', {
       p_academy: academyId, p_other: contact.profile_id,
     })
     setBusy(false)
+    if (error) return setSaid(error.message)
     if (data) { onClose(); router.push(`/chat/${data}`) }
   }
 
@@ -123,6 +144,22 @@ export function ContactSheet({
                 <p className="pt-1 text-center text-xs tabular-nums text-ink-3">
                   {contact.phone ?? ''}
                 </p>
+
+                {said && <p className="text-center text-sm text-ink-2" role="status" data-contact-said>{said}</p>}
+
+                {/* 0337: quiet, under everything else. Unblock is here as well
+                    as in Settings, because this is where the person is. */}
+                {blocked !== null && (
+                  blocked ? (
+                    <button onClick={unblock} disabled={busy} data-contact-unblock className="tap py-2 text-sm font-medium underline underline-offset-4 disabled:opacity-50">
+                      Unblock {contact.full_name.split(' ')[0]}
+                    </button>
+                  ) : (
+                    <button onClick={() => setBlocking(true)} data-contact-block className="tap py-2 text-sm" style={{ color: 'var(--no)' }}>
+                      Block {contact.full_name.split(' ')[0]}
+                    </button>
+                  )
+                )}
               </div>
             )}
           </>
@@ -131,6 +168,14 @@ export function ContactSheet({
         <button onClick={onClose} className="mt-4 w-full py-2 text-sm text-ink-2">
           Close
         </button>
+
+        {blocking && contact && (
+          <BlockPerson
+            profileId={contact.profile_id}
+            name={contact.full_name}
+            onClose={() => { setBlocking(false); onClose() }}
+          />
+        )}
     </Sheet>
   )
 }

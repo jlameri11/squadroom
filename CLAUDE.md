@@ -711,6 +711,19 @@ one and is meant to reach hundreds of academies.
   to a club is emailed by `POST /api/competitions/invite-email` (0334: three
   an invite, counted by the server). A coach's team link and "Add families
   by phone" send nothing, by design.
+- **Blocking a person in chat (0337, 7 Dec 2026; Apple asks for it).**
+  `user_blocks` (own rows only; made through `block_person`). Hiding is
+  done in the database, in one place each: `channel_messages`,
+  `my_channels`, `search_chat`, `enqueue_message_notification`, all through
+  `app_private.block_hides(channel, viewer, sender)`. A new function that
+  reads `messages` for a person must ask it too. Never hidden: the club's
+  staff in any chat that is not a one-to-one (`app_private.staff_in_channel`),
+  anything from staff in the chats they run, a league's rooms. The private
+  line closes both ways in `open_direct_channel` and the
+  `messages_refuse_blocked_direct` trigger (keyed on `dm_key`, so a guardian
+  brought into a child's chat is never refused). Reports are untouched. UI:
+  `components/block-person.tsx`, Settings → Sign-in & security → Blocked
+  people. `scripts/test-blocking.mjs`.
 - **The iPhone project is `ios/`** (Capacitor 8, Swift packages; made 2 Dec
   2026, never compiled until Xcode is installed). `npm run ios:prepare`
   redraws the icon and launch image from `brand/`, syncs and runs
@@ -919,6 +932,18 @@ one and is meant to reach hundreds of academies.
   unknown as T`), not the method. A screen that only exists in a rare state
   gets a suite that makes the state (`test-organiser-group` lends the
   league's owner a throwaway second organisation and removes it after).
+- **Demo and real are separate organisations in the same database**
+  (7 Dec 2026). `…0a0001` is **Demo Academy** (`/demo-academy`; it was
+  called NRIFA Football Academy), `…0a0003` is **Demo Premier League**,
+  and the real, empty **NRIFA Football Academy** (`/nrifa`, owned by Joey)
+  is `REAL_NRIFA` in `scripts/_orgs.mjs`. A suite or seed works in the demo
+  organisations only, by id (`DEMO_ACADEMY`), and never reads, signs in to
+  or writes to the real club. `demoAccountsIn()` runs after every suite in
+  `npm run test:all` and fails a suite that leaves a demo account there;
+  `scripts/check-real-nrifa.mjs` is the same check by hand. The demo's
+  competition teams are "Demo U8 SPL" etc.; the gala day is
+  `/c/demo-spring-gala`. `scripts/simulation` and `scripts/scale` keep
+  their own seeded "NRIFA" in their own local databases.
 - **A suite leaves the demo exactly as it found it** (5 Nov 2026). The
   dev data IS the demo Joey shows people, and suites that passed their own
   checks had been calling off real games and tonight's trainings, parking

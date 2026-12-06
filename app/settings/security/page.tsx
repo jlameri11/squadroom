@@ -4,8 +4,9 @@ import { AppShellPage } from '@/components/shell-page'
 import { SetPassword } from '../set-password'
 import { TwoStep } from '../two-step'
 import { MyData } from '../my-data'
+import { BlockedPeople } from '../blocked-people'
 
-/** Settings → Sign-in & security: the password, two-step and trusted devices, and your data. */
+/** Settings → Sign-in & security: the password, two-step and trusted devices, blocked people, and your data. */
 export default async function SecurityPage() {
   const userId = await getUserId()
   if (!userId) redirect('/signin?next=/settings/security')
@@ -16,6 +17,8 @@ export default async function SecurityPage() {
         <SetPassword />
         {/* S-07. Next to the password, because it is the other half of it. */}
         <TwoStep />
+        {/* 0337: every block is undone here. */}
+        <BlockedPeople />
         <MyData />
       </div>
     </AppShellPage>
