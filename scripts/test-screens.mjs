@@ -200,6 +200,7 @@ for (const theme of ['light', 'dark']) {
   await page.setViewport({ width: WIDTH, height: 812, deviceScaleFactor: 1 })
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }])
   await page.setCookie(cookie)
+  await page.evaluateOnNewDocument((o) => { try { if (!localStorage.getItem('squadroom.org')) localStorage.setItem('squadroom.org', o) } catch {} }, '00000000-0000-0000-0000-0000000a0001') // the demo club, never the owner's real one
 
   for (const [name, path] of screens) {
     try {

@@ -108,12 +108,12 @@ let comp
   }
   const rows = []
   for (const d of DIVISIONS) {
-    rows.push({ competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: d === 'U8' ? U8 : null, display_name: `DEMO_ACADEMY ${d}`, division: d })
+    rows.push({ competition_id: comp.id, academy_id: DEMO_ACADEMY, team_id: d === 'U8' ? U8 : null, display_name: `Demo ${d}`, division: d })
     rows.push({ competition_id: comp.id, academy_id: RAVENS, team_id: d === 'U8' ? RAVENS_U8 : null, display_name: `Ravens ${d}`, division: d })
     for (const club of CLUBS) rows.push({ competition_id: comp.id, display_name: `${club} ${d}`, division: d })
   }
   const { error: ee } = await admin.from('competition_entries').insert(rows)
-  ee ? bad(`entries: ${ee.message}`) : ok('48 entries: DEMO_ACADEMY, Ravens and six visiting clubs in every division')
+  ee ? bad(`entries: ${ee.message}`) : ok('48 entries: Demo Academy, Ravens and six visiting clubs in every division')
   await official.rpc('set_referee_fee', { p_competition: comp.id, p_role: 'referee', p_fee_cents: 4500 })
   await official.rpc('grant_league_role', { p_competition: comp.id, p_profile: offUser.user.id, p_role: 'competition_manager' })
 }
@@ -211,7 +211,7 @@ let redCarded
   redCarded = nsq[1].player_id
   const { error: g } = await nrifa.rpc('record_match_event', { p_fixture: game.fixture_id, p_entry: nrifaEntry, p_kind: 'goal', p_player: nsq[0].player_id, p_minute: 12 })
   const { error: r } = await ravens.rpc('record_match_event', { p_fixture: game.fixture_id, p_entry: nrifaEntry, p_kind: 'red', p_player: redCarded, p_minute: 33, p_note: 'violent conduct' })
-  g || r ? bad(`events: ${g?.message ?? r?.message}`) : ok('a goal for DEMO_ACADEMY; a Demo Academy player is sent off')
+  g || r ? bad(`events: ${g?.message ?? r?.message}`) : ok('a goal for Demo Academy; a Demo Academy player is sent off')
   const { error: e1 } = await nrifa.rpc('enter_sheet_score', { p_fixture: game.fixture_id, p_entry: nrifaEntry, p_ours: 1, p_theirs: 0 })
   const { error: e2 } = await ravens.rpc('enter_sheet_score', { p_fixture: game.fixture_id, p_entry: ravensEntry, p_ours: 0, p_theirs: 1 })
   e1 || e2 ? bad(`scores: ${e1?.message ?? e2?.message}`) : ok('both enter 1–0')

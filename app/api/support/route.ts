@@ -1,8 +1,9 @@
+import { supportMessageEmail } from '@/lib/mail/support-message'
 import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { getUserId } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { escapeHtml, fromAs, mailConfigured, sendEach } from '@/lib/mail/resend'
+import { fromAs, mailConfigured, sendEach } from '@/lib/mail/resend'
 
 /**
  * A message from the public support page (0336).
@@ -74,11 +75,7 @@ export async function POST(request: Request) {
       to,
       reply_to: email,
       subject: `Support: ${name}`,
-      text: `${name} <${email}> wrote from the support page:\n\n${message}`,
-      html:
-        `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;color:#101012">` +
-        `<p style="font-size:13px;color:#6b6b73">${escapeHtml(name)} &lt;${escapeHtml(email)}&gt; wrote from the support page:</p>` +
-        `<p style="font-size:15px;white-space:pre-wrap">${escapeHtml(message)}</p></div>`,
+      ...supportMessageEmail({ name, email, message }),
     }])
     if (id !== null) await admin.from('contact_messages').update({ emailed_at: new Date().toISOString() }).eq('id', row.id)
   }

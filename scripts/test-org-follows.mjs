@@ -113,7 +113,7 @@ try {
   const homeAaa = await open('/', aaa.id, '[data-simple-home]')
   homeAaa.home === 'owner' && homeAaa.bar.includes(AAA_NAME) && !homeAaa.text.includes('Demo Academy') ? ok(`Home says which club it is running: "${homeAaa.bar.slice(0, 60)}"`) : bad(`Home for the new organisation: ${homeAaa.home} — bar "${homeAaa.bar.slice(0, 120)}"`)
   const homeNrifa = await open('/', DEMO_ACADEMY, '[data-simple-home]')
-  homeNrifa.bar.includes('Demo Academy') && !homeNrifa.text.includes(AAA_NAME) ? ok('and Demo Academy when that is the one remembered') : bad(`Home for DEMO_ACADEMY: bar "${homeNrifa.bar.slice(0, 120)}"`)
+  homeNrifa.bar.includes('Demo Academy') && !homeNrifa.text.includes(AAA_NAME) ? ok('and Demo Academy when that is the one remembered') : bad(`Home for Demo Academy: bar "${homeNrifa.bar.slice(0, 120)}"`)
 
   head("3. A remembered organisation that is not this person's: fall back, and correct the memory")
   const s = await open('/admin/payments', RAVENS)

@@ -98,7 +98,7 @@ else {
   if (!DRY) {
     must((await admin.from('academies').insert({
       id: REAL_NRIFA, name: OLD_CLUB, slug: 'nrifa', type: 'academy',
-      primary_colour: club.primary_colour, secondary_colour: club.secondary_colour, timezone: club.timezone, created_by: JOEY,
+      two_step_required: false, primary_colour: club.primary_colour, secondary_colour: club.secondary_colour, timezone: club.timezone, created_by: JOEY,
     })).error, 'creating the real club')
     // As create_academy does: the founder is its owner, brought in by nobody.
     must((await admin.from('academy_members').insert({ academy_id: REAL_NRIFA, profile_id: JOEY, role: 'owner', status: 'active', invited_by: null })).error, 'making Joey its owner')
@@ -115,6 +115,20 @@ if (!DRY) {
     must((await admin.from('academies').update({ logo_url: url }).eq('id', REAL_NRIFA)).error, 'setting the crest')
     ok("NRIFA's crest is on it (its own copy)")
   }
+}
+
+// Two-step off, as the club had it under its old row ("NRIFA does not
+// require it yet"). A new club starts with it on, and the code goes by text
+// or email: with no Twilio or Resend key on the site nothing can carry one,
+// and Joey's own account would be shut out of every screen. He turns it on
+// in Settings → Club once docs/GO_LIVE.md is done; it is one way.
+if (!DRY) {
+  const { data: t } = await admin.from('academies').select('two_step_required').eq('id', REAL_NRIFA).single()
+  const keys = Boolean(process.env.RESEND_API_KEY || process.env.TWILIO_VERIFY_SERVICE_SID)
+  if (t.two_step_required && !keys) {
+    must((await admin.from('academies').update({ two_step_required: false }).eq('id', REAL_NRIFA)).error, 'two-step off')
+    ok('two-step is off on it until a code can be delivered')
+  } else ok(t.two_step_required ? 'two-step is on (a key is set, so a code can be delivered)' : 'two-step is off on it until Joey turns it on')
 }
 
 // --- 4: what is in the real club ------------------------------------------

@@ -191,7 +191,7 @@ head('2. L-22: a forfeit is asked for by the coach, approved by the club, decide
   const { error: d } = await owner.rpc('league_decide_forfeit', { p_request: req, p_approve: true, p_note: 'noted' })
   d ? bad(`league decides: ${d.message}`) : ok('the league decides: forfeit')
   const { data: fx } = await admin.from('fixtures').select('status, home_score, away_score').eq('id', g).single()
-  fx?.status === 'forfeit' && fx.home_score === 3 && fx.away_score === 0 ? ok('the game is a 3–0 forfeit to DEMO_ACADEMY, the division\'s forfeit score') : bad(JSON.stringify(fx))
+  fx?.status === 'forfeit' && fx.home_score === 3 && fx.away_score === 0 ? ok('the game is a 3–0 forfeit to Demo Academy, the division\'s forfeit score') : bad(JSON.stringify(fx))
   const c1 = await pushes(COACH, 'forfeit_decided')
   c1.some((p) => /forfeit/.test(p.title)) ? ok(`the coach who asked is told: "${c1[c1.length - 1].title}"`) : bad(JSON.stringify(c1))
   const m1 = await pushes(MARCUS, 'forfeit_decided')

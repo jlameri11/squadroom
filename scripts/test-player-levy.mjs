@@ -103,7 +103,7 @@ try {
     owedBy[e.academy_id] = (owedBy[e.academy_id] ?? 0) + (count ?? 0) * (e.division === u8 ? 1200 : 1000)
   }
   const nrifa = (st?.clubs ?? []).find((c) => c.club_id === DEMO_ACADEMY)
-  nrifa && nrifa.owed_cents === owedBy[DEMO_ACADEMY] && nrifa.players === rosters[DEMO_ACADEMY] ? ok(`Demo Academy owes $${(nrifa.owed_cents / 100).toFixed(2)} for ${nrifa.players} players on its entered squads`) : bad(`DEMO_ACADEMY: ${JSON.stringify(nrifa)} expected ${owedBy[DEMO_ACADEMY]} for ${rosters[DEMO_ACADEMY]}`)
+  nrifa && nrifa.owed_cents === owedBy[DEMO_ACADEMY] && nrifa.players === rosters[DEMO_ACADEMY] ? ok(`Demo Academy owes $${(nrifa.owed_cents / 100).toFixed(2)} for ${nrifa.players} players on its entered squads`) : bad(`Demo Academy: ${JSON.stringify(nrifa)} expected ${owedBy[DEMO_ACADEMY]} for ${rosters[DEMO_ACADEMY]}`)
   const rav = (st?.clubs ?? []).find((c) => c.club_id === RAVENS)
   rav && rav.owed_cents === (owedBy[RAVENS] ?? 0) ? ok(`Ravens owes $${(rav.owed_cents / 100).toFixed(2)} for ${rav.players}`) : bad(`Ravens: ${JSON.stringify(rav)} expected ${owedBy[RAVENS]}`)
 

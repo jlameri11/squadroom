@@ -1,7 +1,8 @@
+import { clubInviteEmail } from '@/lib/mail/club-invite'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { escapeHtml, fromAs, mailConfigured, sendEach } from '@/lib/mail/resend'
+import { fromAs, mailConfigured, sendEach } from '@/lib/mail/resend'
 import { siteUrl } from '@/lib/site'
 
 /**
@@ -80,19 +81,13 @@ export async function POST(request: Request) {
   const organiser = (Array.isArray(org) ? org[0]?.name : org?.name) ?? 'The organiser'
   const competition = comp?.name ?? 'a competition'
   const link = `${siteUrl()}/join-competition/${invite.token}`
-  const text =
-    `${organiser} has put ${invite.club_name} on the draw for ${competition} and invites you to manage your team on Squadroom.\n\n` +
-    `${link}\n\nThe link is for whoever runs ${invite.club_name}. If that isn’t you, ignore this email.`
+  const { text, html } = clubInviteEmail({ organiser, club: invite.club_name, competition, link })
   const [id] = await sendEach([{
     from: fromAs(`${organiser} via Squadroom`),
     to: email,
     subject: `${invite.club_name}: your place in ${competition}`,
     text,
-    html:
-      `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;color:#101012">` +
-      `<p style="font-size:16px">${escapeHtml(organiser)} has put <b>${escapeHtml(invite.club_name)}</b> on the draw for <b>${escapeHtml(competition)}</b> and invites you to manage your team on Squadroom.</p>` +
-      `<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#101012;color:#ffffff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:600">Open the invite</a></p>` +
-      `<p style="font-size:12px;color:#6b6b73">The link is for whoever runs ${escapeHtml(invite.club_name)}. If that isn’t you, ignore this email.</p></div>`,
+    html,
   }])
   if (id === null) {
     // Not sent: give the try back, so a bad moment at the mail service does not use one up.

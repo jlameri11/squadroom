@@ -142,6 +142,8 @@ try {
 const page = await browser.newPage()
 await page.setViewport({ width: 375, height: 812 })
 await page.setCookie(cookie)
+// The owner's account is in more than one club: the browser is told which one, as the switcher would.
+await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, DEMO_ACADEMY)
 
 const clickText = async (selector, text) => {
   const handles = await page.$$(selector)

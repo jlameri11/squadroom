@@ -195,7 +195,7 @@ const eleven = u8ids.slice(0, 11).map((id, i) => row(id, i + 1))
   const { error: g } = await marcus.rpc('record_match_event', { p_fixture: f1, p_entry: nrifa8.id, p_kind: 'goal', p_player: u8ids[2], p_minute: 12 })
   g ? bad(`goal: ${g.message}`) : ok('a goal at 12 minutes, recorded against a player on the sheet')
   const { error: y } = await vera.rpc('record_match_event', { p_fixture: f1, p_entry: nrifa8.id, p_kind: 'yellow', p_player: u8ids[3], p_minute: 40 })
-  y ? bad(`opposition card: ${y.message}`) : ok("a yellow against DEMO_ACADEMY, recorded by the other team's manager")
+  y ? bad(`opposition card: ${y.message}`) : ok("a yellow against Demo Academy, recorded by the other team's manager")
   const { error: off } = await marcus.rpc('record_match_event', { p_fixture: f1, p_entry: nrifa8.id, p_kind: 'goal', p_player: u8ids[11] ?? u10ids[0], p_minute: 50 })
   off && /not on this team's sheet/.test(off.message) ? ok('a goal for somebody not on the sheet is refused') : bad(off ? off.message : 'an off-sheet goal was accepted')
 }

@@ -171,7 +171,7 @@ const { error: pm } = await parent.rpc('move_players', { p_academy: DEMO_ACADEMY
 pm?.code === '42501' ? ok('a parent cannot move players') : bad(`parent move: ${pm?.code ?? 'allowed'}`)
 const { data: ravenKid } = await admin.from('players').select('id').eq('academy_id', RAVENS).limit(1).single()
 const { error: xe } = await owner.rpc('move_players', { p_academy: DEMO_ACADEMY, p_moves: [{ player_id: ravenKid.id, team_id: skyNew }] })
-xe ? ok('another club’s player cannot be pulled in') : bad('a Ravens player was moved into DEMO_ACADEMY')
+xe ? ok('another club’s player cannot be pulled in') : bad('a Ravens player was moved into Demo Academy')
 const { error: ye } = await owner.rpc('move_players', { p_academy: DEMO_ACADEMY, p_moves: [{ player_id: ava.id, team_id: ravenTeam.id }] })
 ye ? ok('nor can one of ours be pushed into another club’s squad') : bad('Ava was moved to a Ravens squad')
 const { error: ze } = await owner.rpc('move_players', { p_academy: DEMO_ACADEMY, p_moves: [{ player_id: ava.id, team_id: sky.id }] })

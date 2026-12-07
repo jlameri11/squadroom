@@ -285,7 +285,7 @@ try {
   {
     // Read only, and by the service role: nobody is signed in as the Demo Academy's owner.
     const { data: nrifa } = await admin.from('academies').select('two_step_required').eq('id', DEMO_ACADEMY).single()
-    nrifa?.two_step_required === false ? ok('DEMO_ACADEMY, here before the rule, does not require it yet') : bad(`Demo Academy two_step_required: ${JSON.stringify(nrifa)}`)
+    nrifa?.two_step_required === false ? ok('Demo Academy, here before the rule, does not require it yet') : bad(`Demo Academy two_step_required: ${JSON.stringify(nrifa)}`)
     // The look is taken on a throwaway club in the same state — made by hand
     // as not requiring it, like a club from before 9 Nov — with a throwaway
     // owner, so no real owner's account is opened by a test.

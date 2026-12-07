@@ -40,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const marcus = await signInBoth(admin, 'p61400000002@squadroom.invalid')
 if (!marcus) { console.log("  could not sign in — the project's auth rate limit, not a failure"); process.exit(2) }
 const { data: role } = await admin.from('academy_members').select('role').eq('academy_id', DEMO_ACADEMY).eq('profile_id', marcus.session.user.id).single()
-role?.role === 'coach' ? ok('Marcus is a coach and nothing more at DEMO_ACADEMY (the seed)') : bad(`Marcus's role is ${role?.role}`)
+role?.role === 'coach' ? ok('Marcus is a coach and nothing more at Demo Academy (the seed)') : bad(`Marcus's role is ${role?.role}`)
 
 head("1. The database refuses a coach the club's work")
 const { error: season } = await marcus.client.rpc('preview_season_plan', { p_academy: DEMO_ACADEMY, p_from: '2026', p_to: '2027' })

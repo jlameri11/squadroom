@@ -125,7 +125,7 @@ for (const [who, s] of [['the coach', marcus], ['a parent', sam]]) {
 }
 {
   const { data } = await as(joey).from('academies').update({ primary_colour: before.primary_colour }).eq('id', DEMO_ACADEMY).select('id')
-  ;(data ?? []).length === 1 ? ok('the owner can change the club\'s colours') : bad('the owner could not update DEMO_ACADEMY')
+  ;(data ?? []).length === 1 ? ok('the owner can change the club\'s colours') : bad('the owner could not update Demo Academy')
   const probe = `${DEMO_ACADEMY}/rls-probe-${Date.now()}.png`
   const { error: up } = await as(joey).storage.from('club-logos').upload(probe, new Uint8Array([137, 80, 78, 71]), { contentType: 'image/png' })
   up ? bad(`the owner could not upload a logo: ${up.message}`) : ok('the owner can upload a logo')

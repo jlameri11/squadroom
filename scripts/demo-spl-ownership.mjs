@@ -86,7 +86,7 @@ for (const c of comps ?? []) {
   ;(entered ? ok : note)(`${c.name} (${c.season}, ${c.status}): DEMO_ACADEMY ${cc ? `entered (${cc.status})` : 'has no club row'}, ${(entries ?? []).length} squads entered${(entries ?? []).length ? ` — ${(entries ?? []).map((e) => e.display_name).join(', ')}` : ''}`)
   if (!cc && (entries ?? []).length && !DRY) {
     const { error } = await admin.from('competition_clubs').insert({ competition_id: c.id, academy_id: DEMO_ACADEMY, status: 'active', invited_by: organiser, joined_at: new Date().toISOString() })
-    error ? note(`club row for DEMO_ACADEMY: ${error.message}`) : ok(`Demo Academy entered in ${c.name} as a club, so its head sees the notices and the Clubs chat`)
+    error ? note(`club row for Demo Academy: ${error.message}`) : ok(`Demo Academy entered in ${c.name} as a club, so its head sees the notices and the Clubs chat`)
   }
 }
 const { data: splStaff } = await admin.from('academy_members').select('profile_id, role, status').eq('academy_id', SPL).eq('status', 'active')
@@ -96,5 +96,5 @@ console.log(`\nAfter:  Joey — ${(await memberships(JOEY)).join('; ')}`)
 console.log(`        organiser — ${(await memberships(organiser)).join('; ')}`)
 console.log(`        the SPL's staff — ${(splStaff ?? []).map((m) => `${nameOf(m.profile_id)} (${m.role})`).join(', ')}`)
 const stillStaff = (await memberships(JOEY)).some((m) => m.startsWith('Demo Premier League'))
-stillStaff ? bad('Joey is still SPL staff') : ok('the organisation switcher no longer shows Joey as SPL staff (one membership: DEMO_ACADEMY)')
+stillStaff ? bad('Joey is still SPL staff') : ok('the organisation switcher no longer shows Joey as SPL staff (one membership: Demo Academy)')
 console.log('')

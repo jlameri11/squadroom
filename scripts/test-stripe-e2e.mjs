@@ -135,6 +135,7 @@ async function payOnCheckout(url, label, card = '4242424242424242') {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   try {
     const page = await browser.newPage()
+    await page.evaluateOnNewDocument((o) => { try { if (!localStorage.getItem('squadroom.org')) localStorage.setItem('squadroom.org', o) } catch {} }, '00000000-0000-0000-0000-0000000a0001') // the demo club, never the owner's real one
     await page.setViewport({ width: 420, height: 900 })
     await page.goto(url, { waitUntil: 'networkidle2', timeout: 90000 })
     // The payment frame, once it has drawn the card number field.
