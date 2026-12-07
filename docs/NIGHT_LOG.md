@@ -6,6 +6,55 @@ every item on it is something no amount of building can get past.
 
 ---
 
+**Session log.** 7 Dec 2026 (Mon), 10:00 am to 12:30 pm Sydney — **Joey's
+four decisions of 7 Dec, built, deployed at 12:20 pm and stopped because the
+work was done.** Full suite: 187 suites, 4,772 assertions, all passing (the
+database checks failed once on an HTML error page from Supabase's API and
+passed, 290, on a re-run; two Stripe suites are by hand).
+
+1. **Demo and real, apart.** `…0a0001` is now **Demo Academy**
+   (`/demo-academy`) and `…0a0003` **Demo Premier League**; the demo club's
+   teams in competitions are "Demo U8 SPL" etc. (SPL Season 3 was reopened
+   for that rename and ended again with its date unchanged); the gala day is
+   `/c/demo-spring-gala`. A fresh **NRIFA Football Academy** (`/nrifa`,
+   `REAL_NRIFA` in `scripts/_orgs.mjs`) is owned by Joey, with the crest and
+   blue: 1 member, 0 teams, 0 players. `scripts/split-demo-from-nrifa.mjs`
+   did it and is safe to run again. 182 scripts renamed (`DEMO_ACADEMY`);
+   `npm run test:all` now fails any suite that leaves a demo account in the
+   real club, and `scripts/check-real-nrifa.mjs` is that check by hand.
+   - **Found on the way: a new club starts with two-step on.** The real
+     NRIFA asked Joey's account for a code that nothing can deliver (no
+     Twilio or Resend key), on every screen. Turned off on the real club,
+     as the old row had it; he turns it on in Settings → Club after
+     `docs/GO_LIVE.md`. No code was ever issued to his account.
+   - **Still open:** about 110 suites sign in as Joey's own account (the
+     demo's owner since the seed). He now also owns the real club, so those
+     suites hold owner rights over it. They work in the demo club by id and
+     the browser ones now pin it, and the runner would name any change to
+     the real club, but the clean fix is a demo owner who also coaches U8
+     SPL and U12, and the suites moved to that account.
+   - Joey's own registration draft stayed with the demo club. The demo club
+     still wears NRIFA's crest. `/clubs` lists the demo clubs beside NRIFA.
+2. **/support, /privacy, /terms** are public pages with a contact form
+   (0336, `contact_messages`; read on `/platform`; emailed to
+   `SUPPORT_EMAIL` once that and Resend are set). Privacy and terms are a
+   draft for a lawyer: no legal entity or governing law is named.
+3. **Block a person in chat** (0337): hidden for the blocker, no private
+   messages either way (refused in the database), club staff never hidden
+   in team chats, reports untouched, undone in Settings → Sign-in &
+   security → Blocked people. Not done: "typing…" still names a blocked
+   person; their reactions and reply counts still show.
+4. **`docs/APPLE_SETUP.md`** and `scripts/native/apns-key.mjs` (one command
+   puts the push key in `.env.local` and asks Apple if it is good). Not
+   verified with a real key or a real iPhone.
+
+**NEEDS JOEY:** a lawyer's read of /privacy and /terms and the legal name to
+put on them; which inbox `SUPPORT_EMAIL` is; whether staff should be exempt
+from a parent's block on private messages; whether to move the suites off
+his own account (recommended).
+
+---
+
 **Session log.** 2 Dec 2026 (Wed) midday, Sydney — **ready for the keys, the
 iPhone build and NRIFA's first week. Nothing deployed** (Joey: "Don't deploy
 anything new").
@@ -1379,6 +1428,7 @@ Exact steps are in NEEDS JOEY below.
 
 | Date | What | Outcome |
 |---|---|---|
+| 7 Dec 2026 (Mon), about 12:20 pm Sydney | **Joey's four decisions of 7 Dec** at `410fab5`: the demo/real split (the app itself is unchanged by it; data and suites), /support, /privacy and /terms with a contact form (0336), Block a person in chat (0337), the push key reader for Apple, and 2 Dec's undeployed work (a club's invite by email, 0334; the native tap listener; Settings' two-step wording) | Full suite green first (187 suites, 4,772 assertions; rls re-run after an API error page). `check-live` green; /support, /privacy, /terms, /nrifa, /demo-academy and /c/demo-spring-gala answer 200 on the live site |
 | 2 Dec 2026 (Wed), about 11:15 am Sydney | **Five small fixes** (Joey, 2 Dec) at `744477f`: the division table on the squad page in the lean app and one line that opens on a parent's Home; More names its organisation first; a claim-founded club once asked for two-step stays asked (0333); Settings → Club reads "Not required yet" for an exempt club. Full suite before it: 184 suites, 4,684 assertions, all passing (second run; the first had two suites still expecting the old behaviour). `check-live` green. |
 | 2 Dec 2026 (Wed), about 1:25 am Sydney | **The lean app, on for everyone** (Joey, 1 Dec: "Lean app ON for everyone now… deploy"): the simplicity rebuild of 30 Nov (four tabs, three-block Home, More, Add features, the tournament wizard, team links, claims, one-tap scores) plus 1 Dec's decisions — one list of features in the database (0321), two-step not switched off by a direct write (0322), the claimed-club two-step exemption (0324), follower pushes with no account (0327–0328), the wizard reordered with nothing public before Publish, youngest first and the nightly sweep (0330–0332), and the routes the lean app had lost (role requests, the two-step reminder, a coach's registrations and Programs, a committee seat's money) | **DEPLOYED** — `npm run deploy:prod` at `ef8d4a9`. Full suite first: 184 suites, 4,668 assertions, all passing (third run; the two before had test faults only). `check-live` green: Home, sign-in, probe, the match centre, the stylesheet, the President's Home at 375px (the lean Home, 421 characters). |
 | 30 Nov 2026 (Mon), about 12:40 pm Sydney | Everything since 26 Nov: **the security pass** (0293 → 0297 were already on the database; this puts out the route fixes — the team-join takeover, two-step codes shown only to a demo sign-in, code guessing counted once, the two-step wall on contacts, payouts, refunds and entry fees, the link-preview and export hardening, the retired sign-in-link route, the baseline CSP; `docs/SECURITY_REVIEW.md`) and **the usability pass** (0298 → 0300, 0304 → 0306: the league organiser's Home, Fixtures and Admin, Owner Admin and "Waiting on you", the Settings menu, "Going to all training", money and plain words, chat order, the Team tab opening on your own squads). Joey said "deploy" on Monday morning | **DEPLOYED** — `npm run deploy:prod` at `6929022`. Full suite first: 179 suites, 4,121 assertions, one not passing — `push-wake` "woke -1 times", the test counting a rolling ten-minute list by length; it now counts new call ids and passes alone (three runs). `check-live` green: Home, sign-in, probe, the match centre, the stylesheet, the President's Home at 375px. Checked on the live site: `/api/auth/send-link` answers 410, the CSP header is sent. The suite was not run a second time in full after the test fix. |
