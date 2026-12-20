@@ -46,6 +46,8 @@ export type LeagueData = {
   current: string | null
   /** 0300: may enter a team into a competition (staff or a competition manager). */
   can_enter?: boolean
+  /** 0341: the league added "Clubs and their heads" (`competition_links`). */
+  links?: boolean
   weekend: number
   days: number
   competitions: LeagueCompetition[]

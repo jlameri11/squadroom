@@ -7,11 +7,11 @@ import { ShareLinksRow } from '../new/wizard/share-screen'
 
 export default async function CompetitionPage(props: {
   params: Promise<{ competitionId: string }>
-  /** `?tab=setup|run|ladder|discipline|referees|clubs|send` opens that tab — what Home and the setup checklist link to. */
-  searchParams: Promise<{ tab?: string }>
+  /** `?tab=setup|run|ladder|discipline|referees|clubs|send` opens that tab — what Home and the setup checklist link to; `&division=` opens it on that division. */
+  searchParams: Promise<{ tab?: string; division?: string }>
 }) {
   const { competitionId } = await props.params
-  const { tab: initialTab } = await props.searchParams
+  const { tab: initialTab, division: initialDivision } = await props.searchParams
   const supabase = await createClient()
 
   const userId = await getUserId()
@@ -109,6 +109,7 @@ export default async function CompetitionPage(props: {
         kind={comp.type}
         timezone={orgTimezone(comp.academies)}
         initialTab={initialTab}
+        initialDivision={initialDivision ?? null}
         mode={comp.mode}
         isOrganiser={isOrganiser}
         areas={areas}

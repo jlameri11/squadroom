@@ -62,9 +62,11 @@ export type LadderRow = {
 type Entry = { id: string; name: string; division: string; group: string | null; signedUp: boolean }
 
 export function CompetitionView({
-  competitionId, initialTab, mode, isOrganiser, areas = [], name, publication, divisions, setup = null, fixtures, ladders, entries, entriesOpen = false, status, kind, timezone,
+  competitionId, initialTab, initialDivision, mode, isOrganiser, areas = [], name, publication, divisions, setup = null, fixtures, ladders, entries, entriesOpen = false, status, kind, timezone,
 }: {
   competitionId: string
+  /** `?division=` — the division to open on (a club's "plays in" link lands on its own table, hiro item 1). */
+  initialDivision?: string | null
   /** The competition's type; a tournament or gala day gets the lean app's one-tap score list (0317). */
   kind?: string | null
   /** The organiser's timezone, for the score list's times. */
@@ -115,7 +117,7 @@ export function CompetitionView({
   const [tabState, setTab] = useState<string>(initialTab ?? tabs[0])
   // Publishing takes the Setup tab away; whatever was open falls to the first.
   const tab = tabs.includes(tabState) ? tabState : tabs[0]
-  const [division, setDivision] = useState(divisions[0] ?? '')
+  const [division, setDivision] = useState(initialDivision && divisions.includes(initialDivision) ? initialDivision : divisions[0] ?? '')
 
   const LABEL: Record<string, string> = {
     setup: 'Setup', run: simple ? 'Games' : 'Run sheet', ladder: 'Ladder', discipline: 'Cards', referees: 'Refs', clubs: 'Clubs', send: 'Notices',

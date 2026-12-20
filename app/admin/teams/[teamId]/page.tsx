@@ -24,6 +24,7 @@ import { OfficialStatusControl, type OfficialStatus } from './official-status'
 import { ConcussionPanel } from '@/components/concussion'
 import { siteUrl } from '@/lib/site'
 import { FullOnly, LeanFold, LeanOnly } from '@/components/lean'
+import { SquadPlaysIn } from '@/app/teams/plays-in'
 
 /**
  * One team: how people get in, and who is already here.
@@ -119,6 +120,9 @@ export default async function TeamPage(props: { params: Promise<{ teamId: string
       <FullOnly>
         <FormStrip teamId={team.id} />
       </FullOnly>
+
+      {/* hiro item 1: the leagues and tournaments this squad plays in, one tap to the table (the club's switch). */}
+      <SquadPlaysIn teamId={team.id} academyId={team.academy_id} />
 
       <DivisionTable teamId={team.id} />
 

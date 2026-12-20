@@ -6,6 +6,7 @@ import { WhenOn } from '@/components/when-on'
 import { useSearchParams } from 'next/navigation'
 import { CalendarList, type UpcomingEvent } from './calendar-list'
 import { NewSessions } from './new-sessions'
+import { useDo } from '@/lib/desk/do'
 import { CallOffDay } from './call-off-day'
 import { DrawFilters, applyDrawFilter, type DrawFilter } from './draw-filters'
 import { AcademyTable } from './academy-table'
@@ -23,6 +24,7 @@ import { useSimple } from '@/lib/simple'
 import { useFeatures } from '@/lib/features'
 import { useLeanRole } from '@/lib/lean'
 import { createClient } from '@/lib/supabase/client'
+import { PlaysInStrip } from '@/app/teams/plays-in'
 
 type Data = {
   academy: { id: string; name: string; slug: string } | null
@@ -36,6 +38,9 @@ export function FixturesScreen() {
   const { data, failed } = useScreen<Data>('fixtures_screen', { p_days: 60, p_academy: org })
   const [adding, setAdding] = useState(false)
   const [callingOff, setCallingOff] = useState(false)
+  // The Club desk opens these two in place: /calendar?do=training and ?do=call-off (staff only, as the buttons are).
+  useDo('training', () => setAdding(true), Boolean(data?.is_staff))
+  useDo('call-off', () => setCallingOff(true), Boolean(data?.is_staff))
   // The lean app (the simplicity rebuild, 30 Nov 2026): Fixtures is what is
   // coming up and nothing else — no second tab, no club-wide results, one
   // row of chips, and the next dozen games with "Show more" under them.
@@ -251,6 +256,9 @@ export function FixturesScreen() {
 
         {/* X-07: every squad's season, folded, above the draw. */}
         {!pastSeason && !simple && <AcademyTable academyId={data.academy.id} />}
+
+        {/* hiro item 1: what these teams play in, one tap to each table. Nothing until the club adds it. */}
+        {!pastSeason && <PlaysInStrip orgId={data.academy.id} only={mineOnly ? myTeams : null} />}
 
         {isCoach && myTeams.size > 0 && (
           <div className="flex gap-2 px-4 pb-1 pt-3" role="tablist" aria-label="Whose fixtures" data-fixtures-scope>

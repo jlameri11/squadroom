@@ -688,6 +688,21 @@ one and is meant to reach hundreds of academies.
   from a public link waits for the organiser** (`entry_claims`, 0317) and **a
   running score lives in `fixture_tallies`, never on the fixture** (a
   half-time score on a semi-final would send the wrong team through).
+- **A club's teams beside what they play in; a league's clubs beside their
+  heads (hiro item 1, 20 Dec 2026; 0340–0341; switch `competition_links`).**
+  One switch with two rows in Add features (`for: 'club'` "Leagues on your
+  teams", `for: 'league'` "Clubs and their heads"). The club's side is one
+  call, `team_competitions`, shared by Teams, a squad's page and Fixtures
+  (`app/teams/plays-in.tsx`); a tap lands on
+  `/competitions/{id}?tab=ladder&division=…` (the page now reads
+  `division`), on the draw where a division has no ladder, or on
+  `/teams/table/{team}` for the imported table of a league run elsewhere.
+  The league's side is `competition_clubs_entered` on the organiser's Teams
+  tab (`app/teams/clubs-entered.tsx`); whether it is on rides in
+  `league_games.links`, so the bare tab asks nothing new. Both functions
+  return names of teams, competitions, clubs and heads only, and the heads
+  only to the league: the draw, never another club's people.
+  `scripts/test-hiro-01-competition-links.mjs`.
 - **Every game today, by ground, live, for anyone (hiro item 2, 20 Dec
   2026; 0343; switch `live_today`, the organiser's).** One public function,
   `public_live_today(slug)` (anon, in `anon_callable`): today's games in the

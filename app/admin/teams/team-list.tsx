@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useFeatures } from '@/lib/features'
+import { TeamPlaysIn, usePlaysIn, type PlaysIn } from '@/app/teams/plays-in'
 
 export type TeamSummary = {
   id: string
@@ -25,8 +26,10 @@ function ageOf(group: string): number {
   return Number.isFinite(n) && n > 0 ? n : 999
 }
 
-export function TeamList({ teams }: { teams: TeamSummary[] }) {
+export function TeamList({ teams, academyId }: { teams: TeamSummary[]; academyId?: string | null }) {
   const { on } = useFeatures()
+  // hiro item 1: each team's leagues and tournaments, one tap to the table — nothing asked or drawn until the club adds it.
+  const playsIn = usePlaysIn(academyId)
   if (teams.length === 0) {
     return (
       <p className="card p-6 text-center text-sm text-ink-2">
@@ -46,7 +49,7 @@ export function TeamList({ teams }: { teams: TeamSummary[] }) {
 
   return (
     <>
-      <Group rows={active} />
+      <Group rows={active} playsIn={playsIn} />
       {ended.length > 0 && (
         <>
           <h2 className="eyebrow px-1 pb-2 pt-5">Past seasons</h2>
@@ -57,12 +60,30 @@ export function TeamList({ teams }: { teams: TeamSummary[] }) {
   )
 }
 
-function Group({ rows }: { rows: TeamSummary[] }) {
+function Group({ rows, playsIn = [] }: { rows: TeamSummary[]; playsIn?: PlaysIn[] }) {
   if (rows.length === 0) return null
+  if (playsIn.length > 0) {
+    return (
+      <div className="card overflow-hidden">
+        {rows.map((t) => (
+          <div key={t.id} className="border-b last:border-b-0 [&_li:last-child_a]:border-b-0" style={{ borderColor: 'var(--line-2)' }} data-team-row={t.id}>
+            <TeamRow t={t} />
+            <TeamPlaysIn rows={playsIn.filter((r) => r.team_id === t.id)} />
+          </div>
+        ))}
+      </div>
+    )
+  }
   return (
     <div className="card overflow-hidden">
-      {rows.map((t) => (
-        <Link key={t.id} href={`/admin/teams/${t.id}`} className="row">
+      {rows.map((t) => <TeamRow key={t.id} t={t} />)}
+    </div>
+  )
+}
+
+function TeamRow({ t }: { t: TeamSummary }) {
+  return (
+        <Link href={`/admin/teams/${t.id}`} className="row">
           <span
             className="display grid h-10 w-10 flex-none place-items-center rounded-[11px] text-[0.9375rem] text-brand-ink"
             style={{ background: t.status === 'active' ? 'var(--brand)' : 'var(--ink-3)' }}
@@ -89,7 +110,5 @@ function Group({ rows }: { rows: TeamSummary[] }) {
             <span className="text-lg text-ink-3">›</span>
           </span>
         </Link>
-      ))}
-    </div>
   )
 }

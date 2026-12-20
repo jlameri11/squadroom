@@ -84,7 +84,7 @@ export function TeamsScreen({ root = false }: { /** The lean app's Teams tab: no
               />
             </div>
           )}
-          <TeamList teams={teams} />
+          <TeamList teams={teams} academyId={academy.id} />
         </div>
       </Screen>
     </div>

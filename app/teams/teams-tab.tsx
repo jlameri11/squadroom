@@ -13,6 +13,7 @@ import { TeamsScreen } from '@/app/admin/teams/teams-screen'
 import { TeamList, type TeamSummary } from '@/app/admin/teams/team-list'
 import { EnterTeam } from '@/app/competitions/enter-team'
 import { count as countWord } from '@/lib/plural'
+import { ClubsEntered } from './clubs-entered'
 
 /**
  * Teams, for whoever is looking (the simplicity rebuild, 30 Nov 2026).
@@ -87,7 +88,7 @@ function MyTeams({ org }: { org: string }) {
           {teams.length === 0 ? (
             <p className="card p-6 text-center text-sm text-ink-2">No team yet. Your club adds you to one.</p>
           ) : (
-            <TeamList teams={teams} />
+            <TeamList teams={teams} academyId={org} />
           )}
         </div>
       </Screen>
@@ -163,6 +164,8 @@ function EnteredTeams({ org }: { org: string }) {
               ))}
             </div>
           )}
+          {/* hiro item 1: every club entered and a message to its head — the league's switch; nothing without it. */}
+          {chosen && <ClubsEntered competitionId={chosen} enabled={league.state === 'ready' && Boolean(league.data.links)} />}
           {competitions.length === 0 ? (
             <div className="card p-6 text-center">
               <p className="text-sm text-ink-2">No competition yet.</p>

@@ -6728,6 +6728,96 @@ begin
     insert into rls_results values (335,'a phone that is both a signed-in member''s and a follower''s is told of a moved game once, by the members'' queue; a follower-only phone is handed its line (0327)', r335);
   end;
 
+  -- 0340 (hiro item 1). A club's teams and what they play in; a league's
+  -- clubs and their heads. Both behind `competition_links`; both answer with
+  -- nothing while it is off; neither shows one club another club's people.
+  declare
+    r340 text; r341 text; v_c uuid; v_j jsonb; v_off int; v_own int; v_foreign int; v_probe boolean;
+    v_parent_other int; v_parent_probe boolean; v_out int;
+    c_on int; c_self int; c_bad_heads int; c_parent int; c_coach int; c_other int; c_off int;
+  begin
+    begin
+      insert into public.competitions (organiser_id, name, type, status, mode, visibility, created_by)
+      values (ACAD_A, 'RLS Probe Links', 'season', 'active', 'managed', 'participants', COACH) returning id into v_c;
+      insert into public.competition_clubs (competition_id, academy_id, status, joined_at) values (v_c, ACAD_A, 'active', now()), (v_c, ACAD_B, 'active', now())
+      on conflict (competition_id, academy_id) do nothing;
+      insert into public.competition_entries (competition_id, display_name, division, academy_id, team_id)
+      values (v_c, 'RLS Probe Ours', 'U8 Probe', ACAD_A, '00000000-0000-0000-0000-0000000d0008'); -- the U8s, PARENT's child's squad
+      insert into public.competition_entries (competition_id, display_name, division, academy_id) values (v_c, 'RLS Probe Theirs', 'U8 Probe', ACAD_B);
+
+      -- off: nothing
+      delete from public.academy_extras where academy_id in (ACAD_A, ACAD_B) and feature = 'competition_links';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_off := jsonb_array_length(public.team_competitions(ACAD_A));
+      c_off := jsonb_array_length(public.competition_clubs_entered(v_c)->'clubs');
+      execute 'reset role';
+
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'competition_links');
+
+      -- 3401. the owner: the club's own teams, the probe among them
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_j := public.team_competitions(ACAD_A);
+      execute 'reset role';
+      v_own := jsonb_array_length(v_j);
+      select count(*) into v_foreign from jsonb_array_elements(v_j) e
+       where not exists (select 1 from public.teams t where t.id = (e->>'team_id')::uuid and t.academy_id = ACAD_A);
+      v_probe := exists (select 1 from jsonb_array_elements(v_j) e
+                          where e->>'competition_id' = v_c::text and e->>'team_id' = '00000000-0000-0000-0000-0000000d0008'
+                            and e->>'division' = 'U8 Probe' and e->>'kind' = 'league' and (e->>'table')::boolean);
+      -- a parent: their child's squad only
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_j := public.team_competitions(ACAD_A);
+      c_parent := jsonb_array_length(public.competition_clubs_entered(v_c)->'clubs');
+      execute 'reset role';
+      select count(*) into v_parent_other from jsonb_array_elements(v_j) e where e->>'team_id' <> '00000000-0000-0000-0000-0000000d0008';
+      v_parent_probe := exists (select 1 from jsonb_array_elements(v_j) e where e->>'competition_id' = v_c::text);
+      -- another club's person, asking for this club's
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_j := public.team_competitions(ACAD_A);
+      c_other := jsonb_array_length(public.competition_clubs_entered(v_c)->'clubs');
+      execute 'reset role';
+      select count(*) into v_out from jsonb_array_elements(v_j) e
+       where exists (select 1 from public.teams t where t.id = (e->>'team_id')::uuid and t.academy_id = ACAD_A);
+      r340 := case when v_off = 0 and v_own > 0 and v_foreign = 0 and v_probe and v_parent_other = 0 and v_parent_probe and v_out = 0 then 'PASS'
+                   else 'FAIL (off '||v_off||'; owner rows '||v_own||', not the club''s '||v_foreign||', the probe '||v_probe
+                        ||'; parent other squads '||v_parent_other||', the probe '||v_parent_probe||'; another club got '||v_out||' of this club''s)' end;
+
+      -- 3402. the league (here ACAD_A runs the probe): the entered clubs and their heads, to it alone
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_j := public.competition_clubs_entered(v_c);
+      execute 'reset role';
+      c_on := jsonb_array_length(v_j->'clubs');
+      select count(*) into c_self from jsonb_array_elements(v_j->'clubs') c where c->>'academy_id' = ACAD_A::text;
+      select count(*) into c_bad_heads
+        from jsonb_array_elements(v_j->'clubs') c, jsonb_array_elements(c->'heads') h
+       where not exists (select 1 from public.academy_members am
+                          where am.academy_id = (c->>'academy_id')::uuid and am.profile_id = (h->>'profile_id')::uuid
+                            and am.status = 'active' and am.role in ('owner', 'admin'));
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      c_coach := jsonb_array_length(public.competition_clubs_entered(v_c)->'clubs');
+      execute 'reset role';
+      r341 := case when c_off = 0 and c_on = 1 and c_self = 0 and c_bad_heads = 0 and c_parent = 0 and c_coach = 0 and c_other = 0 then 'PASS'
+                   else 'FAIL (off '||c_off||'; the league sees '||c_on||' clubs, itself '||c_self||', heads who are not owner or admin '||c_bad_heads
+                        ||'; a parent '||c_parent||', a coach '||c_coach||', another club''s person '||c_other||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r340 := coalesce(r340, 'FAIL (stopped: '||sqlerrm||')');
+        r341 := coalesce(r341, 'FAIL (stopped: '||sqlerrm||')');
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (3401,'a club''s teams and what they play in: nothing while the switch is off; the owner gets the club''s own, a parent their child''s squad only, another club none of it (0340)', r340);
+    insert into rls_results values (3402,'a league''s clubs and their heads: nothing while the switch is off; owners and admins only, to the league alone — never to a parent, a coach or another club (0340)', r341);
+  end;
+
   -- 0343 (hiro item 2): every game today by ground, for anyone. The public
   -- answer is nothing with the switch off or before Publish; it carries a
   -- league fixture's running score from the club's own ticker, never a
