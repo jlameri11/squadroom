@@ -6728,6 +6728,82 @@ begin
     insert into rls_results values (335,'a phone that is both a signed-in member''s and a follower''s is told of a moved game once, by the members'' queue; a follower-only phone is handed its line (0327)', r335);
   end;
 
+  -- 0343 (hiro item 2): every game today by ground, for anyone. The public
+  -- answer is nothing with the switch off or before Publish; it carries a
+  -- league fixture's running score from the club's own ticker, never a
+  -- friendly's, and never a player — though the ticker and the sheet name one.
+  declare
+    r3431 text := 'FAIL (did not finish)'; r3432 text := 'FAIL (did not finish)'; r3433 text := 'FAIL (did not finish)';
+    v_c uuid; v_d uuid; v_e1 uuid; v_e2 uuid; v_fx uuid; v_ev uuid; v_friendly uuid;
+    v_player constant uuid := '00000000-0000-0000-0000-0000000e0003'; -- a U8, by name on the ticker and the sheet
+    v_name text; v_off jsonb; v_on jsonb; v_draft jsonb; v_g jsonb; v_tables int := 0;
+  begin
+    begin
+      select full_name into v_name from public.players where id = v_player;
+      insert into public.competitions (organiser_id, name, type, status, mode, visibility, public_slug, published_at, created_by)
+      values (ACAD_A, 'RLS Probe Live Today', 'tournament', 'active', 'managed', 'participants', 'rls-probe-live-today', now(), COACH) returning id into v_c;
+      insert into public.competitions (organiser_id, name, type, status, mode, visibility, created_by)
+      values (ACAD_A, 'RLS Probe Live Draft', 'tournament', 'active', 'managed', 'participants', COACH) returning id into v_d;
+      insert into public.competition_clubs (competition_id, academy_id, status, joined_at) values (v_c, ACAD_A, 'active', now())
+      on conflict (competition_id, academy_id) do nothing;
+      insert into public.competition_entries (competition_id, display_name, division, academy_id, team_id)
+      values (v_c, 'RLS Probe Ours', 'U8', ACAD_A, '00000000-0000-0000-0000-0000000d0008') returning id into v_e1;
+      insert into public.competition_entries (competition_id, display_name, division) values (v_c, 'RLS Probe Theirs', 'U8') returning id into v_e2;
+      insert into public.fixtures (competition_id, division, round, home_entry_id, away_entry_id, starts_at, venue_label, field_label, duration_mins)
+      values (v_c, 'U8', 'Round 1', v_e2, v_e1, now(), 'RLS Probe Ground', 'Field 1', 40) returning id into v_fx;
+      insert into public.fixtures (competition_id, division, round, starts_at, venue_label, field_label)
+      values (v_d, 'U8', 'Round 1', now(), 'RLS Probe Ground', 'Field 2');
+      select id into v_ev from public.events where fixture_id = v_fx and team_id = '00000000-0000-0000-0000-0000000d0008';
+      -- The club's ticker on its mirror of the league's game: kick-off, and a goal by a named child (we are AWAY).
+      insert into public.event_ticker (academy_id, event_id, kind, player_id, minute, created_by, created_at)
+      values (ACAD_A, v_ev, 'kick_off', null, 0, COACH, now() - interval '3 minutes'), (ACAD_A, v_ev, 'goal_for', v_player, 2, COACH, now() - interval '1 minute');
+      -- The league's sheet names the same child for the same goal.
+      insert into public.match_events (competition_id, fixture_id, entry_id, player_id, kind, minute, created_by)
+      values (v_c, v_fx, v_e1, v_player, 'goal', 2, COACH);
+      -- And the club's own friendly, the same day, five goals on its ticker: never public.
+      insert into public.events (academy_id, team_id, type, title, starts_at, created_by)
+      values (ACAD_A, '00000000-0000-0000-0000-0000000d0008', 'match', 'rls probe friendly', now(), COACH) returning id into v_friendly;
+      insert into public.event_ticker (academy_id, event_id, kind, minute, created_by)
+      select ACAD_A, v_friendly, 'goal_for', 1, COACH from generate_series(1, 5);
+
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'live_today';
+      perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
+      execute 'set local role anon';
+      v_off := public.public_live_today('rls-probe-live-today');
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'live_today');
+      update public.competitions set public_slug = 'rls-probe-live-draft' where id = v_d; -- an address, never published
+      perform set_config('request.jwt.claims', json_build_object('role','anon')::text, true);
+      execute 'set local role anon';
+      v_on := public.public_live_today('rls-probe-live-today');
+      v_draft := public.public_live_today('rls-probe-live-draft');
+      begin if exists (select 1 from public.fixture_tallies) then v_tables := v_tables + 1; end if; exception when insufficient_privilege then null; end;
+      begin if exists (select 1 from public.match_events) then v_tables := v_tables + 1; end if; exception when insufficient_privilege then null; end;
+      begin if exists (select 1 from public.event_ticker) then v_tables := v_tables + 1; end if; exception when insufficient_privilege then null; end;
+      execute 'reset role';
+      v_g := v_on->'games'->0;
+
+      r3431 := case when v_off is null and v_on is not null and jsonb_array_length(v_on->'games') = 1 and v_draft is null then 'PASS'
+                    else 'FAIL (off: '||coalesce(v_off::text,'null')||'; on: '||coalesce(jsonb_array_length(v_on->'games')::text,'null')||' games; never published: '||coalesce(v_draft::text,'null')||')' end;
+      r3432 := case when v_g->>'state' = 'live' and (v_g->>'home_score')::int = 0 and (v_g->>'away_score')::int = 1 and (v_g->>'half')::int = 1 and (v_g->>'minute')::int between 1 and 5
+                         and v_g->>'home' = 'RLS Probe Theirs' and v_g->>'away' = 'RLS Probe Ours' then 'PASS'
+                    else 'FAIL ('||coalesce(v_g::text,'no game')||')' end;
+      r3433 := case when v_name is not null and position(v_name in v_on::text) = 0 and position(split_part(v_name, ' ', 2) in v_on::text) = 0
+                         and position(v_player::text in v_on::text) = 0 and v_on::text !~* 'player|scorer|profile' and v_tables = 0 then 'PASS'
+                    else 'FAIL (the answer: '||left(coalesce(v_on::text,'null'), 300)||'; score tables a stranger read rows of: '||v_tables||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3431 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (3431,'today''s games in public: nothing for a stranger with the organiser''s switch off, nothing for a competition never published, the day''s games once it is on (0343)', r3431);
+    insert into rls_results values (3432,'a league fixture''s running score reaches the public page from the club''s own ticker — home and away the right way round, first half, the minute — and a friendly''s five goals never do (0343)', r3432);
+    insert into rls_results values (3433,'the public answer names no player though the ticker and the match sheet both do, and a stranger still reads no row of the tallies, the sheets or the tickers (0343)', r3433);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

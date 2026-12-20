@@ -8,6 +8,7 @@ import { LadderBreakdownSheet, type Breakdown } from '@/components/ladder-breakd
 import { SponsorStrip, type PublicSponsor } from './sponsor-strip'
 import { TeamLink } from './team-link'
 import type { TeamLinkData } from './load'
+import { TodayByGround, liveCount, liveScores, useLiveToday, type LiveData } from './live-today'
 
 export type Fixture = {
   id: string
@@ -67,7 +68,7 @@ const SYDNEY = 'Australia/Sydney'
 
 // A `const` assertion cannot be applied to a conditional expression, so the
 // list is declared once and filtered rather than built inline.
-const TABS = ['fixtures', 'ladder', 'scorers', 'squads'] as const
+const TABS = ['today', 'fixtures', 'ladder', 'scorers', 'squads'] as const
 type Tab = (typeof TABS)[number]
 
 /**
@@ -100,8 +101,11 @@ export function MatchCentre({
   clubs = [],
   seasons = [],
   link = null,
+  today = null,
 }: {
   centre: Centre
+  /** 0343: every game today by ground, kept live — only where the organiser added the live page and there are games today. */
+  today?: LiveData | null
   /** 0317: a shared link's team header — Follow, This is my team. Null on the embed and where 0317 is not applied. */
   link?: TeamLinkData | null
   /** 0266: the clubs in this competition, each a door to its own page. */
@@ -117,7 +121,7 @@ export function MatchCentre({
   /** X-08: the organiser's sponsors for the strip under the header. */
   sponsors?: PublicSponsor[]
   /** 0260: the organiser's switches — the ladder breakdown's tap shows only when on. */
-  switches?: { ladder_breakdown?: boolean }
+  switches?: { ladder_breakdown?: boolean; live_today?: boolean }
   /** 0279: the league's published seasons, newest first; a past season is read in full, read-only. */
   seasons?: { name: string; season: string | null; slug: string; status: string; current: boolean }[]
 }) {
@@ -129,6 +133,12 @@ export function MatchCentre({
   const [teamView, setTeamView] = useState(false)
   const [whole, setWhole] = useState(false)
   const drawHidden = teamView && !whole
+  // 0343: the Today entry — only with the organiser's switch on and games today.
+  // The same read keeps a followed team's header and this list in step.
+  const hasToday = !embed && Boolean(switches?.live_today) && (today?.games.length ?? 0) > 0
+  const liveNow = useLiveToday(slug, today, hasToday)
+  const todayData = hasToday ? (liveNow ?? today) : null
+  const onNow = liveCount(todayData)
 
   const mine = divisions.length > 1 ? fixtures.filter((f) => f.division === division) : fixtures
   // Only offered when there is something to show. A Squads tab that opens on
@@ -202,6 +212,7 @@ export function MatchCentre({
           onTeamView={setTeamView}
           whole={whole}
           onWhole={setWhole}
+          liveNow={todayData ? liveScores(todayData) : undefined}
         />
       )}
 
@@ -248,7 +259,7 @@ export function MatchCentre({
 
       {/* Equal widths on one line; two lines when larger text no longer fits them (X-10). */}
       <div className="flex flex-wrap gap-1.5 px-3.5 py-2.5">
-        {TABS.filter((t) => (t !== 'squads' || hasSquads) && (t !== 'scorers' || hasScorers)).map((t) => (
+        {TABS.filter((t) => (t !== 'today' || hasToday) && (t !== 'squads' || hasSquads) && (t !== 'scorers' || hasScorers)).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -258,13 +269,23 @@ export function MatchCentre({
                 ? { background: 'var(--surface-2)', color: 'var(--ink)' }
                 : { background: 'transparent', color: 'var(--ink-3)' }
             }
+            {...(t === 'today' ? { 'data-today-entry': onNow } : {})}
           >
-            {t === 'fixtures' ? 'Fixtures' : t === 'ladder' ? 'Ladder' : t === 'scorers' ? 'Scorers' : 'Squads'}
+            {t === 'today' ? (
+              <>Today{onNow > 0 && <span className="ml-1.5 rounded-full px-1.5 py-0.5 text-[0.6875rem] font-bold uppercase tracking-wide" style={{ background: 'var(--no)', color: 'var(--no-ink)' }}>{onNow} live</span>}</>
+            ) : t === 'fixtures' ? 'Fixtures' : t === 'ladder' ? 'Ladder' : t === 'scorers' ? 'Scorers' : 'Squads'}
           </button>
         ))}
       </div>
 
-      {tab === 'fixtures' ? (
+      {tab === 'today' && todayData ? (
+        <div data-today-tab>
+          <TodayByGround data={todayData} slug={slug} />
+          <p className="px-4 pt-3 text-center text-sm">
+            <a href={`/c/${slug}/live`} className="tap underline underline-offset-4" data-today-open>Open today on its own page ›</a>
+          </p>
+        </div>
+      ) : tab === 'fixtures' || tab === 'today' ? (
         <Fixtures fixtures={mine} slug={slug} />
       ) : tab === 'scorers' ? (
         <Scorers rows={centre.top_scorers?.[division] ?? centre.top_scorers?.[divisions[0] ?? ''] ?? []} />

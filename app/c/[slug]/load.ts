@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Centre, PublicClub } from './match-centre'
 import type { PublicSponsor } from './sponsor-strip'
+import type { LiveData } from './live-today'
 
 /**
  * The public page's one read, shared by the page and its embed. An anon
@@ -33,7 +34,7 @@ export async function loadBrand(slug: string): Promise<Brand | null> {
 
 /** X-08: the organiser's sponsors for the strip — a name, a logo, a link. */
 /** 0260: what the organiser's switches let this page offer (the ladder breakdown). */
-export type PublicSwitches = { ladder_breakdown?: boolean }
+export type PublicSwitches = { ladder_breakdown?: boolean; live_today?: boolean }
 export async function loadSwitches(slug: string): Promise<PublicSwitches> {
   const anon = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -121,4 +122,20 @@ export async function loadTeamLink(slug: string): Promise<TeamLinkData | null> {
   const { data, error } = await anon.rpc('public_team_link', { p_slug: slug })
   if (error || !data) return null
   return data as unknown as TeamLinkData
+}
+
+/**
+ * 0343: every game today by ground, with a score and a state each — null
+ * unless the organiser added "Live scores page" and the competition is
+ * published. Teams and scores only; the browser asks again by itself.
+ */
+export async function loadLive(slug: string): Promise<LiveData | null> {
+  const anon = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false } }
+  )
+  const { data, error } = await anon.rpc('public_live_today', { p_slug: slug })
+  if (error || !data) return null
+  return data as unknown as LiveData
 }

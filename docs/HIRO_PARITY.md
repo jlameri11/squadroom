@@ -16,11 +16,12 @@ Joey set on 20 Dec: items 1–2, then Coach Pro match day (25–29), then 8–11
 then the club website (36), then team management (17–24), then the rest.
 
 Count on 20 Dec, before any of the work: 0 ahead, 4 level, 33 behind.
+Now: 1 ahead, 4 level, 32 behind.
 
 | # | hiro's feature | Status | Squadroom today | Where | Switch | Suite |
 |---|---|---|---|---|---|---|
 | 1 | Club connected to its competitions | behind | Organiser side built (Clubs room, message a head). Club's Teams and Fixtures do not show its leagues yet | | `competition_links` | |
-| 2 | League-wide live scores, public | behind | Public match centre and follow-a-team exist; no live page by ground | | `live_today` | |
+| 2 | League-wide live scores, public | ahead (every ground, no account) | A public page per league or tournament: every game today by ground, then field, in kick-off order, each with both clubs, the score and a state (not started, LIVE with the minute or half, half time, full time, called off). Scores arrive by themselves within about 12 seconds of being entered, from the tournament's one-tap score, the league's match sheet or a club's ticker on a league game. A Today entry on the match centre; a follower's header shows the same score. Teams and scores only, never a player | `/c/{slug}/live` and the Today entry on `/c/{slug}` (`app/c/[slug]/live-today.tsx`). 0343 `public_live_today` | `live_today` | `test-hiro-02-live-today` |
 | 3 | Self-serve start | level (to be timed) | Sign-up → create club → checklist; not yet timed under 10 minutes | | none | |
 | 4 | Works alongside Dribl | level (to be tidied) | File import with checked mapping and undo; 'we run it elsewhere' for leagues. Not yet one screen | | `imports` | |
 | 5 | Notices with Seen by and nudge | behind (league nudge) | Club → families done with re-ping; league → clubs has Seen by, no nudge | | `notice_nudge` | |
@@ -61,3 +62,4 @@ Devices (watch, Android Auto): not built, on purpose.
 
 ## Where we're ahead
 
+- **Every score from every ground, live, for anyone, with no account** (item 2). A league or tournament has one public page of today's games by ground; a grandparent opens the link and watches the scores change. hiro shows a club's own games to its own members.

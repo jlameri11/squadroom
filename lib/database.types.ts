@@ -11462,6 +11462,7 @@ export type Database = {
         Args: { p_entry: string; p_slug: string }
         Returns: Json
       }
+      public_live_today: { Args: { p_slug: string }; Returns: Json }
       public_match_centre: { Args: { p_slug: string }; Returns: Json }
       public_programs: { Args: { p_slug: string }; Returns: Json }
       public_sponsors: { Args: { p_slug: string }; Returns: Json }

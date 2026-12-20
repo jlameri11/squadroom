@@ -74,7 +74,7 @@ export function rememberMine(slug: string, entry: string | null) {
 
 // ------------------------------------------------------------------ the header and the view
 export function TeamLink({
-  slug, centre, link, division, onDivision, onTeamView, whole, onWhole,
+  slug, centre, link, division, onDivision, onTeamView, whole, onWhole, liveNow,
 }: {
   slug: string
   centre: Centre
@@ -86,6 +86,8 @@ export function TeamLink({
   onTeamView: (on: boolean) => void
   whole: boolean
   onWhole: (on: boolean) => void
+  /** 0343: the scores the Today list is showing, so this header and that list never disagree. Absent without the live page. */
+  liveNow?: Record<string, { home: number; away: number }>
 }) {
   const snap = useSyncExternalStore(subscribe, snapshotFor(slug), serverSnapshot)
   const [search, followed, mine, chosen] = (snap ? JSON.parse(snap) : ['', '', '', '?']) as string[]
@@ -190,7 +192,7 @@ export function TeamLink({
   const results = games.filter(done).reverse()
   const table = (centre.ladder[team.division] ?? []).filter((r) => (r.group_label ?? '') === (team.group ?? ''))
   const opponent = (f: Fixture) => (f.home_entry_id === team.id ? f.away : f.home) ?? 'TBC'
-  const live = next ? link.live[next.id] : undefined
+  const live = next ? (liveNow ? liveNow[next.id] : link.live[next.id]) : undefined
   const oneDay = new Set(games.filter((g) => g.starts_at).map((g) => placeDate(g.starts_at as string, tz))).size <= 1
 
   return (

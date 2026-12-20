@@ -369,6 +369,7 @@ registration and payments · roles · safeguarding · branding · offline scores
 | Respect marks (W-01) | `respect_marks` | managers and referees mark; the league's dashboard | the match page |
 | Polls | `polls` | hosts post; members vote | the composer |
 | Scan a draw (screenshots) | `scan` | coaches and families | Admin → Import, Settings |
+| Live scores page (hiro 2, 0343) | `live_today` | set by whoever runs the organisation; read by anyone, no account | `/c/{slug}/live`: every game today by ground and field with its score and state, kept live; a Today entry on the public match centre while there are games today. Off: no entry, the page says "Nothing here", `public_live_today` answers null and the match centre makes no extra request |
 
 (The table grows with every feature built; "to build" rows are the brief's.)
 

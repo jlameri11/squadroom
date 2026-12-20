@@ -24,6 +24,8 @@ export type FeatureKey =
   | 'club_health' | 'game_day' | 'accreditations' | 'role_requests' | 'bans' | 'registrations_csv'
   // The lean app's own (0307): parts of the old app that were core and are now added from More.
   | 'rosters' | 'activity' | 'discipline' | 'past_seasons' | 'head_to_head' | 'programs' | 'venues' | 'imports' | 'referees'
+  // The hiro work (20 Dec 2026; docs/HIRO_BUILD.md): each new or upgraded feature, off until added.
+  | 'live_today'
 
 export const FEATURES: { key: FeatureKey; label: string; what: string; builtYet?: false }[] = [
   { key: 'registrations_csv', label: 'Registrations spreadsheet', what: 'Download the registrations as a CSV with a column per question — the whole club or one program. For the staff and the Registrar.' },
@@ -95,6 +97,8 @@ export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club
   { key: 'fixture_flowing', label: 'Clubs move a game', what: 'A home club may move its own game.', for: 'league' },
   { key: 'ladder_breakdown', label: 'Ladder breakdown', what: 'How every point was earned.', for: 'league' },
   { key: 'respect_marks', label: 'Respect marks', what: 'Behaviour marks after a game.', for: 'league' },
+  // hiro item 2 (0343): the organiser's public page of today's games. A league's, and a club's that runs a tournament.
+  { key: 'live_today', label: 'Live scores page', what: 'Every game today by ground, live, for anyone.' },
 ]
 
 /**

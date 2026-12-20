@@ -688,6 +688,27 @@ one and is meant to reach hundreds of academies.
   from a public link waits for the organiser** (`entry_claims`, 0317) and **a
   running score lives in `fixture_tallies`, never on the fixture** (a
   half-time score on a semi-final would send the wrong team through).
+- **Every game today, by ground, live, for anyone (hiro item 2, 20 Dec
+  2026; 0343; switch `live_today`, the organiser's).** One public function,
+  `public_live_today(slug)` (anon, in `anon_callable`): today's games in the
+  organiser's timezone with a score and a state each, and null unless the
+  competition is published, is not run elsewhere (`comms_only`) and the
+  organiser added the switch. `/c/{slug}/live` and a Today entry on the
+  match centre (`app/c/[slug]/live-today.tsx`, pace in `lib/live-today.ts`).
+  **Live is the same read asked again, not a socket**: every 12 s while a
+  game is on or within ten minutes of kick-off, 60 s while games are only
+  to come, 5 min when the day is done, never while the tab is hidden; no
+  table is opened to a stranger. A running score is the HIGHEST of the
+  three places one is kept — `fixture_tallies`, the goals in `match_events`
+  (an own goal counts for the other side), a club's `event_ticker` on the
+  fixture's mirror (`events.fixture_id`; a friendly has none and is never
+  read). The minute is shown only in the first half (nobody taps the
+  restart). A game whose time has passed with no result says "Result to
+  come" and shows no half-kept score. Never a player: the function reads
+  none. A followed team's header takes its live score from the same read
+  when the switch is on, so the two cannot disagree. The switch has no
+  `for:` — a club that runs a tournament adds it too.
+  `scripts/test-hiro-02-live-today.mjs`.
 - **A stranger can call only the listed functions** (0185; five then, 17 on 30 Nov 2026, 19 on 1 Dec 2026 — `follow_team_push` and `unfollow_team_push` of 0327, a follower's phone with no account, the newest): the ones in
   `app_private.anon_callable`, each with a reason. Everything else in
   `public` has no anon grant, and test-rls 92 fails the day one appears.

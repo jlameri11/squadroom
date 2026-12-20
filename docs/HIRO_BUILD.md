@@ -209,6 +209,7 @@ CLAUDE.md binds everything. On top of it:
 
 | # | Done | Commit | Suite | Notes |
 |---|---|---|---|---|
+| 2 | done 20 Dec | see git log | `test-hiro-02-live-today` (65) | 0343 `public_live_today(slug)` (anon, definer; null unless published, managed and the organiser added `live_today`), `public_switches.live_today`. `/c/{slug}/live` and a Today entry on the match centre, asked again every 12 s while a game is on (60 s while games are to come, 5 min when done, never while hidden). Scores from `fixture_tallies`, `match_events` and a club's ticker on the fixture's mirror; never a player. No `for:` on the switch: a club that runs a tournament can add it too. 0344–0345 unused. |
 
 ## What already exists (survey, 20 Dec 2026)
 
