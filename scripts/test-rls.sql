@@ -7170,6 +7170,158 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
   end;
 
+  -- 0453–0457: the match board on the one stream, and time on the field
+  -- (hiro items 25–26). The set-up table is the coach's to read and nobody's
+  -- to write; every action goes through board_event behind the club's switch
+  -- AND the team's Coach Pro; a parent and another club write nothing; a goal
+  -- on the board is the goal every reader counts, once; what a family may be
+  -- shown of the board asks app_private.board_readable; minutes are the
+  -- database's own sum and a coach's correction is never written over.
+  declare
+    r4530 text := 'FAIL (did not finish)'; r4531 text := 'FAIL (did not finish)'; r4532 text := 'FAIL (did not finish)';
+    r4533 text := 'FAIL (did not finish)'; r4560 text := 'FAIL (did not finish)'; r4561 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    EV constant uuid := '00000000-0000-0000-0000-00000b0a4d01';
+    C1 constant uuid := '00000000-0000-0000-0000-00000b0a4d11'; C2 constant uuid := '00000000-0000-0000-0000-00000b0a4d12';
+    C3 constant uuid := '00000000-0000-0000-0000-00000b0a4d13'; C4 constant uuid := '00000000-0000-0000-0000-00000b0a4d14';
+    C5 constant uuid := '00000000-0000-0000-0000-00000b0a4d15'; C6 constant uuid := '00000000-0000-0000-0000-00000b0a4d16';
+    v_p uuid[]; v_t0 timestamptz := now() - interval '90 minutes';
+    v_closed int := 0; v_refused int := 0; v_rows int; v_ok boolean; v_score record; v_live jsonb; v_j jsonb; v_m jsonb;
+    v_read_off boolean; v_read_on boolean; v_src text; v_min int; v_tm jsonb;
+  begin
+    begin
+      select array_agg(id order by full_name) into v_p from public.players where team_id = U8;
+      delete from public.team_coach_pro where team_id = U8;
+      delete from public.academy_extras where academy_id = ACAD_A and feature in ('match_board', 'club_site');
+      insert into public.events (id, academy_id, team_id, type, title, opponent, starts_at, ends_at, created_by)
+      values (EV, ACAD_A, U8, 'match', 'RLS probe board', 'Probe FC', v_t0, v_t0 + interval '1 hour', COACH);
+
+      -- 4531 (first half): refused without the switch, and without Coach Pro.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.match_board(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.board_event(EV, C1, 'kick_off', v_t0); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'match_board');
+      v_read_off := app_private.board_readable(EV, null);
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.board_setup(EV, '{"format": 7}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.board_event(EV, C1, 'kick_off', v_t0); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+      v_read_on := app_private.board_readable(EV, null);
+
+      -- The coach runs a game: seven on, one on the bench; a goal, a substitution at 10', a sending-off at 20', half time at 25'.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.board_setup(EV, jsonb_build_object('format', 7, 'formation', '2-3-1', 'lineup', jsonb_build_object(
+        'on', (select jsonb_agg(jsonb_build_object('p', v_p[i], 'slot', i - 1)) from generate_series(1, 7) i), 'bench', jsonb_build_array(v_p[8]))));
+      perform public.board_event(EV, C1, 'kick_off', v_t0, 1, null, null, null, null, null, jsonb_build_object(
+        'on', (select jsonb_agg(jsonb_build_object('p', v_p[i], 'slot', i - 1)) from generate_series(1, 7) i), 'bench', jsonb_build_array(v_p[8])));
+      perform public.board_event(EV, C2, 'goal_for', v_t0 + interval '5 minutes', 1, 6, null, v_p[2], v_p[3]);
+      perform public.board_event(EV, C2, 'goal_for', v_t0 + interval '5 minutes', 1, 6, null, v_p[2], v_p[3]);
+      perform public.board_event(EV, C3, 'sub', v_t0 + interval '10 minutes', 1, 11, null, v_p[8], null, null, jsonb_build_object('off', v_p[1], 'on', v_p[8]));
+      perform public.board_event(EV, C4, 'red', v_t0 + interval '20 minutes', 1, 21, null, v_p[4], null, null, '{"side": "us"}'::jsonb);
+      perform public.board_event(EV, C5, 'half_time', v_t0 + interval '25 minutes', 1, 20, 5);
+      perform public.board_event(EV, C6, 'goal_against', v_t0 + interval '25 minutes 1 second', 1, 20, 5);
+      perform public.board_undo(EV, C6);
+      v_live := public.event_live(EV);
+      v_j := public.match_board(EV);
+      -- 4530: the tables.
+      begin insert into public.match_boards (event_id, academy_id, format, formation, period_minutes) values (EV, ACAD_A, 7, '2-3-1', 20); exception when insufficient_privilege then v_closed := v_closed + 1; when unique_violation then null; end;
+      begin update public.match_boards set format = 5 where event_id = EV; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin insert into public.event_ticker (academy_id, event_id, kind) values (ACAD_A, EV, 'goal_for'); exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+      select count(*) into v_rows from public.event_ticker where event_id = EV;
+      select * into v_score from app_private.live_score(EV);
+
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      if (select count(*) from public.match_boards where event_id = EV) = 0 then v_closed := v_closed + 1; end if;
+      begin perform public.match_board(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.board_event(EV, gen_random_uuid(), 'goal_for', now()); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.board_undo(EV, C2); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.board_save_result(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.board_minutes(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.team_minutes(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      v_tm := public.board_share_timeline(EV);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      if (select count(*) from public.match_boards where event_id = EV) = 0 and (select count(*) from public.event_ticker where event_id = EV) = 0 then v_closed := v_closed + 1; end if;
+      begin perform public.match_board(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.board_event(EV, gen_random_uuid(), 'goal_against', now()); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.board_share_timeline(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.team_minutes(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.match_boards limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+
+      r4530 := case when v_closed = 6 then 'PASS' else 'FAIL (closed doors '||v_closed||' of 6)' end;
+      r4531 := case when v_refused = 14 and not v_read_off and v_read_on then 'PASS'
+                    else 'FAIL (refusals '||v_refused||' of 14; readable without Coach Pro '||v_read_off||', with it '||v_read_on||')' end;
+      r4532 := case when v_rows = 6 and v_score.ours = 1 and v_score.theirs = 0
+                         and (v_live -> 'score' ->> 'ours')::int = 1 and jsonb_array_length(v_live -> 'ticks') = 4
+                         and not exists (select 1 from jsonb_array_elements(v_live -> 'ticks') t where t ->> 'kind' in ('sub', 'swap', 'formation'))
+                         and jsonb_array_length(v_j -> 'events') = 6
+                         and (select count(*) from jsonb_array_elements(v_j -> 'events') e where (e ->> 'undone')::boolean) = 1 then 'PASS'
+                    else 'FAIL (rows '||v_rows||' of 6, score '||v_score.ours||'–'||v_score.theirs||', the family''s timeline '||jsonb_array_length(v_live -> 'ticks')||' rows of 4)' end;
+      r4533 := case when (v_tm -> 'score' ->> 'ours')::int = 1 and (v_tm -> 'cards' -> 'ours' ->> 'red')::int = 1
+                         and not exists (select 1 from unnest(v_p) x where v_tm::text like '%'||x::text||'%')
+                         and not exists (select 1 from public.players pl where pl.team_id = U8 and v_tm::text like '%'||pl.full_name||'%')
+                         and public.public_club_live_today('demo-academy') is null
+                         and exists (select 1 from app_private.anon_callable where proname = 'public_club_live_today') then 'PASS'
+                    else 'FAIL (the timeline a parent shares: '||left(v_tm::text, 160)||')' end;
+
+      -- 4560: the sum. Full time at 45': second half 30'→45' (15 minutes), so 40 minutes of play.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.board_event(EV, gen_random_uuid(), 'period_start', v_t0 + interval '30 minutes', 2);
+      perform public.board_event(EV, gen_random_uuid(), 'full_time', v_t0 + interval '45 minutes', 2);
+      perform public.board_save_result(EV);
+      execute 'reset role';
+      v_m := app_private.board_minutes(EV, now());
+      v_ok := (v_m ->> 'game_ms')::bigint = 40 * 60000
+              and (v_m -> 'players' -> v_p[2]::text ->> 'on_ms')::bigint = 40 * 60000   -- on throughout
+              and (v_m -> 'players' -> v_p[1]::text ->> 'on_ms')::bigint = 10 * 60000   -- off at 10'
+              and (v_m -> 'players' -> v_p[8]::text ->> 'on_ms')::bigint = 30 * 60000   -- on at 10'
+              and (v_m -> 'players' -> v_p[4]::text ->> 'on_ms')::bigint = 20 * 60000;  -- sent off at 20'
+      select minutes, minutes_source into v_min, v_src from public.event_player_stats where event_id = EV and player_id = v_p[8];
+      v_ok := v_ok and v_min = 30 and v_src = 'board'
+              and (select our_score from public.events where id = EV) = 1
+              and (select goals from public.event_player_stats where event_id = EV and player_id = v_p[2]) = 1;
+      -- A coach's correction wins, and is marked.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.set_player_stats(EV, jsonb_build_array(jsonb_build_object('player_id', v_p[8], 'goals', 0, 'assists', 0, 'minutes', 25)));
+      perform public.board_save_result(EV);
+      v_tm := public.team_minutes(U8);
+      execute 'reset role';
+      select minutes, minutes_source into v_min, v_src from public.event_player_stats where event_id = EV and player_id = v_p[8];
+      r4560 := case when v_ok and v_min = 25 and v_src = 'edited' then 'PASS'
+                    else 'FAIL (the sum right and saved '||coalesce(v_ok::text,'null')||'; after a correction '||coalesce(v_min::text,'null')||' minutes marked '||coalesce(v_src,'null')||'; '||left(v_m::text, 200)||')' end;
+      r4561 := case when (v_tm ->> 'games')::int >= 1
+                         and exists (select 1 from jsonb_array_elements(v_tm -> 'players') r where r ->> 'id' = v_p[8]::text and (r ->> 'minutes')::int >= 25 and (r ->> 'available')::int >= 40) then 'PASS'
+                    else 'FAIL ('||left(v_tm::text, 200)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4561 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (4530,'the match board''s set-up is read by the squad''s coach and written by no browser; nobody inserts a row of the game''s stream by hand; a parent, another club and a stranger read no set-up (0453)', r4530);
+    insert into rls_results values (4531,'the board needs the club''s switch AND the team''s Coach Pro; a parent and another club get no board, write no action, undo, save or read minutes; what a family may read asks board_readable (0453–0455)', r4531);
+    insert into rls_results values (4532,'one stream: a goal on the board is the goal the live score counts, an action sent twice is one row, an undone row is kept and counted in nothing, and a family''s timeline shows no substitution (0453)', r4532);
+    insert into rls_results values (4533,'the timeline a parent may share holds the score and the cards as counts and no child''s name or id; the club website''s live scores answer nothing until the club adds its site (0454)', r4533);
+    insert into rls_results values (4560,'time on the field is the database''s own sum of the stream — a substitution, a sending-off, the break left out — saved at full time with the result and the goals; a coach''s correction is marked edited and never written over (0456)', r4560);
+    insert into rls_results values (4561,'a season''s minutes per player with what they were available for, for the people who run the team (0457)', r4561);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

@@ -7,6 +7,7 @@ import { readScreen } from '@/lib/offline/idb'
 import { useFeatures } from '@/lib/features'
 import { WhenPro } from '@/components/coach-pro-lock'
 import { useCoachPro } from '@/lib/coach-pro'
+import { MinutesList } from '@/components/match-board/minutes-list'
 import type { GameScreen } from '../game-loader'
 import { BoardSkeleton, MatchBoard } from './match-board'
 import type { ServerBoard } from './use-board'
@@ -46,7 +47,7 @@ export function BoardLoader({ eventId }: { eventId: string }) {
   const pro = useCoachPro(orgId)
 
   if (kept === undefined) return <BoardSkeleton />
-  if (kept && !refused) return <MatchBoard eventId={eventId} onRefused={() => setRefused(true)} />
+  if (kept && !refused) return <MatchBoard eventId={eventId} MinutesList={MinutesList} onRefused={() => setRefused(true)} />
 
   const back = <Link href={`/calendar/${eventId}`} className="text-sm font-semibold underline underline-offset-4">← The game</Link>
   if (!game) {
@@ -76,7 +77,7 @@ export function BoardLoader({ eventId }: { eventId: string }) {
     )
   }
   if (!pro.loaded) return <BoardSkeleton />
-  if (pro.has(teamId)) return <MatchBoard eventId={eventId} />
+  if (pro.has(teamId)) return <MatchBoard eventId={eventId} MinutesList={MinutesList} />
   // The switch is on and the team has no Coach Pro: one line and the button, never a wall.
   return (
     <main className="mx-auto grid w-full max-w-md gap-4 p-4" data-board-gate>

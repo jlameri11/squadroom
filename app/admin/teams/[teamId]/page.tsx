@@ -5,6 +5,7 @@ import { AvailabilityGrid } from './availability-grid'
 import { FormStrip } from './form-strip'
 import { DivisionTable } from './division-table'
 import { TeamStats } from './team-stats'
+import { TeamMinutes } from '@/components/match-board/team-minutes'
 import { redirect, notFound } from 'next/navigation'
 import QRCode from 'qrcode'
 import { createClient, getUserId } from '@/lib/supabase/server'
@@ -129,6 +130,9 @@ export default async function TeamPage(props: { params: Promise<{ teamId: string
       <FullOnly>
         <TeamStats teamId={team.id} />
       </FullOnly>
+
+      {/* hiro item 26: a season's minutes per player, from the match board (the club's switch and the team's Coach Pro). */}
+      <TeamMinutes teamId={team.id} orgId={team.academy_id} />
 
       <LeanFold title="Who's coming">
         <AvailabilityGrid teamId={team.id} />
