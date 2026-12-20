@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squadroom — Club desk</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAFAF8}
+a{color:#0B0B0C}a:hover{color:#13233F}
+.bc{font-family:'Barlow Condensed',sans-serif;font-weight:700;text-transform:uppercase;line-height:1}
+.lbl{font-size:12px;letter-spacing:1.2px;font-weight:600;text-transform:uppercase;color:#6B6862}
+.tab{font-family:'Barlow Condensed',sans-serif;font-weight:700;text-transform:uppercase;font-size:19px;letter-spacing:.4px;padding:16px 4px 13px;text-decoration:none;color:#6B6862;border-bottom:3px solid transparent}
+.tab.on{color:#0B0B0C;border-bottom-color:{{club}}}
+.day{background:rgba(255,255,255,0.07);border-radius:14px;padding:12px;min-width:0}
+.ev{font-size:12px;line-height:1.35;margin-top:7px;padding:7px 8px;border-radius:8px;background:rgba(255,255,255,0.1);color:#fff}
+.ev.g{background:#fff;color:#0B0B0C}
+.col{background:#fff;border:1px solid #E6E3DC;border-radius:4px;padding:24px;min-width:0;border-top:4px solid #0B0B0C}
+.job{display:flex;gap:14px;align-items:flex-start;padding:16px 0;border-top:1px solid #EEEBE5}
+.num{flex:0 0 30px;height:30px;border-radius:50%;border:2px solid #0B0B0C;display:flex;align-items:center;justify-content:center;font:700 14px Inter,sans-serif}
+.go{border:0;border-radius:4px;padding:9px 14px;font:600 13px Inter,sans-serif;background:#0B0B0C;color:#fff;cursor:pointer;white-space:nowrap}
+.alt{border:1px solid #CFCBC2;border-radius:4px;padding:8px 13px;font:600 13px Inter,sans-serif;background:#fff;color:#0B0B0C;cursor:pointer;white-space:nowrap}
+.ring{width:92px;height:92px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.ring span{width:70px;height:70px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font:700 22px 'Barlow Condensed',sans-serif}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #0B0B0C; background: #FAFAF8; min-height: 100vh">
+
+<!-- TOP: crest, tabs, do anything -->
+<header style="background: #fff; border-bottom: 1px solid #E6E3DC">
+<div style="max-width: 1360px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px">
+<a href="#" style="display: flex; align-items: center; gap: 12px; text-decoration: none; padding: 12px 0">
+<div style="width: 40px; height: 40px; border-radius: 8px; background: {{club}}; color: #fff; font: 700 14px Inter, sans-serif; display: flex; align-items: center; justify-content: center">NR</div>
+<div class="bc" style="font-size: 24px">NRIFA</div>
+</a>
+<nav aria-label="Club" style="display: flex; flex-wrap: wrap; gap: 22px; flex: 1 1 auto">
+<a href="#" class="tab on">This week</a>
+<a href="#" class="tab">Chat 4</a>
+<a href="#" class="tab">Teams</a>
+<a href="#" class="tab">Fixtures</a>
+<a href="#" class="tab">Join requests 7</a>
+<a href="#" class="tab">Money</a>
+<a href="#" class="tab">Competitions</a>
+<a href="#" class="tab">More</a>
+</nav>
+<div style="width: 38px; height: 38px; border-radius: 50%; border: 2px solid #0B0B0C; font-weight: 600; font-size: 13px; display: flex; align-items: center; justify-content: center">JL</div>
+</div>
+</header>
+
+<!-- MATCHDAY STRIP in club colour -->
+<section style="background: {{club}}; color: #fff">
+<div style="max-width: 1360px; margin: 0 auto; padding: 34px 28px 30px">
+<div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px">
+<div>
+<div class="lbl" style="color: rgba(255,255,255,0.7)">Tuesday 12 January · week 2 of summer</div>
+<h1 class="bc" style="margin: 8px 0 0; font-size: 72px">3 jobs. 6 sessions. 2 games.</h1>
+</div>
+<label for="cmd" style="flex: 0 1 480px; display: flex; align-items: center; gap: 10px; background: #fff; color: #6B6862; border-radius: 4px; padding: 0 14px; height: 52px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>
+<input id="cmd" placeholder="Tell Squadroom what to do — “remind U12s about kit”" style="flex: 1; border: 0; outline: 0; font: 15px Inter, sans-serif; min-width: 0; background: transparent">
+<span style="font-size: 12px; border: 1px solid #E6E3DC; padding: 2px 7px; border-radius: 4px">⌘K</span>
+</label>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 26px">
+<div class="day"><div class="bc" style="font-size: 20px; opacity: .7">Mon 11</div><div class="ev">U8 SPL 5:00 · 14/17</div><div class="ev">U10 5:30 · 11/14</div></div>
+<div class="day" style="background: #fff; color: #0B0B0C"><div class="bc" style="font-size: 20px">Today</div><div class="ev" style="background: #F2F0EB; color: #0B0B0C">U12 6:15 · 9/15</div><div class="ev" style="background: #F2F0EB; color: #0B0B0C">Committee 7:30</div></div>
+<div class="day"><div class="bc" style="font-size: 20px; opacity: .7">Wed 13</div><div class="ev">U8 SPL 5:00 · 6/17</div><div class="ev">U11s 5:30 · 8/13</div></div>
+<div class="day"><div class="bc" style="font-size: 20px; opacity: .7">Thu 14</div><div class="ev">U10 5:30</div><div class="ev">U12 6:15</div></div>
+<div class="day"><div class="bc" style="font-size: 20px; opacity: .7">Fri 15</div><div style="font-size: 12px; opacity: .6; margin-top: 8px">Free</div></div>
+<div class="day"><div class="bc" style="font-size: 20px; opacity: .7">Sat 16</div><div class="ev g">Summer Cup · 4 teams</div><div class="ev g">U12 v Ravens 10:30</div></div>
+<div class="day"><div class="bc" style="font-size: 20px; opacity: .7">Sun 17</div><div class="ev g">SPL · U8 v Joga 9:00</div><div class="ev g">SPL · U10 v St Ives 10:00</div></div>
+</div>
+<div style="font-size: 12px; opacity: .6; margin-top: 14px">White = games · tinted = training · Sample data</div>
+</div>
+</section>
+
+<!-- THREE COLUMNS -->
+<main style="max-width: 1360px; margin: 0 auto; padding: 30px 28px 48px; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 22px; align-items: start">
+
+<!-- TO DO -->
+<section class="col" aria-label="To do">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="bc" style="margin: 0; font-size: 34px">To do</h2><span class="lbl">Clears as you go</span></div>
+<div style="margin-top: 14px">
+<div class="job"><div class="num">1</div><div style="flex: 1; min-width: 0"><div style="font-weight: 600">7 families want to join</div><div style="font-size: 13px; color: #6B6862">Holiday camp and SPL trials</div><div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap"><button class="go">Approve all</button><button class="alt">Look first</button></div></div></div>
+<div class="job"><div class="num">2</div><div style="flex: 1; min-width: 0"><div style="font-weight: 600">$15,996.00 still owed</div><div style="font-size: 13px; color: #6B6862">26 children · oldest 21 days</div><div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap"><button class="go">Send a reminder</button><button class="alt">Who</button></div></div></div>
+<div class="job"><div class="num">3</div><div style="flex: 1; min-width: 0"><div style="font-weight: 600">6 haven't answered for U12s tonight</div><div style="font-size: 13px; color: #6B6862">6:15 pm · Cintra Park</div><div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap"><button class="go">Nudge them</button></div></div></div>
+<div class="job" style="opacity: .45"><div class="num" style="border-color: #9C9890">✓</div><div><div style="font-weight: 600; text-decoration: line-through">Round 5 results entered</div><div style="font-size: 13px">Done this morning</div></div></div>
+</div>
+</section>
+
+<!-- CLUB HEALTH -->
+<section class="col" aria-label="Club health">
+<h2 class="bc" style="margin: 0; font-size: 34px">Club health</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; margin-top: 20px; justify-items: center; text-align: center">
+<div><div class="ring" style="background: conic-gradient({{club}} 82%, #EEEBE5 0)"><span>82%</span></div><div style="font-size: 13px; margin-top: 8px">Answered this week</div></div>
+<div><div class="ring" style="background: conic-gradient({{club}} 94%, #EEEBE5 0)"><span>94%</span></div><div style="font-size: 13px; margin-top: 8px">On PlayFootball</div></div>
+<div><div class="ring" style="background: conic-gradient(#C98A1B 71%, #EEEBE5 0)"><span>71%</span></div><div style="font-size: 13px; margin-top: 8px">Fees paid</div></div>
+<div><div class="ring" style="background: conic-gradient({{club}} 100%, #EEEBE5 0)"><span>100%</span></div><div style="font-size: 13px; margin-top: 8px">Coaches' checks</div></div>
+</div>
+<div style="margin-top: 22px; padding-top: 16px; border-top: 1px solid #EEEBE5; display: flex; gap: 12px; align-items: center">
+<div style="flex: 1; font-size: 14px"><b>Rain Saturday</b> · 80% at ELS Hall Park</div><button class="alt">Close ground</button>
+</div>
+</section>
+
+<!-- SCOREBOARD -->
+<section class="col" aria-label="Where your teams stand">
+<h2 class="bc" style="margin: 0; font-size: 34px">Scoreboard</h2>
+<div style="margin-top: 14px">
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid #EEEBE5"><div class="bc" style="font-size: 46px; width: 64px">2<span style="font-size: 20px">nd</span></div><div style="flex: 1"><div style="font-weight: 600">U10 · SPL Season 4</div><div style="font-size: 13px; color: #6B6862">1 point off top · Sun v St Ives</div></div></div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid #EEEBE5"><div class="bc" style="font-size: 46px; width: 64px">4<span style="font-size: 20px">th</span></div><div style="flex: 1"><div style="font-weight: 600">U8 · SPL Season 4</div><div style="font-size: 13px; color: #6B6862">Sun v Joga Bonito</div></div></div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid #EEEBE5"><div class="bc" style="font-size: 46px; width: 64px">4</div><div style="flex: 1"><div style="font-weight: 600">Teams in the Summer Cup</div><div style="font-size: 13px; color: #6B6862">Saturday · 41 families following</div></div></div>
+</div>
+<a href="#" style="display: inline-block; margin-top: 10px; font-weight: 600; font-size: 14px">Every competition →</a>
+</section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"club":{"editor":"color","default":"#13233F"},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() {
+return { club: this.props.club ?? '#13233F' };
+}
+}
+</script>
+</body>
+</html>

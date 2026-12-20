@@ -297,3 +297,42 @@ Suites: `scripts/test-all.mjs` runs every `scripts/test-*.mjs` in name order; pa
 > Suites for each path (club, parent web, entitlement sharing, auto-cancel). Deploy once green, commit and push. Don't stop to ask.
 
 An "events prompt" Joey mentioned is queued for after the hiro work; its text has not been received.
+
+### Look + player accounts 13+ + player highlights (Joey, 20 Dec) — queued; migrations 0500–0519
+
+"Do after the sign-in work": no sign-in brief has been received in this
+session, so this waits behind the hiro order and starts when the tree is
+quiet (Part A restyles every screen and would collide with every builder).
+The desk's second design is saved as `design/club-desk-v2.dc.html` (top
+tabs, a matchday strip on the club's colour, To do / Club health /
+Scoreboard). Existing ground for Part B: `player_logins` (0215: 13 and over,
+their own email and a guardian's approval).
+
+> LOOK + PLAYER ACCOUNTS 13+ + PLAYER HIGHLIGHTS (Joey, 20 Dec). Do after the sign-in work. Commit and push after each part, deploy each once green (weekdays). Don't stop to ask.
+>
+> PART A — SQUADROOM LOOK (visual only, every screen, phone and desktop, all roles, light and dark). Must not be mistaken for hiro (dark navy/black + gold, rounded cards, soft rounded font, left sidebar).
+> 1. Colour: Squadroom has no colour of its own — black #0B0B0C, white, paper #FAFAF8, greys. The club's colour is the ONLY accent, with automatic readable text on top. No gold anywhere. Orange only for "needs you" counts.
+> 2. Type: Barlow Condensed 700 capitals for headings, scores, times and big numbers (scoreboard feel); Inter for the rest.
+> 3. Shape: 4–6px corners, thin 1px rules not shadows, a 4px top rule on key panels; square-ish solid buttons.
+> 4. Signatures: the matchday strip (week as day tiles on a club-colour band), scoreboard rows for every game, fixture cards like match tickets. Club desk follows design/club-desk-v2.dc.html.
+> 5. One thin-stroke icon set, no emoji. Motion 150ms, off with reduce-motion. Dark mode true black, contrast checked for every club colour.
+> 6. All of it as design tokens + docs/DESIGN.md.
+> Before/after screenshots (Home, Fixtures, Chat, Teams, a game, tournament wizard, desk; owner, coach, parent; light and dark; 375 and 1440) in .shots/look/.
+>
+> PART B — PLAYER ACCOUNTS 13+ (replaces "children never have accounts": under-13s still never do). Club switch "Player accounts (13+)", OFF by default.
+> 1. Who: only players 13+ by date of birth on record; the club switch must be on AND a linked parent approves. Either can revoke. At 18 it becomes a normal adult account.
+> 2. How: parent taps "Give Leo his own login", enters the teen's email or mobile; teen gets an invite, sets a password (or Google/Apple), lands on their own Home.
+> 3. A teen can: see their fixtures and training, answer Going/Out (parent sees and can change it), use team chat, vote Player of the Match, log training effort (RPE), see their own stats, development plan and highlights, follow teams, and CREATE HIGHLIGHTS (Part C).
+> 4. A teen cannot: pay, register, change their details, see medical notes or anyone's contact details, see club admin, or be in a private chat with any adult (guardian rule stays); teen-to-teen private messages off too. No ads, no tracking.
+> 5. Parent keeps full control and sees everything the teen sees and answers.
+> 6. Players-only team chats always include at least two staff with Working With Children Checks.
+>
+> PART C — PLAYER HIGHLIGHTS (for teens 13+ and for parents of younger players)
+> 1. Make a highlight: from the game's match video (trim start/end) or by uploading a clip from the phone (max 60 seconds, size capped, compressed on upload). Tag the game, minute and what it is (goal, assist, save, skill, defending), add a short note.
+> 2. Who sees it: the player, their parents, and the team's coaches/staff only. Never public, never other families, unless a coach chooses "Share with the team".
+> 3. Coach review: coaches get a "Highlights to review" list on their Home (and the desk). They can watch, react, leave feedback, and add it to the player's development plan. Feedback is visible to the player AND their parents; no private coach–player thread.
+> 4. Coach can hide or remove any clip; anyone can report one; the welfare officer sees reports.
+> 5. Highlights build the player's season reel and career record (Analysis Pro adds the full reel and stats; basic highlights free when the club has Match video on).
+> 6. Under-13s: the parent makes the highlight for them; same review flow.
+> 7. Update /privacy and /terms drafts for 13–17 accounts and player-made video (consent, storage, deletion), marked FOR LAWYER REVIEW. Note the App Store age rating in docs/APP_STORE.md.
+> Suites: under-13 refused, no parent approval refused, switch off refused, teen can't open a private chat with an adult or see contact details, clip visible only to player/parents/staff, coach feedback visible to parents, coach can remove, turns adult at 18. Screenshots at 375px in .shots/teen/ and .shots/highlights/.
