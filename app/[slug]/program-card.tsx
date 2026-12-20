@@ -38,6 +38,10 @@ export type PublicProgram = {
   /** 0262: 'now' charges on submit (refunded in full on a decline); 'after_approval' asks once accepted. */
   pay_timing?: 'now' | 'after_approval'
   amount_cents: number | null
+  /** 0366: a deposit on the fee — part of the one total, with the day the rest is due and the club's words. */
+  deposit_cents?: number | null
+  balance_due_on?: string | null
+  deposit_non_refundable?: boolean | null
   spots_left: number | null
   waitlist_enabled: boolean
 }

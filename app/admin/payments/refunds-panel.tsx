@@ -16,6 +16,10 @@ type Refund = {
   program: string | null
   paid_cents: number
   payment_intent: string | null
+  /** 0365: a deposit's refund, whether the club called the deposit non-refundable, and money that came by hand. */
+  part?: 'deposit' | 'balance' | null
+  non_refundable?: boolean | null
+  by_hand?: boolean | null
 }
 
 /**
@@ -45,6 +49,13 @@ export function RefundsPanel({ academyId }: { academyId: string }) {
   async function issue(id: string) {
     setBusy(id)
     setError(null)
+    // 0365: money that came by hand goes back by hand; the Treasurer ticks it.
+    if (refunds?.find((r) => r.id === id)?.by_hand) {
+      const { error } = await createClient().rpc('refund_by_hand' as never, { p_refund: id } as never)
+      setBusy(null)
+      if (error) setError(error.message)
+      return void (await load())
+    }
     const res = await fetch('/api/payments/refund', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -80,7 +91,7 @@ export function RefundsPanel({ academyId }: { academyId: string }) {
                 <span className="font-normal text-ink-3"> of {money(r.paid_cents)}</span>
               </span>
               <span className="block truncate text-xs text-ink-3">
-                {[r.program, r.reason ? `“${r.reason}”` : null, r.status !== 'requested' ? r.status : null, r.note]
+                {[r.program, r.part === 'deposit' ? (r.non_refundable ? 'deposit — the club said non-refundable' : 'deposit') : r.part === 'balance' ? 'balance' : null, r.by_hand ? 'received by hand' : null, r.reason ? `“${r.reason}”` : null, r.status !== 'requested' ? r.status : null, r.note]
                   .filter(Boolean)
                   .join(' · ')}
               </span>
@@ -92,7 +103,7 @@ export function RefundsPanel({ academyId }: { academyId: string }) {
                 className="flex-none rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-ink disabled:opacity-50"
                 style={{ background: 'var(--brand)' }}
               >
-                {busy === r.id ? '…' : 'Issue'}
+                {busy === r.id ? '…' : r.by_hand ? 'Given back' : 'Issue'}
               </button>
             )}
           </li>

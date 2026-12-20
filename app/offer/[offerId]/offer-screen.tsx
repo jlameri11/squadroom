@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { moneyShort } from '@/lib/money'
+import { ConductSign } from '@/components/conduct-sign'
+import { useConduct } from '@/components/use-conduct'
 
 export type Offer = {
   id: string
@@ -48,6 +50,9 @@ export function OfferScreen({ offerId }: { offerId: string }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sure, setSure] = useState(false)
+  // hiro item 9 (0364): the club's Code of Conduct, signed with a typed name before the place is accepted.
+  const conduct = useConduct(null)
+  const [signedName, setSignedName] = useState('')
 
   async function load() {
     const { data, error } = await createClient().rpc('my_offers')
@@ -67,6 +72,13 @@ export function OfferScreen({ offerId }: { offerId: string }) {
     if (!offer) return
     setBusy('accept')
     setError(null)
+    if (conduct.needs(offer.player_id)) {
+      const refused = await conduct.sign([offer.player_id], signedName.trim())
+      if (refused) {
+        setBusy(null)
+        return setError(refused)
+      }
+    }
     const { data, error } = await createClient().rpc('accept_offer', { p_offer: offer.id })
     if (error) {
       setBusy(null)
@@ -123,6 +135,7 @@ export function OfferScreen({ offerId }: { offerId: string }) {
   const squad = offer.squad ?? offer.squad_program
   const returning = offer.kind === 'returning'
   const heldForPlayFootball = offer.state === 'accepted' && offer.registration_status === 'pending'
+  const conductDoc = offer.state === 'open' ? conduct.needs(offer.player_id) : null
 
   return (
     <div className="p-3.5">
@@ -180,9 +193,14 @@ export function OfferScreen({ offerId }: { offerId: string }) {
               </div>
             ) : (
               <div className="mt-3 flex flex-wrap gap-2">
+                {conductDoc && (
+                  <div className="mb-1 w-full">
+                    <ConductSign doc={conductDoc} name={signedName} onName={setSignedName} disabled={busy !== null} />
+                  </div>
+                )}
                 <button
                   onClick={accept}
-                  disabled={busy !== null}
+                  disabled={busy !== null || (Boolean(conductDoc) && signedName.trim().length < 2)}
                   className="min-w-fit flex-1 rounded-xl px-4 py-3 font-semibold text-yes-ink disabled:opacity-50"
                   style={{ background: 'var(--yes)' }}
                 >

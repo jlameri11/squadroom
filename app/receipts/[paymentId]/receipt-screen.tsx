@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { money } from '@/lib/money'
+import { depositPaidLine } from '@/components/conduct-sign'
 
 type Receipt = {
   id: string
@@ -26,6 +27,10 @@ type Receipt = {
   stripe_payment_intent: string | null
   voucher_cents: number | null
   voucher_label: string | null
+  /** 0365: a deposit or the balance of a fee that has one; and a payment the club recorded by hand. */
+  part?: 'deposit' | 'balance' | null
+  by_hand?: boolean | null
+  deposit?: { deposit_cents: number; balance_owing_cents: number; total_cents: number; balance_due_on: string | null; non_refundable: boolean } | null
 }
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -90,8 +95,21 @@ export function ReceiptScreen({ paymentId }: { paymentId: string }) {
             <dd>
               {receipt.title}
               {receipt.program && receipt.program !== receipt.title ? ` · ${receipt.program}` : ''}
-              {receipt.instalments && receipt.instalments > 1 ? ` · instalment ${receipt.instalment_seq ?? 1} of ${receipt.instalments}` : ''}
+              {receipt.part
+                ? receipt.part === 'deposit' ? ' · deposit' : ' · balance'
+                : receipt.instalments && receipt.instalments > 1 ? ` · instalment ${receipt.instalment_seq ?? 1} of ${receipt.instalments}` : ''}
             </dd>
+            {receipt.part && receipt.deposit && (
+              <>
+                <dt className="text-ink-3">{receipt.part === 'deposit' ? 'Deposit' : 'Balance'}</dt>
+                <dd data-receipt-deposit>
+                  {receipt.deposit.balance_owing_cents > 0
+                    ? depositPaidLine(receipt.deposit.deposit_cents, receipt.deposit.balance_owing_cents, receipt.deposit.balance_due_on, receipt.currency)
+                    : `Paid in full: ${money(receipt.deposit.total_cents, receipt.currency)}, a deposit of ${money(receipt.deposit.deposit_cents, receipt.currency)} and the rest.`}
+                  {receipt.part === 'deposit' && receipt.deposit.non_refundable ? ' The club says the deposit is non-refundable.' : ''}
+                </dd>
+              </>
+            )}
             {receipt.child && (
               <>
                 <dt className="text-ink-3">Player</dt>
@@ -126,7 +144,9 @@ export function ReceiptScreen({ paymentId }: { paymentId: string }) {
           {receipt.description && <p className="mt-3 text-xs text-ink-3">{receipt.description}</p>}
         </div>
         <p className="border-t px-4 py-3 text-xs text-ink-3" style={{ borderColor: 'var(--line-2)' }}>
-          Paid to {receipt.club?.name} through Stripe, into the club&apos;s own account. Squadroom holds none of it and adds nothing to it.
+          {receipt.by_hand
+            ? `Recorded by ${receipt.club?.name ?? 'the club'} as received by hand. Squadroom holds none of it and adds nothing to it.`
+            : <>Paid to {receipt.club?.name} through Stripe, into the club&apos;s own account. Squadroom holds none of it and adds nothing to it.</>}
         </p>
       </article>
       <button

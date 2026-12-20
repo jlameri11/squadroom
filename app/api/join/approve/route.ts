@@ -171,6 +171,7 @@ export async function POST(request: Request) {
     }
     return null
   }
+  const signedFor: string[] = []
   for (const kid of asPlayer ? [] : kids) {
     let playerId: string | null = null
     const row = await importRow(kid)
@@ -224,8 +225,12 @@ export async function POST(request: Request) {
         { academy_id: req.academy_id, player_id: playerId, profile_id: profileId, relationship: 'parent' },
         { onConflict: 'player_id,profile_id' }
       )
+      signedFor.push(playerId)
     }
   }
+  // 0364: the Code of Conduct the parent signed when asking to join is kept
+  // against each child, at the version they read. Nothing where none was asked.
+  if (signedFor.length > 0) await admin.rpc('keep_join_conduct' as never, { p_request: req.id, p_players: signedFor } as never)
 
   // The email they gave when joining, and their news opt-in if they ticked
   // it, become the account's (0214).

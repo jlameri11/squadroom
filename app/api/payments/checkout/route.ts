@@ -15,7 +15,7 @@ import { stripeOrNull, siteUrl } from '@/lib/stripe/client'
  * is created on the academy's own connected account, so the money goes
  * parent → club and we are never in the flow of funds.
  */
-type Quote = { schedule: { seq: number; amount_cents: number; status: string }[] }
+type Quote = { schedule: { seq: number; amount_cents: number; status: string; label?: 'deposit' | 'balance' }[] }
 
 export async function POST(request: Request) {
   const stripe = stripeOrNull()
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
   // how to work it out — asked through the CALLER's session, because
   // quote_payment checks that this person is a guardian of this child.
   const { data: names } = children.length ? await admin.from('players').select('id, full_name').in('id', children) : { data: [] as { id: string; full_name: string }[] }
-  const parts: { player_id: string | null; name: string | null; seq: number; amount_cents: number; count: number }[] = []
+  const parts: { player_id: string | null; name: string | null; seq: number; amount_cents: number; count: number; label?: 'deposit' | 'balance' }[] = []
   let clearing = 0
   for (const child of children.length ? children : [null]) {
     const { data: quote, error } = await supabase.rpc('quote_payment', { p_request: requestId, p_player: child ?? undefined })
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       if (schedule.some((s) => s.status === 'processing')) clearing += 1
       continue
     }
-    parts.push({ player_id: child, name: names?.find((n) => n.id === child)?.full_name ?? null, seq: next.seq, amount_cents: next.amount_cents, count: schedule.length })
+    parts.push({ player_id: child, name: names?.find((n) => n.id === child)?.full_name ?? null, seq: next.seq, amount_cents: next.amount_cents, count: schedule.length, label: next.label })
   }
   if (parts.length === 0) {
     return NextResponse.json(
@@ -123,7 +123,10 @@ export async function POST(request: Request) {
             currency: req.currency,
             unit_amount: p.amount_cents,
             product_data: {
-              name: `${req.title}${p.name ? ` — ${p.name}` : ''}${p.count > 1 ? ` — part ${p.seq} of ${p.count}` : ''}`,
+              // 0365: a fee with a deposit names the part in words — "deposit", then "balance".
+              name: `${req.title}${p.name ? ` — ${p.name}` : ''}${
+                p.label === 'deposit' ? ' — deposit' : p.label === 'balance' ? (p.count > 2 ? ` — balance, part ${p.seq - 1} of ${p.count - 1}` : ' — balance') : p.count > 1 ? ` — part ${p.seq} of ${p.count}` : ''
+              }`,
               description: req.description ?? undefined,
             },
           },

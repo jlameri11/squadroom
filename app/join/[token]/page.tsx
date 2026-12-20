@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getUserId } from '@/lib/supabase/server'
 import { joinLinkFilter } from '@/lib/join'
 import { JoinForm } from './join-form'
+import type { ConductDoc } from '@/components/conduct-sign'
 import { JoinLanding } from './join-landing'
 
 /**
@@ -104,6 +105,8 @@ export default async function JoinPage(props: { params: Promise<{ token: string 
   ])
   // Approved already: they are in. The link has done its job.
   if (asked?.status === 'approved') redirect('/')
+  // 0364: the Code of Conduct a parent signs when the join adds a child — null unless the club asks for one.
+  const { data: conduct } = link.role === 'player' ? { data: null } : await admin.rpc('conduct_to_sign' as never, { p_academy: link.academy_id, p_for: 'parents' } as never)
 
   return (
     <JoinForm
@@ -115,6 +118,7 @@ export default async function JoinPage(props: { params: Promise<{ token: string 
       role={link.role}
       account={{ fullName: me?.full_name ?? '' }}
       pendingRequestId={asked?.status === 'pending' ? asked.id : null}
+      conduct={(conduct as unknown as ConductDoc | null) ?? null}
       {...pf}
     />
   )

@@ -36,6 +36,10 @@ type Row = {
   status: string
   paid_at: string | null
   stripe_payment_intents: string | null
+  /** 0365: a fee with a deposit — the deposit, what of it is paid, and the balance still owing. */
+  deposit_cents?: number | null
+  deposit_paid_cents?: number | null
+  balance_cents?: number | null
 }
 
 const dollars = (cents: number) => (cents / 100).toFixed(2)
@@ -72,15 +76,24 @@ export async function GET(request: Request) {
   const today = new Date().toISOString().slice(0, 10)
 
   if (view === 'detail') {
+    // 0365: where any fee carries a deposit, three more columns tell the
+    // deposit and the balance apart. A club with none gets the file it always got.
+    const deposits = rows.some((r) => r.deposit_cents != null)
     const body = csv([
       [
         'Fee', 'For', 'Program or squad', 'Due', 'Instalments', 'Player', 'Guardian', 'Guardian phone',
         'Fee (list)', 'Owed after discounts', 'Paid', 'Outstanding', 'Status', 'Paid at', 'Stripe payment ids',
+        ...(deposits ? ['Deposit', 'Deposit paid', 'Balance owing'] : []),
       ],
       ...rows.map((r) => [
         r.title, r.scope_kind, r.scope_name, r.due_on, r.instalments, r.player_name, r.guardian_name,
         r.guardian_phone, dollars(r.fee_cents), dollars(r.net_cents), dollars(r.paid_cents),
         dollars(r.outstanding_cents), r.status, r.paid_at, r.stripe_payment_intents,
+        ...(deposits
+          ? r.deposit_cents != null
+            ? [dollars(r.deposit_cents), dollars(r.deposit_paid_cents ?? 0), dollars(r.balance_cents ?? 0)]
+            : ['', '', '']
+          : []),
       ]),
     ])
     return new NextResponse(body, {

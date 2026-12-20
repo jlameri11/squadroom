@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PlayFootballGate } from '@/components/playfootball-first'
+import { ConductSign, type ConductDoc } from '@/components/conduct-sign'
 
 type Stage = 'form' | 'pending' | 'done'
 
@@ -26,7 +27,10 @@ export function JoinForm({
   requiresPlayfootball = false,
   playfootballUrl = null,
   slug = '',
+  conduct = null,
 }: {
+  /** 0364: the club's Code of Conduct, signed by a parent whose join adds a child. */
+  conduct?: ConductDoc | null
   token: string
   academyName: string
   teamName: string | null
@@ -64,6 +68,10 @@ export function JoinForm({
   const needsSquad = (wantedRole === 'coach' || wantedRole === 'team_manager') && wantedTeams.length === 0
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // 0364: signed only where a child is added.
+  const [signedName, setSignedName] = useState('')
+  const addsChild = !asPlayer && kids.some((k) => k.name.trim())
+  const mustSign = Boolean(conduct) && addsChild
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -81,6 +89,8 @@ export function JoinForm({
         wantedRole: wantedRole || undefined,
         wantedNote: wantedRole && wantedNote.trim() ? wantedNote.trim() : undefined,
         wantedTeams: squadRole ? wantedTeams : undefined,
+        conductDocumentId: mustSign ? conduct?.id : undefined,
+        conductSignedName: mustSign ? signedName.trim() : undefined,
       }),
     })
     const data = await res.json().catch(() => ({}))
@@ -279,11 +289,13 @@ export function JoinForm({
           <span>Send me news and offers from Squadroom <span className="text-ink-3">(optional)</span></span>
         </label>
 
+        {mustSign && conduct && <ConductSign doc={conduct} name={signedName} onName={setSignedName} disabled={busy} />}
+
         {error && <p className="text-sm ">{error}</p>}
 
         <button
           type="submit"
-          disabled={busy || needsSquad}
+          disabled={busy || needsSquad || (mustSign && signedName.trim().length < 2)}
           className="rounded-xl bg-[var(--brand)] px-4 py-3 font-medium text-brand-ink disabled:opacity-50"
           data-join-submit
         >

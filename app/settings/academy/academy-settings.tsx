@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { WhenOn } from '@/components/when-on'
+import { ConductEditor } from './conduct-editor'
 
 /**
  * The two safeguarding switches, with their consequences written out.
@@ -508,6 +509,11 @@ export function AcademySettings({
             Pass the card processing fee on to families
           </label>
         </section>
+      </WhenOn>
+
+      {/* hiro item 9 (0364): the club writes its Code of Conduct; signed by name on every registration. */}
+      <WhenOn feature="conduct_deposits" orgId={academyId}>
+        <ConductEditor academyId={academyId} />
       </WhenOn>
 
       <section>

@@ -11,6 +11,7 @@ import { WithdrawPolicy } from './withdraw-policy'
 import { OfficialRegoToggle } from './official-rego-toggle'
 import { PayTimingToggle } from './pay-timing-toggle'
 import { TrialGrading } from './trial-grading'
+import { ProgramDeposit, ConductSigned } from './program-deposit'
 import { WhenOn } from '@/components/when-on'
 import { count } from '@/lib/plural'
 
@@ -280,6 +281,12 @@ export function ProgramScreen({ programId }: { programId: string }) {
             paymentRequired={Boolean(program.payment_required)}
             onSaved={(pay_timing) => setProgram({ ...program, pay_timing })}
           />
+
+          {/* hiro item 9 (0364–0365): the fee's deposit, and who has signed the Code of Conduct. */}
+          <WhenOn feature="conduct_deposits">
+            <ProgramDeposit programId={program.id} />
+            <ConductSigned academyId={program.academy_id} programId={program.id} />
+          </WhenOn>
 
           {error && (
             <p className="mb-3.5 rounded-lg p-2.5 text-sm" style={{ background: 'var(--no-bg)', color: 'var(--no)' }}>

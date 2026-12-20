@@ -37,6 +37,10 @@ type RegisterRow = {
   amount_cents: number
   /** B-08 (0227): the day the family said they would pay by. */
   promised_by?: string | null
+  /** 0365: a fee with a deposit — 'deposit_paid' is its own status; a part the club recorded by hand. */
+  deposit_cents?: number | null
+  balance_cents?: number | null
+  by_hand?: boolean | null
 }
 
 /** A date-only string, read as the reader's own day. */
@@ -194,6 +198,23 @@ function RequestCard({ request }: { request: RequestRow }) {
     setRegister((data ?? []) as RegisterRow[])
   }
 
+  // 0365: a deposit, then the balance, received by hand (cash, a bank
+  // transfer) — only on a fee that carries a deposit, only by the money role.
+  const [handBusy, setHandBusy] = useState<string | null>(null)
+  const [handError, setHandError] = useState<string | null>(null)
+  async function recordByHand(row: RegisterRow) {
+    const what = row.status === 'deposit_paid' ? `the rest (${money(row.balance_cents ?? 0, request.currency)})` : `the deposit (${money(row.deposit_cents ?? 0, request.currency)})`
+    if (!window.confirm(`Record ${what} for ${row.player_name} as received by hand?`)) return
+    setHandBusy(row.player_id)
+    setHandError(null)
+    const supabase = createClient()
+    const { error } = await supabase.rpc('record_payment_by_hand' as never, { p_request: request.id, p_player: row.player_id } as never)
+    if (error) setHandError(error.message)
+    const { data } = await supabase.rpc('payment_register', { p_request: request.id })
+    setRegister((data ?? []) as RegisterRow[])
+    setHandBusy(null)
+  }
+
   const paid = register?.filter((r) => r.status === 'paid') ?? []
   // A bank payment clearing (B-08) is not chased: the family has paid, the
   // bank is moving it.
@@ -230,7 +251,7 @@ function RequestCard({ request }: { request: RequestRow }) {
           <p className="text-sm font-medium">
             {paid.length} paid{clearing.length ? ` · ${clearing.length} clearing` : ''} · {unpaid.length} outstanding{promised ? ` (${promised} promised)` : ''} ·{' '}
             <span style={{ color: 'var(--yes)' }}>
-              {money(paid.reduce((sum, r) => sum + r.amount_cents, 0), request.currency)} collected
+              {money(paid.reduce((sum, r) => sum + r.amount_cents, 0) + unpaid.reduce((sum, r) => sum + (r.status === 'deposit_paid' ? (r.deposit_cents ?? 0) : 0), 0), request.currency)} collected
             </span>
           </p>
           {/*
@@ -238,12 +259,24 @@ function RequestCard({ request }: { request: RequestRow }) {
             the actual job, and a coach should not have to leave this screen
             to do it.
           */}
+          {handError && <p className="mt-1 text-xs" style={{ color: 'var(--no)' }} role="alert">{handError}</p>}
           <ul className="mt-2 flex flex-col gap-1 text-sm">
             {chase.map((r) => (
               <li key={r.player_id} className="flex items-center justify-between gap-2" data-promised={r.promised_by ?? undefined}>
                 <span className="min-w-0 truncate">
                   {r.player_name}
                   {r.promised_by && <span className="ml-1 text-xs text-ink-3">· promised by {dayOf(r.promised_by)}</span>}
+                  {r.deposit_cents ? (
+                    <span className="block text-xs text-ink-3" data-register-deposit={r.status === 'deposit_paid' ? 'paid' : 'due'}>
+                      {r.status === 'deposit_paid'
+                        ? `Deposit paid ${money(r.deposit_cents, request.currency)} · balance ${money(r.balance_cents ?? 0, request.currency)} owing`
+                        : `Deposit ${money(r.deposit_cents, request.currency)} not paid yet`}
+                      {' · '}
+                      <button onClick={() => recordByHand(r)} disabled={handBusy === r.player_id} className="tap underline underline-offset-2" style={{ color: INK }} data-record-by-hand>
+                        {handBusy === r.player_id ? 'Recording…' : r.status === 'deposit_paid' ? 'Record the rest paid' : 'Record deposit paid'}
+                      </button>
+                    </span>
+                  ) : null}
                 </span>
                 {r.guardian_phone ? (
                   <a

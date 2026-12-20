@@ -11,6 +11,7 @@ import { clubThemeCss } from '@/lib/brand/colour'
 import { cardFeeCents } from '@/lib/stripe/card-fee'
 import { prepareImage } from '@/lib/adapters/images'
 import { PlayFootballFirst, usePlayfootballDone } from '@/components/playfootball-first'
+import { ConductSign, depositSplit, type ConductDoc } from '@/components/conduct-sign'
 
 type Program = PublicProgram
 
@@ -44,6 +45,8 @@ type Data = {
   }
   programs: Program[]
   consents: Consent[]
+  /** 0366: the Code of Conduct each kind of person signs here; null with the switch off or nothing written. */
+  conduct?: { parents?: ConductDoc; players?: ConductDoc; coaches?: ConductDoc } | null
 }
 
 const KEY = (slug: string) => `squadroom.registration.${slug}`
@@ -215,6 +218,8 @@ export function RegisterForm({ slug }: { slug: string }) {
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [agreed, setAgreed] = useState<Record<string, boolean>>({})
   const [reading, setReading] = useState<string | null>(null)
+  // 0364: the typed name that signs the Code of Conduct.
+  const [signedName, setSignedName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [hydrated, setHydrated] = useState(false)
@@ -437,7 +442,10 @@ export function RegisterForm({ slug }: { slug: string }) {
     const payNow = sentProgram?.pay_timing === 'now' && sentProgram.payment_required && (sentProgram.amount_cents ?? 0) > 0 && status !== 'declined'
     // 0270: what the tap will charge — the fee less a voucher, plus the card
     // fee where the club passes it on (the route works the real figure out).
-    const payNowCharge = Math.max(0, (sentProgram?.amount_cents ?? 0) - (akNumber.trim() ? 5000 : 0))
+    // 0365: where the fee carries a deposit, the tap charges the deposit — part of the one total.
+    const payNowNet = Math.max(0, (sentProgram?.amount_cents ?? 0) - (akNumber.trim() ? 5000 : 0))
+    const payNowDeposit = sentProgram?.deposit_cents && sentProgram.deposit_cents < payNowNet ? sentProgram.deposit_cents : 0
+    const payNowCharge = payNowDeposit || payNowNet
     const payNowFee = data.academy.card_fee_passthrough ? cardFeeCents(payNowCharge) : 0
     // The brief's "all into one checkout": the other pay-now registrations
     // sent from this phone, paid together with this one.
@@ -503,6 +511,12 @@ export function RegisterForm({ slug }: { slug: string }) {
           <div className="mt-4 rounded-xl border p-3.5" style={{ borderColor: 'var(--brand)' }} data-pay-now>
             <p className="text-sm">
               <b>{sentProgram.name}</b>{sentProgram.fee_kind === 'extra' ? ' — a club extra, not the PlayFootball registration fee —' : ''} is paid on registration: <b>{fullMoney(sentProgram.amount_cents ?? 0)}</b>, refunded in full if the club cannot take the place.
+              {payNowDeposit > 0 && (
+                <span className="mt-1 block" data-pay-now-deposit>
+                  {depositSplit(payNowNet, payNowDeposit, sentProgram.balance_due_on)}.
+                  {sentProgram.deposit_non_refundable ? ' Once the club has accepted the place, it says the deposit is non-refundable.' : ''}
+                </span>
+              )}
             </p>
             {/* 0264: the NSW voucher, taken off before the charge. Only a club that takes them. */}
             {data.academy.active_kids && (
@@ -658,6 +672,9 @@ export function RegisterForm({ slug }: { slug: string }) {
   // import does not have; the fee is a club extra.
   const requiresPF = !forRole && Boolean(data.academy.requires_playfootball || program?.requires_official_rego)
   const showStep1 = requiresPF && !pfDone
+  // 0364: what this person signs — a coach's, a player's own, or a parent's. Null: nothing to sign.
+  const conductDoc: ConductDoc | null = data.conduct ? ((forRole ? data.conduct.coaches : forSelf ? data.conduct.players : data.conduct.parents) ?? null) : null
+  const conductOk = !conductDoc || signedName.trim().length >= 2
   const feeIsExtra = Boolean(program && (program.fee_kind === 'extra' || requiresPF))
   const ffaOk = /^\d{5,20}$/.test(childFfa.replace(/\s/g, ''))
   const step1Ok = Boolean((program || forRole) && childName.trim() && childDob) && (!needsWwcc || Boolean(wwccNumber.trim() && wwccExpiresOn)) && (!requiresPF || ffaOk)
@@ -666,6 +683,7 @@ export function RegisterForm({ slug }: { slug: string }) {
     Boolean(guardianName.trim()) &&
     EMAIL_SHAPE.test(guardianEmail.trim()) &&
     missing.length === 0 &&
+    conductOk &&
     unansweredQs.length === 0 &&
     (!data.academy.photo_required || Boolean(photo)) &&
     (!requiresPF || Boolean(claim?.has_emergency) || Boolean(emergencyName.trim() && emergencyPhone.trim()))
@@ -727,6 +745,9 @@ export function RegisterForm({ slug }: { slug: string }) {
         consents: data!.consents
           .filter((c) => agreed[c.id])
           .map((c) => ({ id: c.id, version: c.version })),
+        // 0364: the signed Code of Conduct — the version read and the typed name.
+        conductDocumentId: conductDoc?.id,
+        conductSignedName: conductDoc ? signedName.trim() : undefined,
       }),
     })
     setBusy(false)
@@ -1220,6 +1241,12 @@ export function RegisterForm({ slug }: { slug: string }) {
                 </section>
               )}
 
+              {conductDoc && (
+                <section className="mt-5">
+                  <ConductSign doc={conductDoc} name={signedName} onName={setSignedName} />
+                </section>
+              )}
+
               <div className="mt-5 flex gap-2">
                 <button
                   onClick={() => {
@@ -1250,6 +1277,8 @@ export function RegisterForm({ slug }: { slug: string }) {
                       ? 'Your email'
                       : missing.length > 0
                         ? `Agree to the ${missing.length} required ${missing.length === 1 ? 'document' : 'documents'}`
+                        : !conductOk
+                        ? 'Sign the Code of Conduct'
                         : unansweredQs.length > 0
                           ? `Answer the ${unansweredQs.length === 1 ? 'required question' : `${unansweredQs.length} required questions`}`
                           : 'Continue'}
@@ -1317,6 +1346,14 @@ export function RegisterForm({ slug }: { slug: string }) {
                   </dd>
                   <dt className="text-ink-3">Agreed</dt>
                   <dd>{data.consents.filter((c) => agreed[c.id]).map((c) => c.title).join(', ') || 'Nothing yet'}</dd>
+                  {conductDoc && (
+                    <>
+                      <dt className="text-ink-3">Signed</dt>
+                      <dd data-review-conduct>
+                        {conductDoc.title} (version {conductDoc.version}) as {signedName.trim()}
+                      </dd>
+                    </>
+                  )}
                 </dl>
               </section>
 
@@ -1327,6 +1364,12 @@ export function RegisterForm({ slug }: { slug: string }) {
                     <>
                       <b>{money(program.amount_cents)}</b>
                       {program?.payment_required ? ' — paid after the club accepts, in the app.' : ' — the club will tell you when it is due.'}
+                      {program.deposit_cents ? (
+                        <span className="mt-1 block" data-fee-deposit>
+                          {depositSplit(program.amount_cents, program.deposit_cents, program.balance_due_on)}. One total, paid in two parts.
+                          {program.deposit_non_refundable ? ' The club says the deposit is non-refundable.' : ''}
+                        </span>
+                      ) : null}
                       {full ? ' Nothing is owed while you are on the waitlist.' : ''}
                       {feeIsExtra && (
                         <span className="mt-1 block text-ink-2" data-fee-extra>

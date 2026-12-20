@@ -40,7 +40,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Create an account first — it takes a minute, and you come straight back here.' }, { status: 401 })
   }
 
-  const { token, children, news, dob, wantedRole, wantedNote, wantedTeams } = body as {
+  const { token, children, news, dob, wantedRole, wantedNote, wantedTeams, conductDocumentId, conductSignedName } = body as {
+    /** 0364: the Code of Conduct a parent signs when the join adds a child. The database decides whether it was needed. */
+    conductDocumentId?: string
+    conductSignedName?: string
     token?: string
     /** 0256: the role they would like, filed for the committee on approval. */
     wantedRole?: string
@@ -182,11 +185,16 @@ export async function POST(request: Request) {
       wanted_role: wanted,
       wanted_note: wanted && wantedNote?.trim() ? wantedNote.trim().slice(0, 500) : null,
       wanted_team_ids: wantedTeamIds,
-    })
+      ...(typeof conductDocumentId === 'string' && /^[0-9a-f-]{36}$/i.test(conductDocumentId)
+        ? { conduct_document_id: conductDocumentId, conduct_signed_name: (conductSignedName ?? '').trim().slice(0, 120) || null }
+        : {}),
+    } as never)
     .select('id')
     .single()
 
   if (error || !created) {
+    // 0364: the database refuses a child added without the signed Code of Conduct, in its own words.
+    if (error && /Code of Conduct/.test(error.message)) return NextResponse.json({ error: error.message }, { status: 400 })
     return NextResponse.json({ error: 'Could not send your request.' }, { status: 500 })
   }
 

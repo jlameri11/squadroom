@@ -9,6 +9,8 @@ import { QuestionField, type Question } from '@/components/question-field'
 import { WithdrawButton } from './withdraw-button'
 import { createClient } from '@/lib/supabase/client'
 import { getOrg } from '@/lib/org'
+import { ConductSign } from '@/components/conduct-sign'
+import { useConduct } from '@/components/use-conduct'
 
 type Program = {
   id: string
@@ -262,6 +264,11 @@ function Register({
 
   const questions = Array.isArray(program.questions) ? program.questions : []
   const missing = questions.filter((q) => q.required && !answers[q.id]?.trim())
+  // 0364: the club's Code of Conduct, signed for each child it has not been signed for.
+  const conduct = useConduct(academyId)
+  const [signedName, setSignedName] = useState('')
+  const toSign = picked.filter((id) => conduct.needs(id))
+  const conductDoc = toSign.length ? conduct.needs(toSign[0]) : null
 
   async function submit() {
     setBusy(true)
@@ -272,6 +279,15 @@ function Register({
     if (!me) {
       setBusy(false)
       return setError('Your session has expired. Sign in again.')
+    }
+
+    // 0364: the signature first — the database refuses the registration without it.
+    if (toSign.length) {
+      const refused = await conduct.sign(toSign, signedName.trim())
+      if (refused) {
+        setBusy(false)
+        return setError(refused)
+      }
     }
 
     // One row per child rather than one row for the family, because each
@@ -369,9 +385,11 @@ function Register({
             </p>
           )}
 
+          {conductDoc && <ConductSign doc={conductDoc} name={signedName} onName={setSignedName} disabled={busy} />}
+
           <button
             onClick={submit}
-            disabled={busy || picked.length === 0 || missing.length > 0}
+            disabled={busy || picked.length === 0 || missing.length > 0 || (Boolean(conductDoc) && signedName.trim().length < 2)}
             className="rounded-xl px-4 py-3 font-semibold text-brand-ink disabled:opacity-50"
             style={{ background: 'var(--brand)' }}
           >

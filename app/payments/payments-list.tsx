@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { WhenOn } from '@/components/when-on'
 import { money } from '@/lib/money'
+import { depositPaidLine, depositSplit } from '@/components/conduct-sign'
 
 export type Owing = {
   request_id: string
@@ -29,6 +30,12 @@ export type Owing = {
   /** 0270: the paid row's payment, for its receipt; and the card fee the club passes on. */
   payment_id?: string | null
   card_fee_cents?: number
+  /** 0365: a fee with a deposit — one total, its split, and where it is up to ('deposit_paid' is its own status). */
+  deposit_cents?: number | null
+  deposit_status?: string | null
+  balance_cents?: number | null
+  total_cents?: number | null
+  deposit_non_refundable?: boolean | null
 }
 
 /** A date-only string, read as the reader's own day (never through UTC). */
@@ -257,6 +264,14 @@ export function PaymentsList({
                   ) : money(row.amount_cents, row.currency)}
                 </div>
               </div>
+              {row.deposit_cents ? (
+                <p className="mt-1 text-sm" data-deposit-line={row.status === 'deposit_paid' ? 'paid' : 'due'}>
+                  {row.status === 'deposit_paid'
+                    ? depositPaidLine(row.deposit_cents, row.balance_cents ?? 0, row.due_on, row.currency)
+                    : `${depositSplit(row.total_cents ?? row.amount_cents, row.deposit_cents, row.due_on, row.currency)}.`}
+                  {row.deposit_non_refundable && row.status !== 'deposit_paid' ? ' The club says the deposit is non-refundable.' : ''}
+                </p>
+              ) : null}
               {row.voucher_cents ? (
                 <p className="mt-1 text-xs" style={{ color: 'var(--yes)' }} data-voucher-applied>
                   {row.voucher_label ?? 'Voucher'} — {money(row.voucher_cents, row.currency)} off
@@ -358,7 +373,13 @@ export function PaymentsList({
                   className="mt-3 w-full rounded-xl px-4 py-2.5 text-sm font-semibold text-brand-ink disabled:opacity-50"
                   style={{ background: BRAND }}
                 >
-                  {busy === key ? 'Opening…' : `Pay ${money(Math.max(0, row.amount_cents - (row.voucher_cents ?? 0)) + (row.card_fee_cents ?? 0), row.currency)}`}
+                  {busy === key
+                    ? 'Opening…'
+                    : row.deposit_cents
+                      ? row.status === 'deposit_paid'
+                        ? 'Pay the rest'
+                        : `Pay the deposit ${money(row.deposit_cents + (row.card_fee_cents ?? 0), row.currency)}`
+                      : `Pay ${money(Math.max(0, row.amount_cents - (row.voucher_cents ?? 0)) + (row.card_fee_cents ?? 0), row.currency)}`}
                 </button>
               ) : (
                 // A dead Pay button is worse than none. If the academy has

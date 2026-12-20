@@ -1,5 +1,6 @@
 'use client'
 
+import { ConductRecord } from '@/components/conduct-record'
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
@@ -118,6 +119,8 @@ export function FamilyScreen() {
           onChanged={load}
         />
       ))}
+      {/* hiro item 9 (0364): what was signed, and anything still to sign. Nothing where the club asks for none. */}
+      <ConductRecord />
     </div>
   )
 }

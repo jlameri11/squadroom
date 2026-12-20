@@ -114,7 +114,7 @@ export async function POST(request: Request) {
 
   const { data: club } = await admin.from('academies').select('slug, active_kids_provider').eq('id', first.academy_id).single()
 
-  const parts: { req: (typeof rows)[number]; fee: Fee; program: Program; own: string; charge: number; off: number }[] = []
+  const parts: { req: (typeof rows)[number]; fee: Fee; program: Program; own: string; charge: number; off: number; deposit: boolean }[] = []
   for (const { req, program, fee } of priced) {
     // 0264: an Active & Creative Kids voucher, taken off before the charge.
     // One already on this registration (an earlier tap, a cancelled Checkout)
@@ -171,7 +171,13 @@ export async function POST(request: Request) {
         .insert({ academy_id: req.academy_id, voucher_id: voucherId, request_id: own.id, player_id: null, profile_id: profileId, amount_cents: off })
       if (rErr) return NextResponse.json({ error: `Could not record the voucher: ${rErr.message}` }, { status: 500 })
     }
-    parts.push({ req, fee, program, own: own.id, charge: Math.max(0, fee.amount_cents - off), off })
+    // 0365: a fee that carries a deposit charges the deposit now — part 1 of
+    // the one total; the balance is owed on the same fee once the club has
+    // accepted. The database works the figure out (0 without the switch).
+    const net = Math.max(0, fee.amount_cents - off)
+    const { data: dep } = await admin.rpc('deposit_cents_for' as never, { p_request: fee.id, p_net: net } as never)
+    const deposit = Number(dep ?? 0)
+    parts.push({ req, fee, program, own: own.id, charge: deposit > 0 ? deposit : net, off, deposit: deposit > 0 })
   }
 
   const charged = parts.filter((p) => p.charge > 0)
@@ -197,7 +203,7 @@ export async function POST(request: Request) {
             currency: p.fee.currency,
             unit_amount: p.charge,
             product_data: {
-              name: `${p.fee.title} — ${p.req.child_name}`,
+              name: `${p.fee.title} — ${p.req.child_name}${p.deposit ? ' — deposit' : ''}`,
               description: (p.fee.description ?? `${p.program.name}: refunded in full if the club cannot take the registration.`) + (p.off ? ` ${money(p.off)} Active & Creative Kids voucher taken off.` : ''),
             },
           },

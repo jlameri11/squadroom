@@ -26,6 +26,8 @@ export type FeatureKey =
   | 'rosters' | 'activity' | 'discipline' | 'past_seasons' | 'head_to_head' | 'programs' | 'venues' | 'imports' | 'referees'
   // The hiro work (20 Dec 2026; docs/HIRO_BUILD.md): each new or upgraded feature, off until added.
   | 'competition_links' | 'live_today'
+  // hiro items 8 and 9 (0361–0366): offers after a trial; the signed Code of Conduct and deposits.
+  | 'offers' | 'conduct_deposits'
   // Coach Pro (0450): the coaching and development features. Each is a club's switch like any other AND needs
   // the team's Coach Pro (lib/coach-pro.ts, components/coach-pro-lock.tsx). Listed in PRO_FEATURES below.
   | 'match_board' | 'lineup_planner' | 'safety_gates' | 'concussion_standdown' | 'playbook' | 'idp'
@@ -106,6 +108,10 @@ export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club
   { key: 'competition_links', label: 'Clubs and their heads', what: 'Every club entered, one tap to message.', for: 'league' },
   // hiro item 2 (0343): the organiser's public page of today's games. A league's, and a club's that runs a tournament.
   { key: 'live_today', label: 'Live scores page', what: 'Every game today by ground, live, for anyone.' },
+  // hiro item 8 (0361–0363): a trial's group invited, confirmed, declined or offered places in one go, with the club's own emails.
+  { key: 'offers', label: 'Trial offers', what: 'Offer places to a group; families accept by link.', for: 'club' },
+  // hiro item 9 (0364–0366): the club's own Code of Conduct signed by name on every registration, and a deposit on a fee.
+  { key: 'conduct_deposits', label: 'Code of conduct and deposits', what: 'Signed on every registration; a deposit holds a place.', for: 'club' },
   // Coach Pro (0450; hiro items 25–35): `pro` shows the small "Coach Pro" pill here, and the feature also
   // needs the team's Coach Pro. Nothing is gated on these until its item is built.
   { key: 'match_board', label: 'Match board', what: 'Subs, goals and the clock, live.', for: 'club', pro: true },

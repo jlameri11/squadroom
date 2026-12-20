@@ -18,6 +18,7 @@ export const ALL_EXTRAS = [
   'development', 'polls', 'scheduled_messages', 'scan', 'active_kids', 'card_fee_passthrough', 'find_a_club',
   'role_requests', 'accreditations', 'team_creator', 'fixture_flowing', 'ladder_breakdown', 'respect_marks',
   'competition_links', 'live_today',
+  'offers', 'conduct_deposits',
   // Coach Pro's (0450): a club's switch each; the team's Coach Pro is lent separately (scripts/_coach-pro.mjs).
   'match_board', 'lineup_planner', 'safety_gates', 'concussion_standdown', 'playbook', 'idp',
   'fitness_testing', 'training_load', 'career_record', 'coach_dashboard',

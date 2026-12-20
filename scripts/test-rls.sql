@@ -7081,6 +7081,95 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
   end;
 
+  -- hiro item 9 (0364–0366): the signed Code of Conduct and deposits.
+  declare
+    h_doc uuid; h_had boolean; h_n integer; h_ok boolean; h_ok2 boolean; h_j jsonb; h_j2 jsonb; r text;
+  begin
+    select exists (select 1 from public.academy_extras where academy_id = ACAD_A and feature = 'conduct_deposits') into h_had;
+    insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'conduct_deposits') on conflict do nothing;
+
+    -- A stranger can call none of it, and the trigger functions are nobody's to call.
+    select count(*) into h_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+     where ns.nspname = 'public'
+       and ((p.proname in ('publish_conduct', 'retire_conduct', 'conduct_documents', 'conduct_to_sign', 'sign_conduct', 'my_conduct',
+                           'conduct_signatures', 'keep_join_conduct', 'set_program_deposit', 'record_payment_by_hand',
+                           'unrecord_payment_by_hand', 'refund_by_hand', 'deposit_cents_for')
+             and has_function_privilege('anon', p.oid, 'execute'))
+         or (p.proname in ('registration_requests_conduct', 'registration_requests_conduct_kept', 'program_registrations_conduct',
+                           'join_requests_conduct', 'payments_part', 'keep_join_conduct', 'deposit_cents_for')
+             and has_function_privilege('authenticated', p.oid, 'execute')));
+    r := case when h_n = 0 then 'PASS' else 'FAIL ('||h_n||')' end;
+    insert into rls_results values (3641,'a stranger can call none of the Code of Conduct or deposit functions, and their triggers and server-only helpers are no browser''s to call (0364–0365)', r);
+
+    -- A parent and another tenant cannot write the club's Code of Conduct, or read who signed.
+    h_ok := false; h_ok2 := false;
+    perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      perform public.publish_conduct(ACAD_A, 'everyone', 'A parent''s rules', 'A parent writing the club''s Code of Conduct for it.');
+    exception when others then h_ok := true;
+    end;
+    h_j := public.conduct_signatures(ACAD_A);
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      perform public.publish_conduct(ACAD_A, 'everyone', 'Another club''s rules', 'Another tenant writing this club''s Code of Conduct.');
+    exception when others then h_ok2 := true;
+    end;
+    h_j2 := public.conduct_documents(ACAD_A);
+    execute 'reset role';
+    r := case when h_ok and h_ok2 and h_j is null and h_j2 is null then 'PASS'
+              else 'FAIL (parent refused: '||h_ok||', outsider refused: '||h_ok2||', parent reads signatures: '||(h_j is not null)||', outsider reads the editor: '||(h_j2 is not null)||')' end;
+    insert into rls_results values (3642,'only the club''s owner or admin writes its Code of Conduct; a parent cannot read who signed and another tenant cannot open the editor (0364)', r);
+
+    -- With a live document, a registration request without the signature is refused by the table itself.
+    insert into public.consent_documents (academy_id, kind, title, version, body, audience, live_at)
+    values (ACAD_A, 'code_of_conduct', 'RLS probe conduct', 9001, 'A probe: nobody keeps this.', 'everyone', now())
+    returning id into h_doc;
+    h_ok := false; h_ok2 := true;
+    begin
+      insert into public.registration_requests (academy_id, guardian_name, guardian_email, child_name, child_dob, secret_hash, register_as, for_self)
+      values (ACAD_A, 'RLS', 'rls@example.com', 'RLS Probe Child', '1990-01-01', repeat('c', 64), 'volunteer', true);
+    exception when others then h_ok := true;
+    end;
+    begin
+      insert into public.registration_requests (academy_id, guardian_name, guardian_email, child_name, child_dob, secret_hash, register_as, for_self, conduct_document_id, conduct_signed_name)
+      values (ACAD_A, 'RLS', 'rls@example.com', 'RLS Probe Child', '1990-01-01', repeat('d', 64), 'volunteer', true, h_doc, 'RLS Probe');
+    exception when others then h_ok2 := false;
+    end;
+    delete from public.registration_requests where child_name = 'RLS Probe Child';
+    delete from public.consent_documents where id = h_doc;
+    r := case when h_ok and h_ok2 then 'PASS' else 'FAIL (unsigned refused: '||h_ok||', signed accepted: '||h_ok2||')' end;
+    insert into rls_results values (3643,'with the switch on and a Code of Conduct live, the database refuses a registration request without the typed name and takes one with it (0364)', r);
+
+    -- Money by hand: the money role only. A parent and another tenant are refused, and no payment appears.
+    select count(*) into h_n from public.payments where method = 'by_hand';
+    h_ok := true;
+    perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      perform public.record_payment_by_hand(pr.id, null) from public.payment_requests pr where pr.academy_id = ACAD_A limit 1;
+      h_ok := not found;
+    exception when others then null;
+    end;
+    begin
+      perform public.set_program_deposit(p.id, 1000, null) from public.programs p where p.academy_id = ACAD_A limit 1;
+      h_ok := h_ok and not found;
+    exception when others then null;
+    end;
+    execute 'reset role';
+    r := case when h_ok and (select count(*) from public.payments where method = 'by_hand') = h_n
+                   and not exists (select 1 from public.payment_requests where academy_id = ACAD_A and (deposit_cents is not null or deposit_bps is not null) and updated_at > now() - interval '1 minute')
+              then 'PASS' else 'FAIL (refused: '||h_ok||')' end;
+    insert into rls_results values (3651,'a parent can neither record a payment by hand nor set a deposit; nothing is written by trying (0365)', r);
+
+    if not h_had then
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'conduct_deposits';
+    end if;
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

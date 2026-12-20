@@ -81,6 +81,8 @@ export async function POST(request: Request) {
     emergencyRelation,
     shirtSize,
     shortsSize,
+    conductDocumentId,
+    conductSignedName,
   } = body as {
     slug?: string
     programId?: string
@@ -108,6 +110,9 @@ export async function POST(request: Request) {
     emergencyRelation?: string
     shirtSize?: string
     shortsSize?: string
+    /** 0364: the Code of Conduct signed on the form — the version read and the typed name. The database decides whether it was needed. */
+    conductDocumentId?: string
+    conductSignedName?: string
   }
 
   const role: RegisterAs = ROLES.includes(registerAs as RegisterAs) ? (registerAs as RegisterAs) : 'player'
@@ -310,11 +315,16 @@ export async function POST(request: Request) {
       shirt_size: kit(shirtSize),
       shorts_size: kit(shortsSize),
       ...emergency,
-    })
+      ...(typeof conductDocumentId === 'string' && /^[0-9a-f-]{36}$/i.test(conductDocumentId)
+        ? { conduct_document_id: conductDocumentId, conduct_signed_name: (conductSignedName ?? '').trim().slice(0, 120) || null }
+        : {}),
+    } as never)
     .select('id')
     .single()
 
   if (error) {
+    // 0364: the database refuses a registration without the signed Code of Conduct, in its own words.
+    if (/Code of Conduct/.test(error.message)) return NextResponse.json({ error: error.message }, { status: 400 })
     return NextResponse.json({ error: 'Could not send your registration.' }, { status: 500 })
   }
   if (claimedRow) {
