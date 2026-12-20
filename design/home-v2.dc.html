@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squadroom — Home v2</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}
+a{color:#E8C068}a:hover{color:#F3D58C}
+h1,h2,h3,nav,button,a,label,blockquote,footer,[style*="Barlow"]{text-transform:uppercase}
+.wrap{max-width:1240px;margin:0 auto;padding-left:24px;padding-right:24px}
+.eye{font-size:13px;letter-spacing:1.5px;color:#E8C068;font-weight:600;text-transform:uppercase}
+.h2{margin:14px 0 0;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:64px;line-height:1}
+.lead{color:#C9C6BF;font-size:19px;line-height:1.6;margin:22px 0 0;max-width:760px}
+.card{background:#121214;border:1px solid #232327;border-radius:24px;padding:30px;min-width:0}
+.ct{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:30px;line-height:1.05}
+.cp{color:#A8A6A0;font-size:15px;line-height:1.55;margin:10px 0 0}
+.pill{font-size:15px;padding:12px 18px;border-radius:999px;border:1px solid #2C2C30;color:#F5F3EE;background:#121214}
+.band{background:#0F0F11;border-top:1px solid #1A1A1D;border-bottom:1px solid #1A1A1D}
+.phone{width:280px;border-radius:42px;background:#050505;border:9px solid #1C1C1F;box-shadow:0 40px 80px rgba(0,0,0,0.6),0 0 0 1px #2C2C30;overflow:hidden;display:flex;flex-direction:column}
+.lbl{font-size:10px;letter-spacing:1.5px;color:#8F8C86;font-weight:600}
+.row{display:flex;justify-content:space-between;gap:10px}
+@media (max-width:700px){.h2{font-size:44px}.hero-h{font-size:64px!important}}
+</style>
+</helmet>
+<div style="background: #0B0B0C; color: #F5F3EE; font-family: Inter, system-ui, sans-serif; min-height: 100vh">
+
+<!-- 1 NAV -->
+<header style="border-bottom: 1px solid #1E1E21">
+<nav aria-label="Main" class="wrap" style="padding-top: 18px; padding-bottom: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
+<a href="#" aria-label="Squadroom home" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #F5F3EE">
+<svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="23" fill="#0B0B0C" stroke="#E8C068" stroke-width="3"/><g fill="#E8C068"><path d="m 45.862502,41.129 c -0.053,-8.003 -5.406,-12.402 -15.158,-12.402 -9.275,0 -14.628,4.346 -14.628,11.872 0,5.989 3.021,8.904 10.865,10.388 l 5.406,1.06 c 5.3,1.007 7.261,2.491 7.261,5.618 0,3.233 -2.968,5.194 -7.791,5.194 -5.406,0 -8.427,-2.279 -8.692,-6.413 h -7.738 c 0.477,8.268 6.148,12.773 16.006,12.773 9.964,0 15.847,-4.611 15.847,-12.508 0,-6.095 -3.074,-9.275 -10.229,-10.653 l -6.042,-1.166 c -5.671,-1.113 -7.314,-2.226 -7.314,-5.035 0,-2.915 2.544,-4.77 6.678,-4.77 5.035,0 7.844,2.12 8.109,6.042 z"/><path d="m 60.232492,52.683 h 9.116 c 3.445,0 4.929,1.378 4.929,4.558 v 1.59 c -0.053,1.007 -0.053,1.961 -0.053,2.544 0,3.657 0.212,4.77 1.166,6.625 h 8.533 v -1.431 c -1.219,-0.689 -1.696,-1.484 -1.696,-3.18 -0.212,-11.395 -0.424,-11.925 -5.353,-14.045 4.346,-1.696 6.519,-4.823 6.519,-9.54 0,-3.074 -1.06,-5.883 -2.915,-7.791 -1.749,-1.802 -4.187,-2.65 -7.473,-2.65 h -20.723 V 68 h 7.95 z m 0,-6.625 v -10.07 h 9.593 c 2.279,0 3.18,0.212 4.187,1.007 0.954,0.795 1.431,2.12 1.431,3.922 0,1.855 -0.477,3.339 -1.431,4.134 -0.901,0.742 -1.908,1.007 -4.187,1.007 z"/></g></svg>
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px">Squadroom</span>
+</a>
+<div style="display: flex; flex-wrap: wrap; gap: 22px; flex: 1 1 auto; font-size: 15px">
+<a href="#" style="color: #C9C6BF; text-decoration: none">Platform</a>
+<a href="#" style="color: #C9C6BF; text-decoration: none">Why Squadroom</a>
+<a href="#" style="color: #C9C6BF; text-decoration: none">Clubs</a>
+<a href="#" style="color: #C9C6BF; text-decoration: none">Leagues &amp; Tournaments</a>
+<a href="#" style="color: #C9C6BF; text-decoration: none">Coach Pro</a>
+<a href="Parents.dc.html" style="color: #C9C6BF; text-decoration: none">Parents</a>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<a href="#" style="color: #F5F3EE; text-decoration: none; font-size: 15px; padding: 10px 6px">Sign in</a>
+<a href="#" style="background: #E8C068; color: #0B0B0C; text-decoration: none; font-size: 15px; font-weight: 600; padding: 12px 20px; border-radius: 999px">Start free</a>
+</div>
+</nav>
+</header>
+
+<!-- 2 HERO -->
+<section class="wrap" style="padding-top: 96px; padding-bottom: 80px; display: flex; flex-wrap: wrap; align-items: center; gap: 64px">
+<div style="flex: 1 1 540px; min-width: 0">
+<p class="eye" style="margin: 0 0 20px">Football, connected · clubs, leagues and tournaments</p>
+<h1 class="hero-h" style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 108px; line-height: 0.92; letter-spacing: -1px">The whole game.<br>One app.</h1>
+<p style="margin: 28px 0 0; font-size: 21px; line-height: 1.5; color: #C9C6BF; max-width: 560px">Squadroom runs your club, your league and your tournaments in one place — and every family follows along, free.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; margin-top: 40px">
+<a href="#" style="background: #E8C068; color: #0B0B0C; text-decoration: none; font-weight: 600; font-size: 17px; padding: 17px 28px; border-radius: 999px">Set up your club tonight</a>
+<a href="#" style="color: #F5F3EE; text-decoration: none; font-weight: 600; font-size: 17px; padding: 16px 26px; border-radius: 999px; border: 1px solid #3A3A3F">See the platform</a>
+</div>
+<p style="margin: 22px 0 0; font-size: 14px; color: #8F8C86">No demo call. No sales pitch. Parents never pay.</p>
+</div>
+<div style="flex: 1 1 360px; display: flex; justify-content: center; min-width: 0; zoom: 1.25">
+<div class="phone" style="height: 600px">
+<div style="background: #13233F; padding: 22px 16px 16px">
+<div style="font-size: 9px; letter-spacing: 1.5px; color: #C9D6EE; font-weight: 600">RUN BY SYDNEY PREMIER LEAGUE</div>
+<div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; margin-top: 4px">Summer Cup</div>
+<div style="font-size: 11px; color: #C9D6EE">Sat 16 Jan · ELS Hall Park</div>
+</div>
+<div style="padding: 14px; display: flex; flex-direction: column; gap: 10px; flex: 1">
+<div style="background: #151517; border: 1px solid #26262A; border-radius: 14px; padding: 12px">
+<div class="lbl">U10 · GROUP A</div>
+<div style="font-weight: 600; font-size: 15px; margin-top: 4px">Ravens U10</div>
+<div style="margin-top: 10px; background: #E8C068; color: #0B0B0C; text-align: center; font-weight: 600; font-size: 13px; padding: 10px; border-radius: 999px">Follow Ravens U10</div>
+<div style="font-size: 11px; color: #8F8C86; text-align: center; margin-top: 8px">No account needed</div>
+</div>
+<div class="lbl" style="margin-top: 2px">NEXT GAME</div>
+<div style="background: #151517; border: 1px solid #3A331F; border-radius: 14px; padding: 12px">
+<div style="font-size: 11px; color: #E8C068; font-weight: 600">9:40 AM · FIELD 2</div>
+<div style="font-size: 14px; font-weight: 600; margin-top: 4px">v Chatswood Chargers</div>
+</div>
+<div class="lbl" style="margin-top: 2px">GROUP A</div>
+<div style="background: #151517; border: 1px solid #26262A; border-radius: 14px; padding: 6px 12px; font-size: 12px">
+<div class="row" style="padding: 6px 0; border-bottom: 1px solid #1E1E21"><span>1 Ravens U10</span><span style="font-weight: 600">6</span></div>
+<div class="row" style="padding: 6px 0; border-bottom: 1px solid #1E1E21"><span>2 St Ives Strikers</span><span style="font-weight: 600">4</span></div>
+<div class="row" style="padding: 6px 0"><span>3 Chatswood Chargers</span><span style="font-weight: 600">1</span></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 3 THE PROBLEM -->
+<section class="band">
+<div class="wrap" style="padding-top: 100px; padding-bottom: 100px">
+<div class="eye">The problem</div>
+<h2 class="h2" style="max-width: 980px">Most clubs run four systems that don't talk — and none of them talk to the club next door.</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-top: 48px">
+<div class="card"><div class="lbl">GROUP CHATS</div><div class="ct" style="margin-top: 10px">WhatsApp</div><p class="cp">Every parent's number on show. Notices buried by Saturday.</p></div>
+<div class="card"><div class="lbl">TEAM APP</div><div class="ct" style="margin-top: 10px">Spond · TeamApp</div><p class="cp">Availability lives here. Fees and chat live somewhere else.</p></div>
+<div class="card"><div class="lbl">COMMITTEE</div><div class="ct" style="margin-top: 10px">Spreadsheets</div><p class="cp">Registrations, who owes, rosters, checks — copied by hand.</p></div>
+<div class="card"><div class="lbl">COMPETITIONS</div><div class="ct" style="margin-top: 10px">Dribl · PlayFootball</div><p class="cp">The draw and the ladder, in an app the families never open.</p></div>
+</div>
+<p style="margin: 34px 0 0; font-size: 19px; color: #F5F3EE">Four logins for every parent, every season. And a tournament means starting again.</p>
+</div>
+</section>
+
+<!-- 4 THE SOLUTION -->
+<section class="wrap" style="padding-top: 110px; padding-bottom: 100px">
+<div class="eye">The solution</div>
+<h2 class="h2">Your club and your competitions. One app.</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch; gap: 16px; margin-top: 48px">
+<div class="card" style="flex: 1 1 360px">
+<div class="ct">Your club</div>
+<p class="cp">Team chat · availability · registrations · payments · teams and squads · Working With Children Checks · rosters · club website</p>
+</div>
+<div style="flex: 0 1 200px; display: flex; align-items: center; justify-content: center; background: #E8C068; color: #0B0B0C; border-radius: 24px; padding: 28px; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; line-height: 1">One app</div>
+<div class="card" style="flex: 1 1 360px">
+<div class="ct">Your competitions</div>
+<p class="cp">League draws · tournaments and gala days · referees · results · ladders and finals · notices to every club</p>
+</div>
+</div>
+<p style="margin: 34px 0 0; font-size: 21px; font-weight: 600; max-width: 860px">Every club on Squadroom is one tap from every league and tournament it plays in. That's the part nobody else does.</p>
+</section>
+
+<!-- 5 THE WHOLE SEASON -->
+<section class="band">
+<div class="wrap" style="padding-top: 100px; padding-bottom: 100px">
+<div class="eye">The whole season</div>
+<h2 class="h2">From first trial to presentation night.</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 40px">
+<span class="pill">Trials</span><span class="pill">Offers</span><span class="pill">Registration</span><span class="pill">Kit orders</span><span class="pill">Pre-season</span><span class="pill">Training</span><span class="pill">Game day</span><span class="pill">Results &amp; ladders</span><span class="pill">Gala days</span><span class="pill">Finals</span><span class="pill">Presentation night</span><span class="pill">Next season</span>
+</div>
+</div>
+</section>
+
+<!-- 6 EVERY SURFACE -->
+<section class="wrap" style="padding-top: 110px; padding-bottom: 60px">
+<div class="eye">One platform, every screen</div>
+<h2 class="h2">Everyone gets the screen they need. Nothing more.</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-top: 48px">
+<div class="card"><div class="ct">Parent app</div><p class="cp">Three tabs. Your kids' next games, Going or Out, the team chat.</p></div>
+<div class="card"><div class="ct">Coach app</div><p class="cp">Who's coming, attendance, the team chat — and the match board with Coach Pro.</p></div>
+<div class="card"><div class="ct">Club admin</div><p class="cp">Registrations, teams, payments and checks. Weekly jobs first.</p></div>
+<div class="card"><div class="ct">League &amp; tournament hub</div><p class="cp">Draws, referees, results and every club in one place.</p></div>
+<div class="card"><div class="ct">Club website</div><p class="cp">Fixtures, results and ladders that update themselves.</p></div>
+</div>
+</section>
+
+<!-- 7 SIX JOBS -->
+<section class="wrap" style="padding-top: 60px; padding-bottom: 110px">
+<div class="eye">Six jobs</div>
+<h2 class="h2">Everything your club runs on.</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; margin-top: 48px">
+<div class="card"><div class="ct">Club admin</div><ul class="cp" style="padding-left: 18px; margin-top: 14px"><li>Trials to offers to members</li><li>Registration, deposits, kit and fees in one checkout</li><li>Xero export for the treasurer</li></ul><a href="#" style="display: inline-block; margin-top: 16px; font-weight: 600; text-decoration: none">For committees →</a></div>
+<div class="card"><div class="ct">Team chat &amp; availability</div><ul class="cp" style="padding-left: 18px; margin-top: 14px"><li>A chat for every team, no numbers shared</li><li>Going or Out in one tap, all training in one more</li><li>Notices that show who's seen them</li></ul><a href="#" style="display: inline-block; margin-top: 16px; font-weight: 600; text-decoration: none">Team management →</a></div>
+<div class="card"><div class="ct">Leagues &amp; tournaments</div><ul class="cp" style="padding-left: 18px; margin-top: 14px"><li>A gala day set up in five minutes</li><li>Season draws, referees and match sheets</li><li>Ladders and finals that fill themselves</li></ul><a href="#" style="display: inline-block; margin-top: 16px; font-weight: 600; text-decoration: none">For organisers →</a></div>
+<div class="card"><div class="ct">Match day</div><ul class="cp" style="padding-left: 18px; margin-top: 14px"><li>Live board: formation, subs, goals and cards</li><li>Time on field counted for every player</li><li>Scores live to parents and the club website</li></ul><a href="#" style="display: inline-block; margin-top: 16px; font-weight: 600; text-decoration: none">Coach Pro →</a></div>
+<div class="card"><div class="ct">Player development</div><ul class="cp" style="padding-left: 18px; margin-top: 14px"><li>Development plans families can see</li><li>Fitness testing and training load</li><li>Leaderboards and a career record</li></ul><a href="#" style="display: inline-block; margin-top: 16px; font-weight: 600; text-decoration: none">Coach Pro →</a></div>
+<div class="card"><div class="ct">Safety &amp; compliance</div><ul class="cp" style="padding-left: 18px; margin-top: 14px"><li>A child is never alone with an adult in chat</li><li>Checks and licences tracked, expiry warned</li><li>Concussion stand-down built into selection</li></ul><a href="#" style="display: inline-block; margin-top: 16px; font-weight: 600; text-decoration: none">Safety →</a></div>
+</div>
+</section>
+
+<!-- 8 THE DIFFERENTIATOR -->
+<section class="band">
+<div class="wrap" style="padding-top: 100px; padding-bottom: 100px; display: flex; flex-wrap: wrap; align-items: center; gap: 64px">
+<div style="flex: 1 1 460px; min-width: 0">
+<div class="eye">The difference</div>
+<h2 class="h2">Built for the whole game day — not just one club.</h2>
+<p class="lead">Other platforms stop at your club's front gate. Squadroom runs the tournament, the league and every club in it. Set up a gala day on your phone, send one link, and every coach and parent is in.</p>
+<p style="margin: 22px 0 0; font-size: 16px; color: #8F8C86">Under five minutes, with the team names ready to paste.</p>
+</div>
+<div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div class="card" style="display: flex; gap: 18px; align-items: center; padding: 22px"><div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 40px; color: #E8C068; width: 34px">1</div><div><div style="font-weight: 600; font-size: 18px">When</div><div class="cp" style="margin: 4px 0 0">Tap the day, start and finish time.</div></div></div>
+<div class="card" style="display: flex; gap: 18px; align-items: center; padding: 22px"><div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 40px; color: #E8C068; width: 34px">2</div><div><div style="font-weight: 600; font-size: 18px">Who's playing</div><div class="cp" style="margin: 4px 0 0">Tap age groups, paste team names. Groups made for you.</div></div></div>
+<div class="card" style="display: flex; gap: 18px; align-items: center; padding: 22px"><div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 40px; color: #E8C068; width: 34px">3</div><div><div style="font-weight: 600; font-size: 18px">Where</div><div class="cp" style="margin: 4px 0 0">The ground and how many fields.</div></div></div>
+<div class="card" style="display: flex; gap: 18px; align-items: center; padding: 22px; border-color: #3A331F"><div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 40px; color: #E8C068; width: 34px">4</div><div><div style="font-weight: 600; font-size: 18px">Publish and share</div><div class="cp" style="margin: 4px 0 0">The draw builds itself. One link per team, by text or WhatsApp.</div></div></div>
+</div>
+</div>
+</section>
+
+<!-- 9 FOLLOW WITHOUT AN ACCOUNT -->
+<section class="wrap" style="padding-top: 110px; padding-bottom: 100px; display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 64px">
+<div style="flex: 1 1 360px; display: flex; justify-content: center; min-width: 0; zoom: 1.2">
+<div class="phone" style="height: 560px">
+<div style="padding: 20px 16px 12px; border-bottom: 1px solid #1E1E21; display: flex; justify-content: space-between; align-items: center">
+<div><div class="lbl">U10 · GROUP A</div><div style="font-weight: 600; font-size: 16px; margin-top: 2px">Ravens U10</div></div>
+<div style="font-size: 11px; color: #7FD3A1; background: #1F3A2B; padding: 5px 10px; border-radius: 999px; font-weight: 600">Following</div>
+</div>
+<div style="padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #151517; border: 1px solid #26262A; border-radius: 14px; padding: 12px">
+<div class="lbl">LIVE · FIELD 2</div>
+<div class="row" style="margin-top: 8px; font-size: 15px; font-weight: 600"><span>Ravens U10</span><span>2</span></div>
+<div class="row" style="font-size: 15px; color: #C9C6BF"><span>Chatswood</span><span>1</span></div>
+<div style="font-size: 11px; color: #E8C068; margin-top: 6px; font-weight: 600">14'</div>
+</div>
+<div style="border: 1px solid #2C2C30; border-radius: 999px; padding: 10px; text-align: center; font-size: 13px; font-weight: 600">Add to calendar</div>
+<div style="border: 1px solid #2C2C30; border-radius: 999px; padding: 10px; text-align: center; font-size: 13px; font-weight: 600">Get notifications</div>
+<div style="font-size: 11px; color: #8F8C86; text-align: center; margin-top: 4px">Clubs and scores only. No player names published.</div>
+</div>
+</div>
+</div>
+<div style="flex: 1 1 460px; min-width: 0">
+<div class="eye">Follow anyone</div>
+<h2 class="h2">Any parent. Any team. No account.</h2>
+<p class="lead">Grandparents, the away team's families, the kid who's just trialling. One tap on a link and they have the next game, live scores and the table — and a notification if the time changes or it's washed out.</p>
+</div>
+</section>
+
+<!-- 10 INSIDE THE APP -->
+<section class="band">
+<div class="wrap" style="padding-top: 100px; padding-bottom: 110px">
+<div class="eye">Inside the app</div>
+<h2 class="h2">Three tabs for parents. That's it.</h2>
+<p class="lead">The busiest screen a parent sees fits on one phone screen. Everything else stays out of the way until the club switches it on.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; margin-top: 56px">
+
+<div class="phone" style="height: 520px">
+<div style="background: #13233F; padding: 20px 16px 14px"><div style="font-weight: 600; font-size: 14px">NRIFA Football Academy</div><div style="font-size: 11px; color: #C9D6EE">Parent · Tuesday</div></div>
+<div style="padding: 14px; display: flex; flex-direction: column; gap: 10px; flex: 1">
+<div class="lbl">COMING UP</div>
+<div style="background: #151517; border: 1px solid #26262A; border-radius: 14px; padding: 12px"><div style="font-weight: 600; font-size: 14px">Training</div><div style="font-size: 11px; color: #8F8C86">Today · 5:30 pm · Field 2</div><div style="display: flex; gap: 6px; margin-top: 10px"><div style="flex: 1; text-align: center; font-size: 12px; font-weight: 600; padding: 8px 0; border-radius: 10px; background: #1F3A2B; color: #7FD3A1">Going</div><div style="flex: 1; text-align: center; font-size: 12px; padding: 8px 0; border-radius: 10px; border: 1px solid #2C2C30; color: #C9C6BF">Out</div></div></div>
+<div style="background: #151517; border: 1px solid #26262A; border-radius: 14px; padding: 12px"><div style="font-weight: 600; font-size: 14px">v Ravens</div><div style="font-size: 11px; color: #8F8C86">Sat · 9:10 am · Field 3</div><div style="display: flex; gap: 6px; margin-top: 10px"><div style="flex: 1; text-align: center; font-size: 12px; padding: 8px 0; border-radius: 10px; border: 1px solid #2C2C30; color: #C9C6BF">Going</div><div style="flex: 1; text-align: center; font-size: 12px; padding: 8px 0; border-radius: 10px; border: 1px solid #2C2C30; color: #C9C6BF">Out</div></div></div>
+<div class="lbl" style="margin-top: 4px">TO DO</div>
+<div style="background: #151517; border: 1px solid #26262A; border-radius: 14px; padding: 12px; font-size: 13px">Pay summer fee · $180.00</div>
+</div>
+<div style="display: flex; justify-content: space-around; padding: 10px 0 16px; border-top: 1px solid #1E1E21; font-size: 10px; color: #8F8C86"><span style="color: #E8C068; font-weight: 600">Home</span><span>Fixtures</span><span>Chat</span></div>
+</div>
+
+<div class="phone" style="height: 520px">
+<div style="padding: 20px 16px 14px; border-bottom: 1px solid #1E1E21"><div style="font-weight: 600; font-size: 14px">U9 Navy</div><div style="font-size: 11px; color: #8F8C86">16 families</div></div>
+<div style="padding: 14px; display: flex; flex-direction: column; gap: 10px; flex: 1">
+<div style="background: #1A1A1D; border: 1px solid #2E2A1E; border-radius: 14px; padding: 12px"><div style="font-size: 10px; color: #E8C068; font-weight: 600">PINNED · COACH MARCUS</div><div style="font-size: 13px; margin-top: 6px; line-height: 1.45">Grading day Sunday 9am. Full kit please.</div><div style="font-size: 11px; color: #8F8C86; margin-top: 6px">Seen by 15 of 16</div></div>
+<div style="align-self: flex-start; background: #1A1A1D; border-radius: 14px 14px 14px 4px; padding: 9px 12px; font-size: 13px; max-width: 85%">Can Leo get a lift from Ryde?</div>
+<div style="align-self: flex-end; background: #E8C068; color: #0B0B0C; border-radius: 14px 14px 4px 14px; padding: 9px 12px; font-size: 13px; max-width: 85%">We've got room</div>
+</div>
+<div style="display: flex; justify-content: space-around; padding: 10px 0 16px; border-top: 1px solid #1E1E21; font-size: 10px; color: #8F8C86"><span>Home</span><span>Fixtures</span><span style="color: #E8C068; font-weight: 600">Chat</span></div>
+</div>
+
+<div class="phone" style="height: 520px">
+<div style="padding: 20px 16px 14px; border-bottom: 1px solid #1E1E21"><div style="font-weight: 600; font-size: 14px">U9 Premier · Round 9</div><div style="font-size: 11px; color: #8F8C86">Table</div></div>
+<div style="padding: 10px 14px; font-size: 12px; flex: 1">
+<div class="row" style="padding: 9px 0; border-bottom: 1px solid #1E1E21; color: #8F8C86"><span>Team</span><span>Pts</span></div>
+<div class="row" style="padding: 9px 0; border-bottom: 1px solid #1E1E21"><span><span style="color: #E8C068">1</span>&#160; Football Culture</span><span style="font-weight: 600">25</span></div>
+<div class="row" style="padding: 9px 0; border-bottom: 1px solid #1E1E21"><span>2&#160; Pro Eleven</span><span style="font-weight: 600">22</span></div>
+<div class="row" style="padding: 9px 0; border-bottom: 1px solid #1E1E21; background: #151517"><span>3&#160; NRIFA Navy</span><span style="font-weight: 600">19</span></div>
+<div class="row" style="padding: 9px 0; border-bottom: 1px solid #1E1E21"><span>4&#160; Ravens</span><span style="font-weight: 600">15</span></div>
+<div class="row" style="padding: 9px 0"><span>5&#160; Joga Bonito</span><span style="font-weight: 600">11</span></div>
+</div>
+<div style="display: flex; justify-content: space-around; padding: 10px 0 16px; border-top: 1px solid #1E1E21; font-size: 10px; color: #8F8C86"><span>Home</span><span style="color: #E8C068; font-weight: 600">Fixtures</span><span>Chat</span></div>
+</div>
+
+</div>
+<p style="margin: 22px 0 0; text-align: center; font-size: 13px; color: #8F8C86">Sample teams and scores.</p>
+</div>
+</section>
+
+<!-- 11 BELONG -->
+<section class="wrap" style="padding-top: 110px; padding-bottom: 100px">
+<div class="eye">Belong</div>
+<h2 class="h2">Follow the whole club — and the whole league.</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 48px">
+<div class="card"><div class="ct">Club news</div><p class="cp">Presentation day, a new coach, the under-12s' cup run. Posted once, on the app and the website.</p></div>
+<div class="card"><div class="ct">Live across the league</div><p class="cp">Every score from every ground on a Saturday, for anyone who wants to follow along.</p></div>
+<div class="card"><div class="ct">Notices that land</div><p class="cp">From the club to its families, or from the league to every club. Seen by, with a one-tap nudge.</p></div>
+</div>
+</section>
+
+<!-- 12 MADE HERE -->
+<section class="band">
+<div class="wrap" style="padding-top: 100px; padding-bottom: 100px">
+<div class="eye">Made here</div>
+<h2 class="h2">Made in Sydney, for the way football runs here.</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-top: 48px">
+<div style="border-top: 1px solid #E8C068; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">PlayFootball first</div><p class="cp">Every player's registration checked. Your own club fees handled here.</p></div>
+<div style="border-top: 1px solid #E8C068; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">Works alongside Dribl</div><p class="cp">League on Dribl? Bring the draw in and run everything around it here.</p></div>
+<div style="border-top: 1px solid #E8C068; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">Active &amp; Creative Kids</div><p class="cp">Vouchers taken at checkout, in dollars, with the card fee shown.</p></div>
+<div style="border-top: 1px solid #E8C068; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">Checks and licences</div><p class="cp">Working With Children Checks and coaching licences, warned before expiry.</p></div>
+<div style="border-top: 1px solid #E8C068; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">MiniRoos to NPL</div><p class="cp">Gala days, grades, girls, over-35s — every age, one app.</p></div>
+<div style="border-top: 1px solid #E8C068; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">Data in Sydney</div><p class="cp">Stored in Australia. Families can download or delete theirs any time.</p></div>
+</div>
+</div>
+</section>
+
+<!-- 13 THE VALUE -->
+<section class="wrap" style="padding-top: 110px; padding-bottom: 100px">
+<div class="eye">The value</div>
+<h2 class="h2">One app replaces a shelf of subscriptions.</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 40px">
+<span class="pill" style="text-decoration: line-through; color: #8F8C86">Group chats</span><span class="pill" style="text-decoration: line-through; color: #8F8C86">Team app</span><span class="pill" style="text-decoration: line-through; color: #8F8C86">Registration forms</span><span class="pill" style="text-decoration: line-through; color: #8F8C86">Payment links</span><span class="pill" style="text-decoration: line-through; color: #8F8C86">Spreadsheets</span><span class="pill" style="text-decoration: line-through; color: #8F8C86">Roster sheets</span><span class="pill" style="text-decoration: line-through; color: #8F8C86">Tournament software</span><span class="pill" style="text-decoration: line-through; color: #8F8C86">Website host</span><span class="pill" style="text-decoration: line-through; color: #8F8C86">Coaching apps</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; margin-top: 40px">
+<div class="card" style="flex: 1 1 380px"><div class="eye">Pricing</div><div class="ct" style="font-size: 44px; margin-top: 10px">Clubs and leagues pay. Parents never do.</div><p class="cp" style="font-size: 17px">From [YOUR PRICE] per [player / team] per season. Prices on the website — no demo needed to find out.</p></div>
+<div class="card" style="flex: 1 1 380px"><div class="eye">Coach Pro</div><div class="ct" style="font-size: 44px; margin-top: 10px">Add it when your coaches want more.</div><p class="cp" style="font-size: 17px">Match board, time on field, development plans, fitness testing and the playbook. [YOUR PRICE] per team.</p></div>
+</div>
+</section>
+
+<!-- 14 QUESTIONS -->
+<section class="band">
+<div class="wrap" style="padding-top: 100px; padding-bottom: 100px">
+<div class="eye">Questions</div>
+<h2 class="h2">The things committees ask first.</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px 40px; margin-top: 48px">
+<div style="border-top: 1px solid #232327; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">Does it replace PlayFootball?</div><p class="cp">No. PlayFootball stays for Football Australia registration. Squadroom checks every player is registered and handles everything else.</p></div>
+<div style="border-top: 1px solid #232327; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">Our league uses Dribl. Can we still use it?</div><p class="cp">Yes. Bring the draw in from a Dribl export and run your club around it here. Leagues and tournaments that aren't on Dribl run on Squadroom.</p></div>
+<div style="border-top: 1px solid #232327; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">Do parents pay?</div><p class="cp">Never. Not for the app, not for chat, not for following a team.</p></div>
+<div style="border-top: 1px solid #232327; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">How long does setting up take?</div><p class="cp">A club: an evening. A tournament: a few minutes. You do it yourself — no onboarding call.</p></div>
+<div style="border-top: 1px solid #232327; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">Is it safe for kids?</div><p class="cp">A child is never alone with an adult in chat, phone numbers are hidden, and every coach's check is tracked.</p></div>
+<div style="border-top: 1px solid #232327; padding-top: 20px"><div style="font-weight: 600; font-size: 18px">How do we get started?</div><p class="cp">Start free, add your teams, share the join link. Your families are in by the weekend.</p></div>
+</div>
+</div>
+</section>
+
+<!-- 15 CTA -->
+<section style="background: #E8C068; color: #0B0B0C">
+<div class="wrap" style="padding-top: 88px; padding-bottom: 88px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 32px">
+<div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 76px; line-height: 0.95">Set up your club<br>tonight.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<a href="#" style="background: #0B0B0C; color: #E8C068; text-decoration: none; font-weight: 600; font-size: 17px; padding: 18px 30px; border-radius: 999px">Start free</a>
+<a href="#" style="color: #0B0B0C; text-decoration: none; font-weight: 600; font-size: 17px; padding: 17px 28px; border-radius: 999px; border: 1.5px solid #0B0B0C">See the demo</a>
+</div>
+</div>
+</section>
+
+<!-- 16 FOOTER -->
+<footer class="wrap" style="padding-top: 56px; padding-bottom: 64px; display: flex; flex-wrap: wrap; gap: 40px; justify-content: space-between; font-size: 14px; color: #8F8C86">
+<div style="flex: 1 1 260px">
+<div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; color: #F5F3EE">Squadroom</div>
+<p style="margin: 10px 0 0; line-height: 1.6">The whole game, one app. Made in Sydney.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px"><span style="color: #F5F3EE; font-weight: 600">Platform</span><a href="#" style="color: #8F8C86; text-decoration: none">Clubs</a><a href="#" style="color: #8F8C86; text-decoration: none">Leagues &amp; tournaments</a><a href="#" style="color: #8F8C86; text-decoration: none">Coach Pro</a><a href="#" style="color: #8F8C86; text-decoration: none">Club website</a></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><span style="color: #F5F3EE; font-weight: 600">For</span><a href="#" style="color: #8F8C86; text-decoration: none">Committees</a><a href="#" style="color: #8F8C86; text-decoration: none">Coaches</a><a href="Parents.dc.html" style="color: #8F8C86; text-decoration: none">Parents</a><a href="FindClub.dc.html" style="color: #8F8C86; text-decoration: none">Find a club</a></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><span style="color: #F5F3EE; font-weight: 600">Trust</span><a href="#" style="color: #8F8C86; text-decoration: none">Safety</a><a href="#" style="color: #8F8C86; text-decoration: none">Privacy</a><a href="#" style="color: #8F8C86; text-decoration: none">Terms</a><a href="#" style="color: #8F8C86; text-decoration: none">Support</a></div>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":8600}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
