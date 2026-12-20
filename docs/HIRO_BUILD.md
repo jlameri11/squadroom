@@ -72,6 +72,26 @@ record of what is done. The feature-by-feature answer for a reader is
 
 The homepage whose claims must be true is `design/home-v2.dc.html`.
 
+## The order (Joey, 20 Dec, later the same day)
+
+> Priority: hiro parity comes before anything else, including the events prompt (queue that for after). Reorder the build so we're level on what hiro shows first:
+> 1. Part 0 items 1–2 (club ↔ competitions, live today) — our difference, quick.
+> 2. Part 3 (match board, time on field, line-up planner, safety gates, concussion stand-down) — hiro's headline feature.
+> 3. Part 1 items 8–11 (offers, conduct + deposits, kit ordering, Xero).
+> 4. Part 5 (club website with news).
+> 5. Part 2 (team management upgrades).
+> 6. Then the rest of Part 1, Part 4, then Part 0 items 3–5, then Part 6.
+> Deploy each item once green so we're level on each thing as it lands. Update docs/HIRO_PARITY.md after each with "level / ahead / behind" per hiro feature, so Joey can see the gap closing. Don't stop to ask.
+
+So: 1, 2, Coach Pro itself, 25, 26, 27, 28, 29, 8, 9, 10, 11, 36, 17–24,
+6, 7, 12–16, 30–35, 3, 4, 5, 37. The Club desk (a separate brief of the
+same day) runs beside it. An "events prompt" is queued for after; it has not
+been given to a builder.
+
+`docs/HIRO_PARITY.md` has a row per item already. A builder UPDATES its row
+(Status: level or ahead, what we have now, where, the suite) and the count
+line above the table; it does not add a second row.
+
 ## How each item is built (rules for a builder)
 
 CLAUDE.md binds everything. On top of it:
