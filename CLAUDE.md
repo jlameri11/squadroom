@@ -709,6 +709,38 @@ one and is meant to reach hundreds of academies.
   when the switch is on, so the two cannot disagree. The switch has no
   `for:` — a club that runs a tournament adds it too.
   `scripts/test-hiro-02-live-today.mjs`.
+- **Coach Pro is a paid add-on per team, on its own code path, in Stripe
+  TEST mode** (hiro "pro", 20 Dec 2026; 0450–0451; `docs/COACH_PRO.md`). The
+  coaching and development features (`PRO_FEATURES` in `lib/features.ts`:
+  ten keys, `pro: true` in `EXTRAS`) each need the club's switch AND the
+  team's Coach Pro. A builder gates a feature in the database with
+  `app_private.pro_feature_on(team, key)` (= `feature_on` and
+  `app_private.coach_pro_on(team)`) and on the screen with `<WhenPro teamId
+  feature>` (`components/coach-pro-lock.tsx`): nothing with the switch off,
+  the feature with both, ONE line and "Add Coach Pro" otherwise — never a
+  wall, and "Ask your club" with no button for someone who may not buy
+  (`may_add_coach_pro`: owner, admin, that team's coach or manager; never a
+  parent). `useCoachPro` (`lib/coach-pro.ts`) asks the server nothing for a
+  club that added no Pro feature. It is bought from Squadroom on Squadroom's
+  OWN Stripe account (Checkout, `mode: 'subscription'`, no `stripeAccount`)
+  through `app/api/coach-pro/*` and `lib/coach-pro-server.ts`, which share
+  no code with `lib/stripe` or `app/api/payments` and never name a payment
+  request: it cannot become a line on a family's invoice. **Every Stripe
+  call there goes through `coachProStripe()`, which refuses any key that is
+  not `sk_test_`** ("Coach Pro is not on sale yet"); going live is a code
+  change and a conversation. The price is a setting
+  (`platform_settings.coach_pro_price_cents`, edited on `/platform`), a
+  PLACEHOLDER of A$10 a team a month until Joey prices it; no component
+  holds a price. A team's state (`team_coach_pro`, closed to every browser)
+  is written only by `coach_pro_record` (service role, from the
+  subscription READ BACK from Stripe, by the confirm route on return and by
+  the webhook) and `comp_coach_pro` (a platform admin; the service role for
+  suites: `scripts/_coach-pro.mjs` `lendCoachPro`). The webhook is its own
+  endpoint with its own secret, `STRIPE_COACH_PRO_WEBHOOK_SECRET` (platform
+  events; the clubs' Connect secret is never read there). `past_due` is
+  off; a paid month has three days' grace.
+  `scripts/test-hiro-00-coach-pro.mjs` (the real Checkout by hand,
+  `STRIPE_E2E=1`).
 - **A stranger can call only the listed functions** (0185; five then, 17 on 30 Nov 2026, 19 on 1 Dec 2026 — `follow_team_push` and `unfollow_team_push` of 0327, a follower's phone with no account, the newest): the ones in
   `app_private.anon_callable`, each with a reason. Everything else in
   `public` has no anon grant, and test-rls 92 fails the day one appears.

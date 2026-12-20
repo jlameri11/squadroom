@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useCurrentOrg } from '@/lib/use-current-org'
 import { useScreen } from '@/lib/hooks/use-screen'
 import { useLeagueGames, useOrgType } from '@/lib/hooks/use-league-games'
-import { useFeatures, type FeatureKey } from '@/lib/features'
+import { PRO_FEATURES, useFeatures, type FeatureKey } from '@/lib/features'
 import { useLeanRole } from '@/lib/lean'
 import { useRoleRequestsWaiting } from '@/app/admin/requests/role-requests'
 
@@ -149,7 +149,11 @@ export function MoreBody() {
     ] : []),
   ]
 
-  const added = runs ? extraRows(on, isLeague, competition) : []
+  // 0450: Coach Pro's own screen, for the people who run a team, and only once the club has added a
+  // Coach Pro feature — a club that added nothing has the same list as before.
+  const proRow: RowDef[] = !isLeague && PRO_FEATURES.some((f) => on(f.key)) ? [{ key: 'coach_pro', href: '/more/coach-pro', label: 'Coach Pro' }] : []
+  if (role === 'coach' && !runs) club.push(...proRow)
+  const added = runs ? [...extraRows(on, isLeague, competition), ...(isStaff ? proRow : [])] : []
 
   return (
     <div className="p-4" data-more data-org={org.id}>

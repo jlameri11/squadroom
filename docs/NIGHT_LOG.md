@@ -6,6 +6,21 @@ every item on it is something no amount of building can get past.
 
 ---
 
+**NEEDS JOEY (Coach Pro, 20 Dec 2026; the detail and the clicks are in
+`docs/COACH_PRO.md`):** (a) **the price**: A$10 a team a month is a
+placeholder, set the real one on `/platform` → Coach Pro price; (b) **the
+webhook secret**: a second Stripe endpoint ("Your account", test mode,
+`/api/coach-pro/webhook`), its `whsec_…` into `.env.local` as
+`STRIPE_COACH_PRO_WEBHOOK_SECRET`, then `deploy.mjs --sync-env`; until then
+renewals, failed cards and cancellations made at Stripe are not heard (the
+buyer's return from Checkout still switches it on); (c) **going live** is a
+code change on purpose: every Coach Pro call refuses a key that is not
+`sk_test_`. Two things to decide before then: a failed card switches Coach
+Pro off at once (no grace), and a deleted team's subscription is not
+cancelled at Stripe.
+
+---
+
 **Session log.** 7 Dec 2026 (Mon), 10:00 am to 12:30 pm Sydney — **Joey's
 four decisions of 7 Dec, built, deployed at 12:20 pm and stopped because the
 work was done.** Full suite: 187 suites, 4,772 assertions, all passing (the

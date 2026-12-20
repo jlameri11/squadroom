@@ -6804,6 +6804,125 @@ begin
     insert into rls_results values (3433,'the public answer names no player though the ticker and the match sheet both do, and a stranger still reads no row of the tallies, the sheets or the tickers (0343)', r3433);
   end;
 
+  -- 0450: Coach Pro, a paid add-on per team. The tables are closed to every
+  -- browser; the gate is per team, ends on its day, and a feature needs the
+  -- club's switch as well; a parent and another club neither add nor read;
+  -- only a platform admin or the server gives it or records a payment.
+  declare
+    r450 text := 'FAIL (did not finish)'; r451 text := 'FAIL (did not finish)'; r452 text := 'FAIL (did not finish)'; r453 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008'; U12 constant uuid := '00000000-0000-0000-0000-0000000d0012';
+    v_closed int := 0; v_price int; v_wrote boolean := false;
+    v_off boolean; v_on boolean; v_feat_off boolean; v_feat_on boolean; v_other boolean; v_expired boolean; v_grace boolean; v_late boolean; v_past boolean;
+    v_owner boolean; v_marcus_own boolean; v_marcus_other boolean; v_parent boolean; v_out boolean;
+    v_owner_rows int; v_marcus_rows int; v_parent_rows int; v_out_rows int; v_parent_on boolean; v_out_state jsonb;
+    v_refused int := 0; v_admin_ok boolean := false; v_stale text; v_paying_kept boolean := false;
+  begin
+    begin
+      delete from public.team_coach_pro where team_id in (U8, U12);
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'match_board';
+
+      -- 450: the tables.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.team_coach_pro limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform 1 from public.team_coach_pro_history limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin insert into public.team_coach_pro (team_id, academy_id, status, source) values (U12, ACAD_A, 'active', 'stripe'); exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      select (value #>> '{}')::int into v_price from public.platform_settings where key = 'coach_pro_price_cents';
+      begin update public.platform_settings set value = '1'::jsonb where key = 'coach_pro_price_cents'; v_wrote := found; exception when insufficient_privilege then v_wrote := false; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.platform_settings limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform 1 from public.team_coach_pro limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+      r450 := case when v_closed = 5 and v_price >= 100 and not v_wrote then 'PASS'
+                   else 'FAIL (closed doors '||v_closed||' of 5, the price read as '||coalesce(v_price::text,'null')||', a browser wrote the price: '||v_wrote||')' end;
+
+      -- 451: the gate.
+      v_off := app_private.coach_pro_on(U12);
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_coach_pro(U12, null, 'rls probe', true);
+      v_on := app_private.coach_pro_on(U12);
+      v_feat_off := app_private.pro_feature_on(U12, 'match_board');
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'match_board');
+      v_feat_on := app_private.pro_feature_on(U12, 'match_board');
+      v_other := app_private.coach_pro_on(U8) or app_private.pro_feature_on(U8, 'match_board');
+      perform public.comp_coach_pro(U12, now() - interval '1 minute', 'rls probe', true);
+      v_expired := app_private.coach_pro_on(U12);
+      update public.team_coach_pro set status = 'active', source = 'stripe', stripe_subscription_id = 'sub_rls_probe', current_period_end = now() - interval '1 day' where team_id = U12;
+      v_grace := app_private.coach_pro_on(U12);
+      update public.team_coach_pro set current_period_end = now() - interval '4 days' where team_id = U12;
+      v_late := app_private.coach_pro_on(U12);
+      update public.team_coach_pro set status = 'past_due', current_period_end = now() + interval '20 days' where team_id = U12;
+      v_past := app_private.coach_pro_on(U12);
+      r451 := case when not v_off and v_on and not v_feat_off and v_feat_on and not v_other and not v_expired and v_grace and not v_late and not v_past then 'PASS'
+                   else 'FAIL (off first '||(not v_off)||', comped on '||v_on||', feature off without the switch '||(not v_feat_off)||', on with it '||v_feat_on||', another team off '||(not v_other)
+                        ||', a comp run out is off '||(not v_expired)||', a paid month a day over is on '||v_grace||', four days over off '||(not v_late)||', past due off '||(not v_past)||')' end;
+
+      -- 452: who may add, who reads. U12 is on (active, a month to run).
+      update public.team_coach_pro set status = 'active', current_period_end = now() + interval '20 days' where team_id = U12;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_owner := public.may_add_coach_pro(U12);
+      select count(*) into v_owner_rows from public.coach_pro(ACAD_A) where is_on and team_id = U12;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_marcus_own := public.may_add_coach_pro(U8); v_marcus_other := public.may_add_coach_pro(U12);
+      select count(*) into v_marcus_rows from public.coach_pro(ACAD_A) where team_id <> U8;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_parent := public.may_add_coach_pro(U8) or public.may_add_coach_pro(U12);
+      select count(*) into v_parent_rows from public.coach_pro(ACAD_A);
+      v_parent_on := (public.coach_pro_state(ACAD_A) -> 'on') ? U12::text and jsonb_array_length(public.coach_pro_state(ACAD_A) -> 'teams') = 0;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_out := public.may_add_coach_pro(U12);
+      select count(*) into v_out_rows from public.coach_pro(ACAD_A);
+      v_out_state := public.coach_pro_state(ACAD_A);
+      execute 'reset role';
+      r452 := case when v_owner and v_owner_rows = 1 and v_marcus_own and not v_marcus_other and v_marcus_rows = 0 and not v_parent and v_parent_rows = 0 and v_parent_on
+                        and not v_out and v_out_rows = 0 and v_out_state -> 'price' = 'null'::jsonb and jsonb_array_length(v_out_state -> 'on') = 0 then 'PASS'
+                   else 'FAIL (owner may '||v_owner||' and reads it '||v_owner_rows||'; the coach may for their team '||v_marcus_own||', not another '||(not v_marcus_other)||', reads other teams '||v_marcus_rows
+                        ||'; a parent may '||v_parent||', manages '||v_parent_rows||' rows, is told yes or no '||v_parent_on||'; another club may '||v_out||', reads '||v_out_rows||' rows, state '||v_out_state::text||')' end;
+
+      -- 453: the writers. A coach, a parent and another club are refused everything; a platform admin comps; the server records.
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.comp_coach_pro(U8, null, 'mine', true); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.coach_pro_record(U8, 'active', MARCUS, 'cus_x', 'sub_x', null, now() + interval '30 days', false); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.set_platform_setting('coach_pro_price_cents', '100'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.comp_coach_pro(U8, null, 'mine', true); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      insert into public.platform_admins (profile_id, note) values (OUTSIDER, 'rls probe') on conflict do nothing;
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      perform public.comp_coach_pro(U8, now() + interval '7 days', 'rls probe', true);
+      execute 'reset role';
+      v_admin_ok := app_private.coach_pro_on(U8);
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      v_stale := public.coach_pro_record(U12, 'cancelled', null, null, 'sub_some_old_one', null, null, false);
+      begin perform public.comp_coach_pro(U12, null, 'over a paying team', true); exception when others then v_paying_kept := true; end;
+      r453 := case when v_refused = 4 and v_admin_ok and v_stale = 'stale' and v_paying_kept and app_private.coach_pro_on(U12) then 'PASS'
+                   else 'FAIL (refusals '||v_refused||' of 4, a platform admin comped '||v_admin_ok||', an old subscription''s end read as '||coalesce(v_stale,'null')||', a paying team left alone '||v_paying_kept||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r453 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (450,'Coach Pro''s tables are closed to every browser, the owner''s included; the price is read by anyone signed in and written by none of them (0450)', r450);
+    insert into rls_results values (451,'the gate: per team, on when comped or paid, off the day a comp runs out, three days'' grace on a paid month, off when past due; a feature also needs the club''s switch (0450)', r451);
+    insert into rls_results values (452,'the owner and that team''s coach may add Coach Pro and read it; a parent may not and is told only yes or no; another club reads nothing (0450)', r452);
+    insert into rls_results values (453,'nobody in a club comps a team, records a payment or sets the price; a platform admin comps; an old subscription''s end and a comp never displace the one a team pays for (0450)', r453);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

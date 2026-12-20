@@ -67,7 +67,11 @@ export function AddFeatures() {
                   return (
                     <li key={e.key} className="row justify-between gap-3" data-extra={e.key} data-on={added ? '1' : '0'}>
                       <span className="min-w-0">
-                        <span className="block truncate font-medium">{e.label}</span>
+                        <span className="flex items-center gap-2">
+                          <span className="min-w-0 truncate font-medium">{e.label}</span>
+                          {/* 0450: also needs the team's Coach Pro (More → Coach Pro). */}
+                          {e.pro && <span className="tag flex-none" data-pro-pill>Coach Pro</span>}
+                        </span>
                         <span className="block truncate text-sm text-ink-3">{e.what}</span>
                       </span>
                       <button

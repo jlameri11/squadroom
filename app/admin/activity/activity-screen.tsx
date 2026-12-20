@@ -58,6 +58,12 @@ export function describe(e: Entry): string {
     case 'role_request.withdrawn': return `${who} withdrew their request to be ${str('words') ?? 'given a role'}`
     case 'event.called_off': return `${who} called off${str('reason') ? ` — ${str('reason')}` : ''}`
     case 'event.back_on': return `${who} back on`
+    // 0450: a team's Coach Pro.
+    case 'coach_pro.added': return `Coach Pro added for ${who}`
+    case 'coach_pro.ending': return `Coach Pro for ${who} set to end${str('until') ? ` on ${str('until')!.slice(0, 10)}` : ''}`
+    case 'coach_pro.resumed': return `Coach Pro for ${who} kept`
+    case 'coach_pro.past_due': return `Coach Pro for ${who}: payment failed`
+    case 'coach_pro.cancelled': return `Coach Pro ended for ${who}`
     default:
       if (e.action.startsWith('payment.')) return `Payment ${e.action.slice(8)}, ${dollars(d.amount_cents)}`
       if (e.action.startsWith('refund.')) return `Refund ${e.action.slice(7)}, ${dollars(d.amount_cents)}`

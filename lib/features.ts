@@ -26,6 +26,10 @@ export type FeatureKey =
   | 'rosters' | 'activity' | 'discipline' | 'past_seasons' | 'head_to_head' | 'programs' | 'venues' | 'imports' | 'referees'
   // The hiro work (20 Dec 2026; docs/HIRO_BUILD.md): each new or upgraded feature, off until added.
   | 'live_today'
+  // Coach Pro (0450): the coaching and development features. Each is a club's switch like any other AND needs
+  // the team's Coach Pro (lib/coach-pro.ts, components/coach-pro-lock.tsx). Listed in PRO_FEATURES below.
+  | 'match_board' | 'lineup_planner' | 'safety_gates' | 'concussion_standdown' | 'playbook' | 'idp'
+  | 'fitness_testing' | 'training_load' | 'career_record' | 'coach_dashboard'
 
 export const FEATURES: { key: FeatureKey; label: string; what: string; builtYet?: false }[] = [
   { key: 'registrations_csv', label: 'Registrations spreadsheet', what: 'Download the registrations as a CSV with a column per question — the whole club or one program. For the staff and the Registrar.' },
@@ -66,7 +70,7 @@ export const FEATURES: { key: FeatureKey; label: string; what: string; builtYet?
  * words and one short line. Everything here is OFF until the organisation
  * adds it; the keys shared with FEATURES above are the same features.
  */
-export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club' | 'league' }[] = [
+export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club' | 'league'; pro?: true }[] = [
   { key: 'kit', label: 'Kit list', what: 'Sizes and what to order.', for: 'club' },
   { key: 'sponsors', label: 'Sponsors', what: 'Logos on your public pages.' },
   { key: 'rosters', label: 'Rosters', what: 'Duties and helpers by game.', for: 'club' },
@@ -99,7 +103,22 @@ export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club
   { key: 'respect_marks', label: 'Respect marks', what: 'Behaviour marks after a game.', for: 'league' },
   // hiro item 2 (0343): the organiser's public page of today's games. A league's, and a club's that runs a tournament.
   { key: 'live_today', label: 'Live scores page', what: 'Every game today by ground, live, for anyone.' },
+  // Coach Pro (0450; hiro items 25–35): `pro` shows the small "Coach Pro" pill here, and the feature also
+  // needs the team's Coach Pro. Nothing is gated on these until its item is built.
+  { key: 'match_board', label: 'Match board', what: 'Subs, goals and the clock, live.', for: 'club', pro: true },
+  { key: 'lineup_planner', label: 'Line-up planner', what: 'Plan the team in private first.', for: 'club', pro: true },
+  { key: 'safety_gates', label: 'Result safety checks', what: 'Concussion and suspensions on publish.', for: 'club', pro: true },
+  { key: 'concussion_standdown', label: 'Concussion stand-down', what: 'No selection until the return date.', for: 'club', pro: true },
+  { key: 'playbook', label: 'Playbook', what: 'Formations, set pieces and drills.', for: 'club', pro: true },
+  { key: 'idp', label: 'Development plans', what: 'A plan per player, agreed and kept.', for: 'club', pro: true },
+  { key: 'fitness_testing', label: 'Fitness testing', what: 'Beep, sprints and agility, charted.', for: 'club', pro: true },
+  { key: 'training_load', label: 'Training load', what: 'Effort after sessions, with warnings.', for: 'club', pro: true },
+  { key: 'career_record', label: 'Career record', what: 'Minutes and goals across seasons.', for: 'club', pro: true },
+  { key: 'coach_dashboard', label: 'Coach dashboard', what: 'Attendance, testing and plans together.', for: 'club', pro: true },
 ]
+
+/** The features Coach Pro unlocks, in the order the Coach Pro screen lists them (read from EXTRAS' `pro` flag). */
+export const PRO_FEATURES: { key: FeatureKey; label: string; what: string }[] = EXTRAS.filter((e) => e.pro).map(({ key, label, what }) => ({ key, label, what }))
 
 /**
  * The lean app's list is shorter than the old one, so some old switches ride

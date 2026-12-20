@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient, getUserId } from '@/lib/supabase/server'
 import { AppShellPage } from '@/components/shell-page'
 import { SupportInbox } from './support-inbox'
+import { CoachProPrice } from './coach-pro-price'
 
 /**
  * The platform owner's page. Nobody else's.
@@ -51,6 +52,9 @@ export default async function PlatformPage() {
 
       {/* G-03: what people wrote to Squadroom, and the status notices. */}
       <SupportInbox />
+
+      {/* 0450: what a team pays for Coach Pro. A placeholder until Joey prices it. */}
+      <CoachProPrice />
 
       <h2 className="mt-7 text-xs font-semibold uppercase tracking-wide text-ink-2">
         Organisations

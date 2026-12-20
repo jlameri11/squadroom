@@ -105,10 +105,19 @@ CLAUDE.md binds everything. On top of it:
    **and** the database function with `app_private.feature_on(academy, 'key')`.
    With the switch off nothing of the feature renders: no row, tab, button,
    or extra request on a screen the lean app already has.
-2. **Coach Pro** (items 25–35): the club's switch AND the team's Coach Pro
-   (`lib/coach-pro.ts`, `app_private.coach_pro_on(team)`; built just before
-   item 25). Locked: one line and an "Add Coach Pro" button
-   (`components/coach-pro-lock.tsx`), never a wall. Core never charged to
+2. **Coach Pro** (items 25–35; built 20 Dec, `docs/COACH_PRO.md`): the
+   club's switch AND the team's Coach Pro. Screen: wrap the feature in
+   `<WhenPro teamId={team.id} feature="match_board">…</WhenPro>`
+   (`components/coach-pro-lock.tsx`): nothing with the switch off, the
+   feature when both are on, ONE line and an "Add Coach Pro" button when
+   only the switch is — never a wall (`staffOnly` hides the lock from
+   people who may not buy). Database: every function behind it asks
+   `app_private.pro_feature_on(team, 'match_board')` (= `feature_on(academy,
+   key)` and `app_private.coach_pro_on(team)`). A suite switches a team's
+   Coach Pro on with `lendCoachPro(admin, teamId)` from
+   `scripts/_coach-pro.mjs` (and the club's switch with `_extras.mjs`).
+   The ten keys are already in `FeatureKey`, `EXTRAS` (`pro: true`) and
+   `ALL_EXTRAS`: a builder does NOT add them again. Core never charged to
    parents; Coach Pro is bought by the club or a coach, on Squadroom's own
    Stripe account in TEST mode, on a code path that can never touch a
    family's invoice.
@@ -210,6 +219,7 @@ CLAUDE.md binds everything. On top of it:
 | # | Done | Commit | Suite | Notes |
 |---|---|---|---|---|
 | 2 | done 20 Dec | see git log | `test-hiro-02-live-today` (65) | 0343 `public_live_today(slug)` (anon, definer; null unless published, managed and the organiser added `live_today`), `public_switches.live_today`. `/c/{slug}/live` and a Today entry on the match centre, asked again every 12 s while a game is on (60 s while games are to come, 5 min when done, never while hidden). Scores from `fixture_tallies`, `match_events` and a club's ticker on the fixture's mirror; never a player. No `for:` on the switch: a club that runs a tournament can add it too. 0344–0345 unused. |
+| pro | done 20 Dec | see git log | `test-hiro-00-coach-pro` (100; +15 by hand with `STRIPE_E2E=1`) | 0450 `platform_settings` (price: a PLACEHOLDER, A$10 a team a month, set on /platform), `team_coach_pro` + history, `app_private.coach_pro_on(team)`, `app_private.pro_feature_on(team, key)`, `coach_pro`, `coach_pro_state`, `may_add_coach_pro`, `comp_coach_pro`, `coach_pro_record`; 0451 the tables say nobody; 0452 unused. Routes `app/api/coach-pro/{status,checkout,confirm,cancel,webhook}`, test keys only. `<WhenPro>` / `<CoachProLock>`, More → Coach Pro. The ten Pro keys are in the lists; nothing is gated on them yet. NEEDS JOEY: the price, the webhook secret, going live (`docs/COACH_PRO.md`). |
 
 ## What already exists (survey, 20 Dec 2026)
 

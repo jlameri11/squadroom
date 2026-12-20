@@ -6292,6 +6292,36 @@ export type Database = {
           },
         ]
       }
+      platform_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value: NonNullable<Json>
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       platform_status: {
         Row: {
           body: string | null
@@ -8958,6 +8988,145 @@ export type Database = {
           },
         ]
       }
+      team_coach_pro: {
+        Row: {
+          academy_id: string
+          added_by: string | null
+          billing_interval: string | null
+          cancel_at_period_end: boolean
+          comp_reason: string | null
+          created_at: string
+          currency: string | null
+          current_period_end: string | null
+          price_cents: number | null
+          source: string
+          status: string
+          stripe_customer_id: string | null
+          stripe_session_id: string | null
+          stripe_subscription_id: string | null
+          team_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          academy_id: string
+          added_by?: string | null
+          billing_interval?: string | null
+          cancel_at_period_end?: boolean
+          comp_reason?: string | null
+          created_at?: string
+          currency?: string | null
+          current_period_end?: string | null
+          price_cents?: number | null
+          source: string
+          status: string
+          stripe_customer_id?: string | null
+          stripe_session_id?: string | null
+          stripe_subscription_id?: string | null
+          team_id: string
+          updated_at?: string
+        }
+        Update: {
+          academy_id?: string
+          added_by?: string | null
+          billing_interval?: string | null
+          cancel_at_period_end?: boolean
+          comp_reason?: string | null
+          created_at?: string
+          currency?: string | null
+          current_period_end?: string | null
+          price_cents?: number | null
+          source?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_session_id?: string | null
+          stripe_subscription_id?: string | null
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_coach_pro_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_coach_pro_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_coach_pro_team_fk"
+            columns: ["team_id", "academy_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id", "academy_id"]
+          },
+        ]
+      }
+      team_coach_pro_history: {
+        Row: {
+          academy_id: string
+          action: string
+          actor_id: string | null
+          at: string
+          detail: NonNullable<Json>
+          id: number
+          status: string
+          team_id: string
+          until: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          academy_id: string
+          action: string
+          actor_id?: string | null
+          at?: string
+          detail?: NonNullable<Json>
+          id?: number
+          status: string
+          team_id: string
+          until?: string | null
+        }
+        Update: {
+          academy_id?: string
+          action?: string
+          actor_id?: string | null
+          at?: string
+          detail?: NonNullable<Json>
+          id?: number
+          status?: string
+          team_id?: string
+          until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_coach_pro_history_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_coach_pro_history_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_coach_pro_history_team_fk"
+            columns: ["team_id", "academy_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id", "academy_id"]
+          },
+        ]
+      }
       team_duties: {
         Row: {
           academy_id: string
@@ -10294,8 +10463,50 @@ export type Database = {
       club_health: { Args: { p_academy?: string }; Returns: Json }
       club_messages_sent: { Args: { p_academy: string }; Returns: Json }
       club_officials: { Args: { p_academy: string }; Returns: Json }
+      coach_pro: {
+        Args: { p_academy: string }
+        Returns: {
+          can_manage: boolean
+          cancel_at_period_end: boolean
+          is_on: boolean
+          status: string
+          team_id: string
+          team_name: string
+          until: string
+        }[]
+      }
+      coach_pro_record: {
+        Args: {
+          p_cancel_at_period_end: boolean
+          p_currency?: string
+          p_customer: string
+          p_interval?: string
+          p_period_end: string
+          p_price_cents?: number
+          p_profile: string
+          p_session: string
+          p_status: string
+          p_subscription: string
+          p_team: string
+        }
+        Returns: string
+      }
+      coach_pro_state: { Args: { p_academy: string }; Returns: Json }
+      comp_coach_pro: {
+        Args: {
+          p_on?: boolean
+          p_reason?: string
+          p_team: string
+          p_until?: string
+        }
+        Returns: boolean
+      }
       competition_appointments: {
         Args: { p_competition: string; p_division?: string }
+        Returns: Json
+      }
+      competition_clubs_entered: {
+        Args: { p_competition: string }
         Returns: Json
       }
       competition_contacts: {
@@ -10311,6 +10522,10 @@ export type Database = {
         }[]
       }
       competition_fees_view: { Args: { p_competition: string }; Returns: Json }
+      competition_followers: {
+        Args: { p_competition: string }
+        Returns: number
+      }
       competition_ladder: {
         Args: { p_competition: string; p_division: string }
         Returns: {
@@ -10531,6 +10746,8 @@ export type Database = {
       }
       decline_offer: { Args: { p_offer: string }; Returns: undefined }
       defer_password: { Args: Record<PropertyKey, never>; Returns: boolean }
+      desk_club: { Args: { p_academy: string }; Returns: Json }
+      desk_league: { Args: { p_academy: string }; Returns: Json }
       discipline_report: { Args: { p_competition: string }; Returns: Json }
       division_table: { Args: { p_team: string }; Returns: Json }
       draw_quality: {
@@ -10986,6 +11203,7 @@ export type Database = {
       match_photos: { Args: { p_event: string }; Returns: Json }
       match_sheet_view: { Args: { p_fixture: string }; Returns: Json }
       matchday_videos: { Args: { p_event: string }; Returns: Json }
+      may_add_coach_pro: { Args: { p_team: string }; Returns: boolean }
       member_contact: {
         Args: { p_academy: string; p_profile: string }
         Returns: {
@@ -11711,6 +11929,7 @@ export type Database = {
           team_name: string
         }[]
       }
+      remind_who_owes: { Args: { p_academy: string }; Returns: Json }
       remove_accreditation: {
         Args: { p_accreditation: string }
         Returns: undefined
@@ -12072,6 +12291,10 @@ export type Database = {
         Args: { p_academy: string; p_rules: Json }
         Returns: number
       }
+      set_platform_setting: {
+        Args: { p_key: string; p_value: Json }
+        Returns: Json
+      }
       set_player_of_match: {
         Args: { p_event: string; p_note?: string; p_player?: string }
         Returns: Json
@@ -12207,6 +12430,7 @@ export type Database = {
           player_name: string
         }[]
       }
+      team_competitions: { Args: { p_academy?: string }; Returns: Json }
       team_form: { Args: { p_n?: number; p_team: string }; Returns: Json }
       team_history: { Args: { p_team: string }; Returns: Json }
       team_join_code: { Args: { p_team: string }; Returns: Json }

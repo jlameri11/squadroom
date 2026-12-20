@@ -370,6 +370,8 @@ registration and payments · roles · safeguarding · branding · offline scores
 | Polls | `polls` | hosts post; members vote | the composer |
 | Scan a draw (screenshots) | `scan` | coaches and families | Admin → Import, Settings |
 | Live scores page (hiro 2, 0343) | `live_today` | set by whoever runs the organisation; read by anyone, no account | `/c/{slug}/live`: every game today by ground and field with its score and state, kept live; a Today entry on the public match centre while there are games today. Off: no entry, the page says "Nothing here", `public_live_today` answers null and the match centre makes no extra request |
+| Coach Pro itself (hiro "pro", 0450) | none: it is the add-on, per team | bought by the owner, an admin, or that team's coach or manager; never a parent | More → Coach Pro, shown only once the club has added a Coach Pro feature (a club that added nothing has the same More as before and asks the server nothing). In place of a locked feature: one line and "Add Coach Pro" |
+| The ten Coach Pro features (hiro 25–35; to build) | `match_board`, `lineup_planner`, `safety_gates`, `concussion_standdown`, `playbook`, `idp`, `fitness_testing`, `training_load`, `career_record`, `coach_dashboard` | the club adds each in Add features (marked "Coach Pro"); it then shows for teams with Coach Pro | listed in Add features and on More → Coach Pro now; nothing is gated on them until each item is built |
 
 (The table grows with every feature built; "to build" rows are the brief's.)
 
