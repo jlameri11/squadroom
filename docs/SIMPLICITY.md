@@ -376,6 +376,8 @@ registration and payments · roles · safeguarding · branding · offline scores
 
 (The table grows with every feature built; "to build" rows are the brief's.)
 
+**The Club desk (20 Dec 2026) is a layout, not a feature.** At 1024px and wider the people who run a club or a league see the same screens beside a rail, with "This week" as a board (`app/desk/`, `components/desk/`, `lib/desk/`); it adds no switch, hides nothing a phone has, and under 1024px — or for a coach or a parent at any width — nothing changes. A feature's rail item, + New row and "Do anything" answer appear only when its switch is on. `scripts/test-desk.mjs`.
+
 ## Taps for each role's top three jobs (CLAUDE.md "Product direction"; proven by `scripts/test-role-nav.mjs`)
 
 | Role | Job | Taps from Home |

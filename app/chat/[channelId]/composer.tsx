@@ -1,5 +1,6 @@
 'use client'
 
+import { useDo } from '@/lib/desk/do'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { WhenOn } from '@/components/when-on'
 import { createClient } from '@/lib/supabase/client'
@@ -41,6 +42,8 @@ export function Composer({
   replaceOptimistic: (tempId: string, real: ChatMessage | null) => void
 }) {
   const [text, setText] = useState('')
+  // The Club desk's "message U12 parents" lands in the chat ready to type (/chat/{id}?do=write).
+  useDo('write', () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')?.focus(), canPost)
   // "typing…" for the others, at most once every 2.5 seconds; the hook
   // forgets a nudge after four, so a pause reads as a pause.
   const typedAt = useRef(0)

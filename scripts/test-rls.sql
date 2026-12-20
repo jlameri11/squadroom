@@ -7013,6 +7013,74 @@ begin
     insert into rls_results values (453,'nobody in a club comps a team, records a payment or sets the price; a platform admin comps; an old subscription''s end and a comp never displace the one a team pays for (0450)', r453);
   end;
 
+  -- 0338. The Club desk. Its two readers are SECURITY INVOKER and answer only the
+  -- people who run the organisation; its one action (a payment reminder) is the
+  -- money role's; the follower count is a number for the people in the
+  -- competition; and no stranger can call any of the four.
+  declare r380 text; r381 text; r382 text; r383 text; v_j jsonb; v_j2 jsonb; v_refused boolean; v_q int; v_n int; v_def boolean;
+  begin
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_j := public.desk_club(ACAD_A);
+    v_j2 := public.desk_league('00000000-0000-0000-0000-0000000a0003');
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    r380 := case when v_j is null and v_j2 is null and public.desk_club(ACAD_A) is null and public.desk_league(ACAD_A) is null
+                 then 'PASS' else 'FAIL (a parent or another club was answered)' end;
+    execute 'reset role';
+    insert into rls_results values (380,'the desk answers nobody who does not run the club or the league: a parent and another tenant get null (0338)', r380);
+
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_j := public.desk_club(ACAD_A);
+    v_j2 := public.desk_club('00000000-0000-0000-0000-0000000a0003');
+    execute 'reset role';
+    select not p.prosecdef into v_def from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace where ns.nspname = 'public' and p.proname = 'desk_club';
+    r381 := case when v_j is not null and jsonb_typeof(v_j->'week') = 'array' and (v_j->'may'->>'staff')::boolean
+                      and v_j->'pulse' ? 'fees' and v_j2 is null and v_def
+                 then 'PASS' else 'FAIL (owner: '||coalesce(left(v_j::text, 80), 'null')||'; a league asked as a club: '||coalesce(left(v_j2::text, 40), 'null')||'; invoker: '||v_def||')' end;
+    insert into rls_results values (381,'the owner''s desk is the week, the pulse and what is waiting, read under their own policies (security invoker); a league is not a club (0338)', r381);
+
+    -- A parent cannot send the club's payment reminder, and nothing is queued by trying.
+    select count(*) into v_q from public.notification_queue where dedupe_key like 'fee-desk:%';
+    perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_refused := false;
+    begin
+      perform public.remind_who_owes(ACAD_A);
+    exception when others then v_refused := true;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      perform public.remind_who_owes(ACAD_A);
+      v_refused := false;
+    exception when others then null;
+    end;
+    execute 'reset role';
+    select count(*) into v_n from public.notification_queue where dedupe_key like 'fee-desk:%';
+    r382 := case when v_refused and v_n = v_q then 'PASS' else 'FAIL (refused: '||v_refused||', queued '||(v_n - v_q)||')' end;
+    insert into rls_results values (382,'only the money role sends the desk''s payment reminder: a parent and another tenant are refused and nothing is queued (0338)', r382);
+
+    -- The follower count: null to someone outside a participants-only competition, and no function of the desk is a stranger's.
+    perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into v_n from public.competitions c
+     where c.visibility <> 'public' and public.competition_followers(c.id) is not null
+       and not exists (select 1 from public.competition_clubs cc where cc.competition_id = c.id and cc.academy_id = ACAD_B)
+       and c.organiser_id <> ACAD_B;
+    execute 'reset role';
+    select v_n + count(*) into v_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+     where ns.nspname = 'public' and p.proname in ('desk_club', 'desk_league', 'competition_followers', 'remind_who_owes')
+       and has_function_privilege('anon', p.oid, 'execute');
+    r383 := case when v_n = 0 then 'PASS' else 'FAIL ('||v_n||')' end;
+    insert into rls_results values (383,'followers are counted only for the people in the competition, and a stranger can call none of the desk''s functions (0338)', r383);
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

@@ -5,6 +5,7 @@ import { Sheet } from '@/components/sheet'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { useDo } from '@/lib/desk/do'
 
 // Joey, 10 Nov 2026 (0240): a category first — Junior (U5–U18), Youth
 // (U19–U23), Open/Seniors, Over-35, Over-45, Over-55 — then the gender in
@@ -100,6 +101,8 @@ export function NewTeam({
     ? CATEGORIES.map((c) => ({ ...c, groups: c.groups.filter((g) => onlyGroups.includes(g)) })).filter((c) => c.groups.length > 0)
     : CATEGORIES
   const [open, setOpen] = useState(false)
+  // The Club desk's "add a team" lands on Teams with the form open (/teams?do=team).
+  useDo('team', () => setOpen(true))
   const [name, setName] = useState('')
   const [category, setCategory] = useState(categories[0]?.id ?? 'junior')
   const [ageGroup, setAgeGroup] = useState(onlyGroups ? (categories[0]?.groups[0] ?? 'U8') : 'U8')

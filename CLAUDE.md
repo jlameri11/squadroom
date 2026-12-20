@@ -756,6 +756,42 @@ one and is meant to reach hundreds of academies.
   off; a paid month has three days' grace.
   `scripts/test-hiro-00-coach-pro.mjs` (the real Checkout by hand,
   `STRIPE_E2E=1`).
+- **The Club desk (Joey, 20 Dec 2026; 0338).** On a screen **1024px and
+  wider**, the people who run a club (owner, admin, committee: lean role
+  `owner`) or a league (`organiser`) get a desktop layout; a coach or a
+  parent at any width, and everyone under 1024px, gets the app exactly as it
+  is. `lib/desk/use-desk.ts` decides (matchMedia + `useLeanRole`; the
+  server's frame is always the phone's). The frame is
+  `components/desk/desk-mount.tsx` in the root layout → `desk-chrome.tsx`:
+  the rail on `--bar` (the club's colour where the reader wears club
+  colours), the "Do anything" bar, + New, the person. Every rule of its CSS
+  is inside `@media (min-width: 1024px)` AND `html[data-desk]`, which the
+  frame sets only while mounted; its code is a plain `import()` made only
+  on the desk, so a phone asks for nothing and downloads nothing. The
+  app's own screens render beside the rail in a 45rem column; "This week"
+  at `/` is `app/desk/` (`desk_club` / `desk_league`: SECURITY INVOKER, a
+  number the caller may not see is NULL and drawn as a dash — never made
+  up). **"Do anything" is a deterministic matcher, `lib/desk/commands.ts`**:
+  intents with synonyms plus the club's own team and ground names; no model,
+  no key, nothing typed leaves the browser (Joey: no money on API keys). A
+  new job for the bar is a row in `INTENTS` and a line in
+  `scripts/test-desk-commands.mjs`. It lands on existing screens through
+  `?do=` / `?q=` (`lib/desk/do.ts`: `/teams?do=team`,
+  `/calendar?do=training|call-off`, `/admin/payments?do=owes`,
+  `/chat/{id}?do=write`, `/directory?q=`). **Anything that changes data
+  asks once first** (`components/desk/desk-actions.tsx`) and calls what the
+  app already calls: the join and register approve routes, a program's own
+  update, `nudge_non_responders`, `close_ground`; the one new action is
+  `remind_who_owes` (the money role; once a day a fee, a child and a person;
+  a promised day is left alone). **Weather: Open-Meteo, free and keyless,
+  through `app/api/weather`** — signed in only, an hour's cache, and the
+  ONLY thing sent is a ground's map pin rounded to two decimals (about a
+  kilometre): never a person, a team, a club or the reader's address. A
+  ground with no pin (Grounds → Map pin) is never asked about; the card
+  shows at 60% or more on the coming Saturday or Sunday at a ground with a
+  game. Tests stub it with the `squadroom-test-forecast` cookie, honoured
+  on localhost outside production only. The Coach Pro card in the rail
+  follows `useCoachPro(org)` (`available && !on`). `scripts/test-desk.mjs`.
 - **A stranger can call only the listed functions** (0185; five then, 17 on 30 Nov 2026, 19 on 1 Dec 2026 — `follow_team_push` and `unfollow_team_push` of 0327, a follower's phone with no account, the newest): the ones in
   `app_private.anon_callable`, each with a reason. Everything else in
   `public` has no anon grant, and test-rls 92 fails the day one appears.

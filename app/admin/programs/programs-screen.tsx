@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { useDo } from '@/lib/desk/do'
 import Link from 'next/link'
 import { AppBar, Screen } from '@/components/app-shell'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
@@ -48,6 +49,8 @@ export function ProgramsScreen() {
   const [programs, setPrograms] = useState<Program[] | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   const [creating, setCreating] = useState(false)
+  // The Club desk's + New → Program opens the form (/admin/programs?do=new).
+  useDo('new', () => setCreating(true))
 
   const load = useCallback(async (academyId: string) => {
     const { data, error } = await createClient()

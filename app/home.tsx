@@ -26,6 +26,7 @@ import { rememberOrgType, useLeagueGames } from '@/lib/hooks/use-league-games'
 import { NewTeam } from './admin/teams/new-team'
 import { useSimple } from '@/lib/simple'
 import { SimpleHome } from './simple/home/simple-home'
+import { useDesk, type DeskKind } from '@/lib/desk/use-desk'
 
 export type HomeEvent = {
   id: string
@@ -78,9 +79,34 @@ const never = () => () => {}
  */
 export function Home() {
   const simple = useSimple()
+  const desk = useDesk()
   const hydrated = useSyncExternalStore(never, () => true, () => false)
   if (!hydrated) return <ScreenSkeleton />
+  // A screen 1024px and wider, for somebody who runs a club or a league: the desk. While a wide
+  // screen is still finding out who is looking, neither Home is drawn (no phone layout flashing first).
+  if (desk.on && desk.kind) return <DeskHomeWhenLoaded kind={desk.kind} />
+  if (desk.pending) return <ScreenSkeleton />
   return simple ? <SimpleHome /> : <FullHome />
+}
+
+/**
+ * The Club desk's Home (20 Dec 2026), fetched only once the desk is showing.
+ * A plain import() in an effect, not next/dynamic: the bundler lists a
+ * dynamic() component with its page and a phone then downloads it unasked
+ * (seen in scripts/test-desk.mjs). This way a phone never requests the file.
+ */
+function DeskHomeWhenLoaded({ kind }: { kind: DeskKind }) {
+  const [Desk, setDesk] = useState<React.ComponentType<{ kind: DeskKind }> | null>(null)
+  useEffect(() => {
+    let live = true
+    void import('./desk/desk-home').then((m) => {
+      if (live) setDesk(() => m.default)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+  return Desk ? <Desk kind={kind} /> : <ScreenSkeleton />
 }
 
 function FullHome() {

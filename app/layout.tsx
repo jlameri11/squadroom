@@ -13,6 +13,7 @@ import { TEXT_SIZE_SCRIPT } from '@/lib/text-size'
 import { THEME_SCRIPT } from '@/lib/brand/theme-script'
 import { ThemeController } from '@/components/theme-controller'
 import { SimpleSwitch } from '@/components/simple-switch'
+import { DeskMount } from '@/components/desk/desk-mount'
 
 const plex = IBM_Plex_Sans({
   variable: '--font-plex',
@@ -109,8 +110,11 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           that flickers on every tap is most of what "slow between pages"
           feels like, whatever the actual numbers say.
         */}
-        <div className="flex min-h-dvh flex-col">
-          <div className="flex-1">{children}</div>
+        <div className="flex min-h-dvh flex-col" data-desk-root>
+          {/* The Club desk's rail and top bar (20 Dec 2026): on a screen 1024px and wider, for the
+              people who run a club or a league. Renders nothing for anyone else and on every phone. */}
+          <DeskMount />
+          <div className="flex-1" data-desk-main>{children}</div>
           {/* Above the tab bar and stuck to the bottom with it, so it is in
               view however far down a long screen somebody is — the match
               sheet is where it matters most, and in the flow it was only

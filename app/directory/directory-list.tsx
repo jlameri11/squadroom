@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useStartingQuery } from '@/lib/desk/do'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
@@ -27,6 +28,8 @@ export function DirectoryList({
 }) {
   const router = useRouter()
   const [query, setQuery] = useState('')
+  // The Club desk's "find …" lands here with the name typed (/directory?q=).
+  useStartingQuery(setQuery)
   // Which squads are the viewer's own: the ones on their own row. A parent at
   // a big club opened this tab onto every family in the club — 1,100 rows, a
   // 70,000px page (the usability pass, 29 Nov 2026). It now opens on their

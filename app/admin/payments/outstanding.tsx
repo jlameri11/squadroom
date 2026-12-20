@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { money } from '@/lib/money'
+import { useDo } from '@/lib/desk/do'
 
 type Row = {
   request_id: string
@@ -40,6 +41,8 @@ export function Outstanding({ academyId }: { academyId: string }) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
+  // The Club desk's "who owes?" lands here with the list open (/admin/payments?do=owes).
+  useDo('owes', () => setOpen(true))
 
   useEffect(() => {
     if (!open || rows) return
