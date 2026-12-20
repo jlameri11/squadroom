@@ -21,6 +21,22 @@ cancelled at Stripe.
 
 ---
 
+**Session log.** 20 Dec 2026 (Sun), from 7:00 pm Sydney, still running —
+**the hiro brief, the Club desk and Analysis Pro (Joey, 20 Dec).** The brief,
+the order, a switch key and migration numbers per item and the ledger are in
+`docs/HIRO_BUILD.md`; the gap per hiro feature is `docs/HIRO_PARITY.md`.
+Landed and pushed so far: item 1 (clubs ↔ competitions, `8fad951`), item 2
+(live today by ground, `c6e7f41`), Coach Pro itself (`91014fa`). Building:
+the match board and time on field (25–26), offers, conduct and deposits
+(8–9), the Club desk. Queued next: Analysis Pro per child, then 27–29, 10–11,
+36, 17–24, the rest.
+**Stops:** the builders were stopped by the usage limit at about 8:20 pm and
+again at about 9:50 pm, and resumed each time from where they were; nothing
+was lost. **Nothing was deployed: it is Sunday.** The full suite and the
+first deploy are for Monday.
+
+---
+
 **Session log.** 7 Dec 2026 (Mon), 10:00 am to 12:30 pm Sydney — **Joey's
 four decisions of 7 Dec, built, deployed at 12:20 pm and stopped because the
 work was done.** Full suite: 187 suites, 4,772 assertions, all passing (the
