@@ -266,3 +266,32 @@ Gates: UI `<WhenOn feature>` (`components/when-on.tsx`) / `useFeatures().on`; da
 Paid extras: nothing built. Stripe is Connect direct charges only (`lib/stripe/`, `app/api/payments/*`, webhook), no subscriptions, nothing on the platform's own account, no table of what a person bought.
 
 Suites: `scripts/test-all.mjs` runs every `scripts/test-*.mjs` in name order; pass = exit 0, at least one ✓, no ✗; lends every feature (`_extras.mjs` `lendAll`); checks the demo is as found between suites. House pattern: `test-kit.mjs` (data), `test-blocking.mjs` or `test-simple-home.mjs` (browser, puppeteer-core, cookie `sb-<ref>-auth-token`).
+
+## Two briefs of the same day that run beside this one
+
+### Club desk (Joey, 20 Dec) — builder running; design in `design/club-desk.dc.html`
+
+> CLUB DESK (desktop layout). On screens 1024px and wider, owners, admins, committee and organisers get a desktop layout; phones stay exactly as they are. Match the "Club desk" design (Squadroom Website canvas, Desk artboard):
+> 1. Left rail in the club's colours with crest: This week, Chat, Teams & people, Fixtures, Registrations, Money, Competitions, More. Counts on items that need action. A Coach Pro card at the bottom if not switched on.
+> 2. Top: a "Do anything" bar (⌘K): type a task in plain words ("message U12 parents", "add a team", "who owes?") and it opens the right screen pre-filled, or runs it after one confirm. Plus a "+ New" button and the person's avatar.
+> 3. Greeting with today's date and one line: how many things need you.
+> 4. This week: a 7-day board (Mon–Sun), today outlined, each training, game and event as a chip coloured by type, showing time, place and "in/expected". Click a chip to open it.
+> 5. Club pulse: four bars: answered this week, on PlayFootball, fees paid, coaches' checks current.
+> 6. Where your teams play: a card per league/tournament with ladder position, gap to top, next game; gala days show teams entered and how many families follow.
+> 7. Right column, Needs you: each item with its action button in place (Approve all, Send a reminder, Nudge the ones who haven't answered, Enter results). Weather warning when rain is likely at a ground this weekend, with Close the ground. Latest club chats.
+> 8. Organisers get the league version: this weekend by ground, results to enter, referees missing, clubs entered.
+> Run the suite, screenshots at 1440 and 1024 in .shots/desk/, deploy once green, commit and push. Don't stop to ask.
+
+### Analysis Pro, two ways to buy (Joey, 20 Dec) — queued to start when the match board (25–26) lands; migrations 0490–0495
+
+> ANALYSIS PRO, two ways to buy (Joey, 20 Dec). Parents still never pay for anything core; Analysis Pro is the only optional upgrade.
+> 1. CLUB: Analysis Pro per team (this is "Coach Pro"), added to the club's Squadroom bill. Every coach and family in that team gets it, free to them.
+> 2. PARENT: Analysis Pro per child (monthly or per season, price as a setting) when their child's team doesn't have it. Unlocks for that child: minutes, goals/assists/cards, match timeline, highlights, development plan view, season and career record, and parent-run match logging from the sideline (like the original Analysis Pro app). Works even if the child's club isn't on Squadroom.
+> 3. Payments for parents: Apple In-App Purchase in the iPhone app, Google Play Billing in the Android app, Stripe on the web. One entitlement per child, shared across all three. Restore purchases supported.
+> 4. No double paying: if the club adds Analysis Pro for the team, the parent's subscription is cancelled automatically and refunded pro rata (web) or they're told how to cancel (Apple/Google), with a message.
+> 5. Paywall is one calm line plus "Upgrade" on the locked screen, never a pop-up; nothing core is ever locked.
+> 6. Platform admin shows Analysis Pro revenue split: clubs vs parents vs store fees.
+> 7. docs/APP_STORE.md: note the in-app purchase products to create in App Store Connect and Google Play Console, for Joey.
+> Suites for each path (club, parent web, entitlement sharing, auto-cancel). Deploy once green, commit and push. Don't stop to ask.
+
+An "events prompt" Joey mentioned is queued for after the hiro work; its text has not been received.
