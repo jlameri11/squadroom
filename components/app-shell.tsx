@@ -304,8 +304,10 @@ function useNavBadges(): Badges | null {
       // 'rest')" on every page, and the badges never loaded. Found by
       // capturing the console while screenshotting the match page.
       const client = createClient()
+      // Called ON the client (never bound: with 475 functions in the generated
+      // types, typing `rpc.bind` is deeper than the compiler will go).
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const rpc = client.rpc.bind(client) as any
+      const rpc = (fn: string, args?: Record<string, unknown>) => (client as any).rpc(fn, args)
       inFlight = (async () => {
         // The organisation the browser remembers. Pre-0080 the function takes
         // no argument and PostgREST rejects the call, so fall back to asking
@@ -347,6 +349,8 @@ export function TabBar({ isStaff, unread }: { isStaff?: boolean; unread?: number
   const simple = useSimple()
   const lean = useLeanRole(!hidden)
 
+  // The match board (hiro item 25) puts its own bar here: Goal, Card, Sub, Undo under the thumb.
+  if (/^\/calendar\/[^/]+\/board$/.test(pathname)) return <div data-board-bar />
   if (hidden) return null
 
   // The prop is the first paint; the fetch corrects it. Neither waits for the

@@ -16,7 +16,7 @@ Joey set on 20 Dec: items 1–2, then Coach Pro match day (25–29), then 8–11
 then the club website (36), then team management (17–24), then the rest.
 
 Count on 20 Dec, before any of the work: 0 ahead, 4 level, 33 behind.
-Now: 2 ahead, 5 level, 30 behind.
+Now: 3 ahead, 5 level, 29 behind.
 
 | # | hiro's feature | Status | Squadroom today | Where | Switch | Suite |
 |---|---|---|---|---|---|---|
@@ -44,7 +44,7 @@ Now: 2 ahead, 5 level, 30 behind.
 | 22 | Match video and clips | behind | Video link or upload per game; clip links | | `match_video`, `video_clips` | |
 | 23 | Match kit per fixture | behind | Not built | | `match_kit` | |
 | 24 | Official duties | behind | Referee appointments on the league sheet; no spotter | | `official_duties` | |
-| 25 | Live match board | behind | Live ticker with offline; no board, subs or formation | | `match_board` (Coach Pro) | |
+| 25 | Live match board | ahead (the board's score reaches the league's public page and followers with no account) | A full-screen board for the squad's coach or manager: the pitch with the shape (the common ones for 5, 7, 9 and 11 a side, or free placement), who is on with their minutes and the longest on marked, the bench longest off first; players move by dragging or by two taps; one bar under the thumb — Goal us (who? assist? in three taps), Goal them (one tap), Card (either side), Sub, Undo; a clock worked out from the rows (halves or quarters, added time, extra time, penalties, a stopped clock) that reads the same after a reload or on another phone; with no signal every action is kept on the phone, shown at once and sent once, in order. Every action is one row of the game's one stream, so the squad's live score, the chat, the league's public live page, a follower's header and the result agree. At full time: "Save the result" in one tap (result, goals and assists on the game), a timeline card to share with no names, and a link for the squad | Game page → Match board (`app/calendar/[eventId]/board`). 0453–0455, 0458: `match_board`, `board_setup`, `board_event`, `board_undo`, `board_save_result`, `board_share_timeline`, `public_club_live_today` | `match_board` (Coach Pro) | `test-hiro-25-match-board` |
 | 26 | Time on field | behind | Typed in by the coach | | `match_board` (Coach Pro) | |
 | 27 | Line-up planner | behind | Line-up with starting, bench, out; no suspension or concussion check | | `lineup_planner` (Coach Pro) | |
 | 28 | Safety gates on a result | behind | League sheets serve suspensions; club results run no gates | | `safety_gates` (Coach Pro) | |
@@ -64,3 +64,4 @@ Devices (watch, Android Auto): not built, on purpose.
 
 - **A club's teams are one tap from every league and tournament they play in** (item 1). hiro runs one club; here the league, the tournament and the club are the same system, so the table a parent opens is the league's own, and the organiser messages a club's head from the list of clubs entered.
 - **Every score from every ground, live, for anyone, with no account** (item 2). A league or tournament has one public page of today's games by ground; a grandparent opens the link and watches the scores change. hiro shows a club's own games to its own members.
+- **The coach's sideline board is the league's live score** (item 25). A goal tapped on a coach's match board is the same row the league's public page, a follower with no account and the squad's families read, so nobody types a score twice and nothing is counted twice. hiro's board feeds its own club's members. And it works with no signal: actions are kept on the phone and sent in order when it returns.

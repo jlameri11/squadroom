@@ -18,6 +18,7 @@ import { WhyOut } from '@/components/why-out'
 import { Register } from './register'
 import { Result } from './result'
 import { Lineup } from './lineup'
+import { BoardEntry } from './board-entry'
 import { GameHero } from './game-hero'
 import { EditOccurrence } from './edit-occurrence'
 import { FullLadder, MiniLadder, TeamForm } from './game-panels'
@@ -416,6 +417,11 @@ export function EventDetail({
         fallbackLeft={{ name: us.club, sub: us.team, logo: us.logo }}
         fallbackRight={{ name: event.opponent ?? 'Opposition', sub: null, logo: null }}
       />
+
+      {/* hiro 25: the live match board, for the squad's coach — nothing unless the club added it. */}
+      {isCoach && !cancelled && event.team_id && (event.type === 'match' || event.type === 'tournament') && (
+        <BoardEntry eventId={event.id} teamId={event.team_id} orgId={event.academy_id} />
+      )}
 
       {/* Equal widths on one line; two lines when larger text no longer fits them (X-10). */}
       <div className="mt-3 flex flex-wrap gap-1.5 rounded-xl p-1" style={{ background: 'var(--surface-2)' }} role="tablist" aria-label="This game">

@@ -1823,6 +1823,7 @@ export type Database = {
           id: string
           player_id: string | null
           profile_id: string
+          signed_name: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1833,6 +1834,7 @@ export type Database = {
           id?: string
           player_id?: string | null
           profile_id: string
+          signed_name?: string | null
         }
         Update: {
           academy_id?: string
@@ -1842,6 +1844,7 @@ export type Database = {
           id?: string
           player_id?: string | null
           profile_id?: string
+          signed_name?: string | null
         }
         Relationships: [
           {
@@ -1877,11 +1880,13 @@ export type Database = {
       consent_documents: {
         Row: {
           academy_id: string
+          audience: string | null
           body: string
           created_at: string
           created_by: string | null
           id: string
           kind: Database["public"]["Enums"]["consent_kind"]
+          live_at: string | null
           published_at: string | null
           required: boolean
           retired_at: string | null
@@ -1892,11 +1897,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           academy_id: string
+          audience?: string | null
           body: string
           created_at?: string
           created_by?: string | null
           id?: string
           kind: Database["public"]["Enums"]["consent_kind"]
+          live_at?: string | null
           published_at?: string | null
           required?: boolean
           retired_at?: string | null
@@ -1906,11 +1913,13 @@ export type Database = {
         }
         Update: {
           academy_id?: string
+          audience?: string | null
           body?: string
           created_at?: string
           created_by?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["consent_kind"]
+          live_at?: string | null
           published_at?: string | null
           required?: boolean
           retired_at?: string | null
@@ -2856,6 +2865,7 @@ export type Database = {
           event_id: string
           goals: number
           minutes: number | null
+          minutes_source: string | null
           note: string | null
           player_id: string
           potm: boolean
@@ -2869,6 +2879,7 @@ export type Database = {
           event_id: string
           goals?: number
           minutes?: number | null
+          minutes_source?: string | null
           note?: string | null
           player_id: string
           potm?: boolean
@@ -2881,6 +2892,7 @@ export type Database = {
           event_id?: string
           goals?: number
           minutes?: number | null
+          minutes_source?: string | null
           note?: string | null
           player_id?: string
           potm?: boolean
@@ -3233,13 +3245,17 @@ export type Database = {
           client_id: string | null
           created_at: string
           created_by: string | null
+          detail: Json | null
           event_id: string
           id: string
           kind: string
           message_id: string | null
           minute: number | null
           note: string | null
+          period: number | null
           player_id: string | null
+          source: string
+          stoppage: number | null
           undone_at: string | null
         }
         ComputedFields: never
@@ -3249,13 +3265,17 @@ export type Database = {
           client_id?: string | null
           created_at?: string
           created_by?: string | null
+          detail?: Json | null
           event_id: string
           id?: string
           kind: string
           message_id?: string | null
           minute?: number | null
           note?: string | null
+          period?: number | null
           player_id?: string | null
+          source?: string
+          stoppage?: number | null
           undone_at?: string | null
         }
         Update: {
@@ -3264,13 +3284,17 @@ export type Database = {
           client_id?: string | null
           created_at?: string
           created_by?: string | null
+          detail?: Json | null
           event_id?: string
           id?: string
           kind?: string
           message_id?: string | null
           minute?: number | null
           note?: string | null
+          period?: number | null
           player_id?: string | null
+          source?: string
+          stoppage?: number | null
           undone_at?: string | null
         }
         Relationships: [
@@ -4655,6 +4679,9 @@ export type Database = {
           children: NonNullable<Json>
           children_names: string[]
           claimed_at: string | null
+          conduct_document_id: string | null
+          conduct_signed_at: string | null
+          conduct_signed_name: string | null
           created_at: string
           decided_at: string | null
           decided_by: string | null
@@ -4681,6 +4708,9 @@ export type Database = {
           children?: NonNullable<Json>
           children_names?: string[]
           claimed_at?: string | null
+          conduct_document_id?: string | null
+          conduct_signed_at?: string | null
+          conduct_signed_name?: string | null
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
@@ -4706,6 +4736,9 @@ export type Database = {
           children?: NonNullable<Json>
           children_names?: string[]
           claimed_at?: string | null
+          conduct_document_id?: string | null
+          conduct_signed_at?: string | null
+          conduct_signed_name?: string | null
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
@@ -4732,6 +4765,13 @@ export type Database = {
             columns: ["academy_id"]
             isOneToOne: false
             referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "join_requests_conduct_document_id_fkey"
+            columns: ["conduct_document_id"]
+            isOneToOne: false
+            referencedRelation: "consent_documents"
             referencedColumns: ["id"]
           },
           {
@@ -4959,6 +4999,77 @@ export type Database = {
           url?: string
         }
         Relationships: []
+      }
+      match_boards: {
+        Row: {
+          academy_id: string
+          created_at: string
+          event_id: string
+          extra_minutes: number
+          format: number
+          formation: string
+          game_ms: number | null
+          lineup: NonNullable<Json>
+          period_minutes: number
+          periods: number
+          result_saved_at: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          academy_id: string
+          created_at?: string
+          event_id: string
+          extra_minutes?: number
+          format: number
+          formation: string
+          game_ms?: number | null
+          lineup?: NonNullable<Json>
+          period_minutes: number
+          periods?: number
+          result_saved_at?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          academy_id?: string
+          created_at?: string
+          event_id?: string
+          extra_minutes?: number
+          format?: number
+          formation?: string
+          game_ms?: number | null
+          lineup?: NonNullable<Json>
+          period_minutes?: number
+          periods?: number
+          result_saved_at?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_boards_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_boards_event_id_academy_id_fkey"
+            columns: ["event_id", "academy_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id", "academy_id"]
+          },
+          {
+            foreignKeyName: "match_boards_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       match_corrections: {
         Row: {
@@ -5940,6 +6051,9 @@ export type Database = {
           created_at: string
           created_by: string | null
           currency: string
+          deposit_bps: number | null
+          deposit_cents: number | null
+          deposit_non_refundable: boolean
           description: string | null
           due_on: string | null
           id: string
@@ -5961,6 +6075,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           currency?: string
+          deposit_bps?: number | null
+          deposit_cents?: number | null
+          deposit_non_refundable?: boolean
           description?: string | null
           due_on?: string | null
           id?: string
@@ -5981,6 +6098,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           currency?: string
+          deposit_bps?: number | null
+          deposit_cents?: number | null
+          deposit_non_refundable?: boolean
           description?: string | null
           due_on?: string | null
           id?: string
@@ -6037,11 +6157,15 @@ export type Database = {
           card_fee_cents: number
           created_at: string
           currency: string
+          hand_note: string | null
           id: string
           instalment_seq: number
+          method: string | null
           paid_at: string | null
+          part: string | null
           player_id: string | null
           profile_id: string | null
+          recorded_by: string | null
           refunded_at: string | null
           registration_request_id: string | null
           request_id: string
@@ -6057,11 +6181,15 @@ export type Database = {
           card_fee_cents?: number
           created_at?: string
           currency?: string
+          hand_note?: string | null
           id?: string
           instalment_seq?: number
+          method?: string | null
           paid_at?: string | null
+          part?: string | null
           player_id?: string | null
           profile_id?: string | null
+          recorded_by?: string | null
           refunded_at?: string | null
           registration_request_id?: string | null
           request_id: string
@@ -6076,11 +6204,15 @@ export type Database = {
           card_fee_cents?: number
           created_at?: string
           currency?: string
+          hand_note?: string | null
           id?: string
           instalment_seq?: number
+          method?: string | null
           paid_at?: string | null
+          part?: string | null
           player_id?: string | null
           profile_id?: string | null
+          recorded_by?: string | null
           refunded_at?: string | null
           registration_request_id?: string | null
           request_id?: string
@@ -6107,6 +6239,13 @@ export type Database = {
           {
             foreignKeyName: "payments_profile_id_fkey"
             columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_recorded_by_fkey"
+            columns: ["recorded_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -8109,6 +8248,9 @@ export type Database = {
           child_gender: string | null
           child_name: string
           claimed_at: string | null
+          conduct_document_id: string | null
+          conduct_signed_at: string | null
+          conduct_signed_name: string | null
           consents: NonNullable<Json>
           created_at: string
           decided_at: string | null
@@ -8157,6 +8299,9 @@ export type Database = {
           child_gender?: string | null
           child_name: string
           claimed_at?: string | null
+          conduct_document_id?: string | null
+          conduct_signed_at?: string | null
+          conduct_signed_name?: string | null
           consents?: NonNullable<Json>
           created_at?: string
           decided_at?: string | null
@@ -8204,6 +8349,9 @@ export type Database = {
           child_gender?: string | null
           child_name?: string
           claimed_at?: string | null
+          conduct_document_id?: string | null
+          conduct_signed_at?: string | null
+          conduct_signed_name?: string | null
           consents?: NonNullable<Json>
           created_at?: string
           decided_at?: string | null
@@ -8250,6 +8398,13 @@ export type Database = {
             columns: ["academy_id"]
             isOneToOne: false
             referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registration_requests_conduct_document_id_fkey"
+            columns: ["conduct_document_id"]
+            isOneToOne: false
+            referencedRelation: "consent_documents"
             referencedColumns: ["id"]
           },
           {
@@ -10223,6 +10378,30 @@ export type Database = {
       }
       bans_list: { Args: { p_academy: string }; Returns: Json }
       block_person: { Args: { p_profile: string }; Returns: Json }
+      board_event: {
+        Args: {
+          p_assist?: string
+          p_at?: string
+          p_client_id: string
+          p_detail?: Json
+          p_event: string
+          p_kind: string
+          p_minute?: number
+          p_note?: string
+          p_period?: number
+          p_player?: string
+          p_stoppage?: number
+        }
+        Returns: Json
+      }
+      board_minutes: { Args: { p_event: string }; Returns: Json }
+      board_save_result: { Args: { p_event: string }; Returns: Json }
+      board_setup: { Args: { p_event: string; p_setup: Json }; Returns: Json }
+      board_share_timeline: { Args: { p_event: string }; Returns: Json }
+      board_undo: {
+        Args: { p_client_id: string; p_event: string }
+        Returns: Json
+      }
       broadcast_to_competition: {
         Args: { p_body: string; p_competition: string; p_urgent?: boolean }
         Returns: number
@@ -10569,7 +10748,16 @@ export type Database = {
       }
       competition_seasons: { Args: { p_competition: string }; Returns: Json }
       competition_setup: { Args: { p_competition: string }; Returns: Json }
+      conduct_documents: { Args: { p_academy: string }; Returns: Json }
       conduct_register: { Args: { p_academy?: string }; Returns: Json }
+      conduct_signatures: {
+        Args: { p_academy: string; p_program?: string }
+        Returns: Json
+      }
+      conduct_to_sign: {
+        Args: { p_academy: string; p_for?: string }
+        Returns: Json
+      }
       confirm_match_sheet: {
         Args: { p_entry: string; p_fixture: string }
         Returns: undefined
@@ -10746,6 +10934,10 @@ export type Database = {
       }
       decline_offer: { Args: { p_offer: string }; Returns: undefined }
       defer_password: { Args: Record<PropertyKey, never>; Returns: boolean }
+      deposit_cents_for: {
+        Args: { p_net: number; p_request: string }
+        Returns: number
+      }
       desk_club: { Args: { p_academy: string }; Returns: Json }
       desk_league: { Args: { p_academy: string }; Returns: Json }
       discipline_report: { Args: { p_competition: string }; Returns: Json }
@@ -10897,6 +11089,9 @@ export type Database = {
       finance_export: {
         Args: { p_academy: string }
         Returns: {
+          balance_cents: number
+          deposit_cents: number
+          deposit_paid_cents: number
           due_on: string
           fee_cents: number
           guardian_name: string
@@ -11113,6 +11308,10 @@ export type Database = {
         }
         Returns: Json
       }
+      keep_join_conduct: {
+        Args: { p_players: string[]; p_request: string }
+        Returns: number
+      }
       kit_list: { Args: { p_academy?: string; p_team?: string }; Returns: Json }
       league_decide_forfeit: {
         Args: { p_approve: boolean; p_note?: string; p_request: string }
@@ -11178,6 +11377,7 @@ export type Database = {
         Returns: undefined
       }
       mark_scan_purged: { Args: { p_scan: string }; Returns: undefined }
+      match_board: { Args: { p_event: string }; Returns: Json }
       match_corrections_view: {
         Args: { p_competition: string }
         Returns: {
@@ -11283,6 +11483,7 @@ export type Database = {
       my_club_access: { Args: { p_academy: string }; Returns: Json }
       my_club_messages: { Args: { p_academy: string }; Returns: Json }
       my_competition_access: { Args: { p_competition: string }; Returns: Json }
+      my_conduct: { Args: Record<PropertyKey, never>; Returns: Json }
       my_digest_minutes: { Args: Record<PropertyKey, never>; Returns: number }
       my_email: { Args: Record<PropertyKey, never>; Returns: Json }
       my_entries: { Args: { p_competition: string }; Returns: Json }
@@ -11318,10 +11519,14 @@ export type Database = {
         Args: { p_academy: string }
         Returns: {
           amount_cents: number
+          balance_cents: number
           can_pay: boolean
           card_fee_cents: number
           closes_at: string
           currency: string
+          deposit_cents: number
+          deposit_non_refundable: boolean
+          deposit_status: string
           description: string
           due_on: string
           paid_at: string
@@ -11333,6 +11538,7 @@ export type Database = {
           status: string
           team_name: string
           title: string
+          total_cents: number
           voucher_cents: number
           voucher_label: string
         }[]
@@ -11516,6 +11722,9 @@ export type Database = {
         Args: { p_request: string }
         Returns: {
           amount_cents: number
+          balance_cents: number
+          by_hand: boolean
+          deposit_cents: number
           guardian: string
           guardian_phone: string
           paid_at: string
@@ -11664,6 +11873,7 @@ export type Database = {
         Args: { p_code: string; p_slug: string }
         Returns: Json
       }
+      public_club_live_today: { Args: { p_slug: string }; Returns: Json }
       public_competition_clubs: { Args: { p_slug: string }; Returns: Json }
       public_competition_entry: { Args: { p_slug: string }; Returns: Json }
       public_competition_seasons: { Args: { p_slug: string }; Returns: Json }
@@ -11687,6 +11897,15 @@ export type Database = {
       public_status: { Args: Record<PropertyKey, never>; Returns: Json }
       public_switches: { Args: { p_slug: string }; Returns: Json }
       public_team_link: { Args: { p_slug: string }; Returns: Json }
+      publish_conduct: {
+        Args: {
+          p_academy: string
+          p_audience: string
+          p_body: string
+          p_title: string
+        }
+        Returns: Json
+      }
       publish_lineup: {
         Args: { p_event: string; p_published?: boolean; p_tell_out?: boolean }
         Returns: undefined
@@ -11827,6 +12046,10 @@ export type Database = {
         }
         Returns: string
       }
+      record_payment_by_hand: {
+        Args: { p_note?: string; p_player: string; p_request: string }
+        Returns: Json
+      }
       redeem_voucher: {
         Args: { p_code: string; p_player: string; p_request: string }
         Returns: Json
@@ -11860,6 +12083,7 @@ export type Database = {
         Args: { p_fixture: string; p_phone: string; p_word: string }
         Returns: Json
       }
+      refund_by_hand: { Args: { p_refund: string }; Returns: undefined }
       refunds_to_issue: { Args: { p_academy: string }; Returns: Json }
       registration_queue: {
         Args: { p_academy?: string; p_status?: string }
@@ -12043,6 +12267,10 @@ export type Database = {
         Returns: undefined
       }
       restore_match_photo: { Args: { p_photo: string }; Returns: Json }
+      retire_conduct: {
+        Args: { p_academy: string; p_audience: string }
+        Returns: number
+      }
       review_conduct_report: {
         Args: {
           p_outcome?: string
@@ -12307,6 +12535,16 @@ export type Database = {
         Args: { p_event: string; p_rows: Json }
         Returns: Json
       }
+      set_program_deposit: {
+        Args: {
+          p_deposit_cents: number
+          p_deposit_percent: number
+          p_non_refundable?: boolean
+          p_program: string
+          p_rest_by?: string
+        }
+        Returns: Json
+      }
       set_program_fee: {
         Args: {
           p_amount_cents: number
@@ -12368,6 +12606,10 @@ export type Database = {
       }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      sign_conduct: {
+        Args: { p_academy: string; p_name: string; p_player: string }
+        Returns: Json
+      }
       simple_home: {
         Args: { p_academy?: string; p_persona?: string }
         Returns: Json
@@ -12434,6 +12676,7 @@ export type Database = {
       team_form: { Args: { p_n?: number; p_team: string }; Returns: Json }
       team_history: { Args: { p_team: string }; Returns: Json }
       team_join_code: { Args: { p_team: string }; Returns: Json }
+      team_minutes: { Args: { p_team: string }; Returns: Json }
       team_season_stats: { Args: { p_team: string }; Returns: Json }
       team_training: { Args: { p_team: string }; Returns: Json }
       tick_checklist: {
@@ -12488,6 +12731,10 @@ export type Database = {
       unfollow_team_push: {
         Args: { p_endpoint: string; p_entry: string }
         Returns: Json
+      }
+      unrecord_payment_by_hand: {
+        Args: { p_payment: string }
+        Returns: undefined
       }
       venue_layout: { Args: { p_venue: string }; Returns: Json }
       void_referee_run: { Args: { p_run: string }; Returns: undefined }

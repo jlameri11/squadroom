@@ -756,6 +756,50 @@ one and is meant to reach hundreds of academies.
   off; a paid month has three days' grace.
   `scripts/test-hiro-00-coach-pro.mjs` (the real Checkout by hand,
   `STRIPE_E2E=1`).
+- **The match board writes the ONE stream (hiro items 25–26, 20 Dec 2026;
+  0453–0458; switch `match_board`, Coach Pro).** Every action on the board
+  (`app/calendar/[eventId]/board/`) is a row of `event_ticker`, the table
+  the free ticker writes — never a second table. A goal is a `goal_for`
+  row, so `event_live`, `app_private.live_score`, `public_live_today`, a
+  follower's header and the result read the board with no change and
+  nothing is counted twice. The board adds `period`, `stoppage`, `detail`
+  and `source`, and kinds the ticker never writes (period_start,
+  period_end, pause, resume, blue, sub, swap, formation, pen_for,
+  pen_against); an own goal is a goal row with `detail.own_goal`. **A new
+  reader of `event_ticker` for families filters to
+  `app_private.ticker_kinds()`** (a substitution is not a family's line)
+  and a new counter of goals counts the two goal kinds only. `created_at`
+  is WHEN IT HAPPENED by the phone that tapped it: the clock and every
+  player's minutes are a sum over those times, so they survive a reload, a
+  locked phone and another coach's phone. Writes go through `board_event`
+  (a `client_id` made on the phone: sent twice is one row), `board_undo`
+  (the last standing row only; soft), `board_setup` (before kick-off; only
+  the keys given change — the line-up planner and a playbook formation
+  hand theirs over here) and `board_save_result` (the result through
+  `set_event_result`, so whatever hangs on publishing a result is met;
+  goals, assists and minutes into `event_player_stats`). The coach's
+  functions gate through `app_private.board_event_row` (the squad's coach
+  or manager, the club's switch AND the team's Coach Pro); **what a family
+  may read of the board asks `app_private.board_readable(event, player)`
+  and nothing else** — today the same answer, and the one place "or this
+  child has Analysis Pro" goes. The board's chat lines name no child (a
+  chat line is pushed); the squad's in-app timeline does, as the ticker
+  always has. On the phone the board is `derive()`
+  (`lib/match-board/derive.ts`, no imports) over the database's last
+  answer (kept on disk) plus this phone's journal
+  (`lib/match-board/journal.ts`) and the outbox; **`app_private.board_minutes`
+  is the same sum in SQL and is the truth** — a rule changed in one is
+  changed in the other, and `test-hiro-26-time-on-field` fails on a
+  millisecond's difference. Minutes saved at full time are marked
+  (`event_player_stats.minutes_source`: board, typed, edited) and a
+  coach's correction is never written over. A phone that has had a game's
+  board opens it from disk without asking the switches (a reload with no
+  signal must not be blank); the database's refusal takes the kept copy
+  away. The board's bar is portalled into the place `TabBar` leaves on
+  that route (`[data-board-bar]`), so the offline bar sits above it.
+  `public_club_live_today(slug)` is for the club website (item 36): null
+  until `club_site`. `scripts/test-hiro-25-match-board.mjs`,
+  `scripts/test-hiro-26-time-on-field.mjs`.
 - **The Club desk (Joey, 20 Dec 2026; 0338).** On a screen **1024px and
   wider**, the people who run a club (owner, admin, committee: lean role
   `owner`) or a league (`organiser`) get a desktop layout; a coach or a
