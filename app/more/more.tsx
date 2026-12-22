@@ -45,6 +45,14 @@ function extraRows(on: (k: FeatureKey) => boolean, league: boolean, competition:
     { feature: 'imports', key: 'imports', href: '/admin/import', label: 'Import a file' },
     { feature: 'scan', key: 'scan', href: '/scan', label: 'Scan a draw', for: 'club' },
     { feature: 'activity', key: 'activity', href: '/admin/activity', label: 'Activity log' },
+    // Agent 1, club admin (hiro items 10–13, 15, 16, 36).
+    { feature: 'kit_orders', key: 'kit_orders', href: '/admin/kit?tab=orders', label: 'Kit orders', for: 'club' },
+    { feature: 'xero_export', key: 'xero_export', href: '/admin/xero', label: 'Xero export' },
+    { feature: 'compliance', key: 'compliance', href: '/admin/compliance', label: 'Compliance', for: 'club' },
+    { feature: 'rollover_wizard', key: 'rollover_wizard', href: '/admin/rollover', label: 'New season wizard', for: 'club' },
+    { feature: 'squad_view', key: 'squad_view', href: '/admin/squads', label: 'All squads', for: 'club' },
+    { feature: 'season_analysis', key: 'season_analysis', href: '/admin/analysis', label: 'Season analysis', for: 'club' },
+    { feature: 'club_site', key: 'club_site', href: '/admin/site', label: 'Club website', for: 'club' },
   ]
   return all.filter((r) => on(r.feature) && (!r.for || (r.for === 'league') === league))
 }
@@ -95,6 +103,8 @@ export function MoreBody() {
     { key: 'security', href: '/settings/security', label: 'Sign-in' },
     ...(isLeague ? [] : [{ key: 'people', href: '/directory', label: 'People' }]),
     ...(referee ? [{ key: 'referee', href: '/referee', label: 'Refereeing' }] : []),
+    // hiro item 36: the club's news in the app, for every member, once the club has its website.
+    ...(!isLeague && on('club_site') ? [{ key: 'news', href: '/news', label: 'Club news' }] : []),
     { key: 'help', href: '/settings/help', label: 'Help' },
   ]
 

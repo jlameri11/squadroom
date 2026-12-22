@@ -7386,6 +7386,786 @@ begin
     insert into rls_results values (4561,'a season''s minutes per player with what they were available for, for the people who run the team (0457)', r4561);
   end;
 
+  -- hiro item 10 (0367–0368): kit ordered with the fee. Everything here is rolled back.
+  declare
+    r3670 text; r3671 text; r3672 text; r3673 text; r3674 text; r3675 text;
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    k_fee uuid; k_prog uuid; k_shirt uuid; k_socks uuid; k_n integer; k_closed integer := 0; k_refused integer := 0;
+    k_j jsonb; k_q jsonb; k_before jsonb; k_after jsonb; k_ok boolean; k_ok2 boolean; k_reg uuid; k_sent jsonb; k_base integer;
+  begin
+    begin
+      -- 3670: three closed tables, and nothing for a stranger.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.kit_items limit 1; exception when insufficient_privilege then k_closed := k_closed + 1; end;
+      begin perform 1 from public.kit_order_lines limit 1; exception when insufficient_privilege then k_closed := k_closed + 1; end;
+      begin perform 1 from public.kit_order_batches limit 1; exception when insufficient_privilege then k_closed := k_closed + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.kit_items limit 1; exception when insufficient_privilege then k_closed := k_closed + 1; end;
+      begin perform 1 from public.kit_order_lines limit 1; exception when insufficient_privilege then k_closed := k_closed + 1; end;
+      execute 'reset role';
+      select count(*) into k_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public'
+         and ((p.proname in ('kit_for', 'set_kit_order', 'my_kit_lines', 'kit_catalogue', 'save_kit_item', 'archive_kit_item', 'set_program_kit',
+                             'kit_orders', 'kit_mark_sent', 'kit_supplier_rows', 'kit_cents_for_registration')
+               and has_function_privilege('anon', p.oid, 'execute'))
+           or (p.proname in ('kit_order_lines_size', 'registration_requests_kit', 'registration_requests_kit_lines', 'program_registrations_kit',
+                             'offers_kit', 'kit_cents_for_registration')
+               and has_function_privilege('authenticated', p.oid, 'execute')));
+      r3670 := case when k_closed = 5 and k_n = 0 then 'PASS' else 'FAIL (closed doors '||k_closed||' of 5; functions open to the wrong caller '||k_n||')' end;
+
+      -- A program with a $300 fee, and Leo in it.
+      insert into public.payment_requests (academy_id, title, amount_cents, per_player, created_by)
+      values (ACAD_A, 'RLS kit fee', 30000, true, COACH) returning id into k_fee;
+      insert into public.programs (academy_id, name, kind, status, season, payment_request_id, payment_required, created_by)
+      values (ACAD_A, 'RLS kit squad', 'squad', 'open', '2099', k_fee, true, COACH) returning id into k_prog;
+      update public.payment_requests set program_id = k_prog where id = k_fee;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      insert into public.program_registrations (academy_id, program_id, player_id, submitted_by, status)
+      values (ACAD_A, k_prog, LEO, COACH, 'approved');
+      k_before := public.public_programs('demo-academy');
+
+      -- 3671: the switch off. No catalogue, no item saved, nothing offered, the public page untouched, the fee as it was.
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'kit_orders';
+      execute 'set local role authenticated';
+      k_j := public.kit_catalogue(ACAD_A);
+      begin perform public.save_kit_item(ACAD_A, null, '{"name":"RLS shirt","sizes":["8","10"],"price_cents":4500}'::jsonb); exception when insufficient_privilege then k_refused := k_refused + 1; end;
+      begin perform public.set_program_kit(k_prog, true); exception when insufficient_privilege then k_refused := k_refused + 1; end;
+      begin perform public.kit_mark_sent(ACAD_A); exception when insufficient_privilege then k_refused := k_refused + 1; end;
+      begin perform public.kit_supplier_rows(ACAD_A); exception when insufficient_privilege then k_refused := k_refused + 1; end;
+      k_ok := public.kit_orders(ACAD_A) is null and public.kit_for(k_prog, LEO) is null;
+      execute 'reset role';
+      r3671 := case when k_j is null and k_refused = 4 and k_ok and app_private.kit_offer(k_prog) is null
+                         and public.public_programs('demo-academy') = app_private.public_programs_0366('demo-academy') then 'PASS'
+                    else 'FAIL (catalogue null '||(k_j is null)||', refusals '||k_refused||' of 4, nothing offered '||coalesce(k_ok::text,'null')||')' end;
+
+      -- The switch on: the club makes a required shirt at $45 and optional socks, included, and ticks the program.
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'kit_orders') on conflict do nothing;
+      execute 'set local role authenticated';
+      k_shirt := public.save_kit_item(ACAD_A, null, '{"name":"RLS shirt","garment":"shirt","sizes":["8","10","12"],"price_cents":4500,"required":true,"print_number":true}'::jsonb);
+      k_socks := public.save_kit_item(ACAD_A, null, '{"name":"RLS socks","garment":"socks","sizes":["S","M"],"price_cents":0}'::jsonb);
+      perform public.set_program_kit(k_prog, true);
+      execute 'reset role';
+
+      -- 3672: a parent chooses for their own child and nobody else's; a size the club does not offer and a missing required item are refused.
+      k_refused := 0;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.set_kit_order(k_prog, LEO, jsonb_build_array(jsonb_build_object('item_id', k_shirt, 'size', 'XXXL'))); exception when others then k_refused := k_refused + 1; end;
+      begin perform public.set_kit_order(k_prog, LEO, jsonb_build_array(jsonb_build_object('item_id', k_socks, 'size', 'S'))); exception when others then k_refused := k_refused + 1; end;
+      begin perform public.save_kit_item(ACAD_A, null, '{"name":"A parent''s item","sizes":["8"]}'::jsonb); exception when insufficient_privilege then k_refused := k_refused + 1; end;
+      begin perform public.kit_supplier_rows(ACAD_A); exception when insufficient_privilege then k_refused := k_refused + 1; end;
+      k_ok := public.kit_orders(ACAD_A) is null and public.kit_catalogue(ACAD_A) is null;
+      k_j := public.set_kit_order(k_prog, LEO, jsonb_build_array(
+               jsonb_build_object('item_id', k_shirt, 'size', '10', 'print_number', 7),
+               jsonb_build_object('item_id', k_socks, 'size', 'S')));
+      k_q := public.quote_payment(k_fee, LEO);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.set_kit_order(k_prog, LEO, jsonb_build_array(jsonb_build_object('item_id', k_shirt, 'size', '8'))); exception when insufficient_privilege then k_refused := k_refused + 1; end;
+      k_ok := k_ok and public.kit_orders(ACAD_A) is null and jsonb_array_length(public.kit_for(k_prog, LEO)->'lines') = 0
+              and jsonb_array_length(public.my_kit_lines(ACAD_A)) = 0;
+      execute 'reset role';
+      r3672 := case when k_refused = 5 and k_ok and jsonb_array_length(k_j->'lines') = 2 and (k_j->>'kit_cents')::int = 4500
+                         and (select shirt_size from public.players where id = LEO) = '10' then 'PASS'
+                    else 'FAIL (refusals '||k_refused||' of 5; others read nothing '||coalesce(k_ok::text,'null')||'; '||left(coalesce(k_j::text,'null'), 160)||')' end;
+
+      -- 3673: one total. The quote is the fee plus the kit, with its lines; who-owes reads the same; never a second fee.
+      k_base := app_private.fee_base_cents(k_fee, LEO, null);
+      r3673 := case when (k_q->>'kit_cents')::int = 4500 and (k_q->>'net_cents')::int = (k_q->>'fee_cents')::int + 4500
+                         and (k_q->>'outstanding_cents')::int = (k_q->>'net_cents')::int
+                         and jsonb_array_length(k_q->'kit') = 2
+                         and k_base = (k_q->>'net_cents')::int + (k_q->>'voucher_cents')::int
+                         and (select count(*) from public.payment_requests where academy_id = ACAD_A and title like 'RLS kit%') = 1 then 'PASS'
+                    else 'FAIL (quote '||left(coalesce(k_q::text,'null'), 200)||'; who-owes base '||coalesce(k_base::text,'null')||')' end;
+
+      -- 3674: the public form. The page offers the kit; a request without the required shirt is refused by the table; one with it keeps its lines,
+      -- priced by the database whatever the form sent; approval hands them to the player and a decline removes them.
+      k_after := public.public_programs('demo-academy');
+      k_ok := exists (select 1 from jsonb_array_elements(k_after->'programs') p where p->>'id' = k_prog::text and jsonb_array_length(p->'kit') = 2)
+              and not exists (select 1 from jsonb_array_elements(k_after->'programs') p where p->>'id' <> k_prog::text and p ? 'kit');
+      k_ok2 := false;
+      begin
+        insert into public.registration_requests (academy_id, program_id, guardian_name, guardian_email, child_name, child_dob, secret_hash, conduct_document_id, conduct_signed_name)
+        values (ACAD_A, k_prog, 'RLS', 'rls@example.com', 'RLS Probe Child', '2016-01-01', repeat('e', 64),
+                app_private.conduct_document(ACAD_A, 'parents'), 'RLS Probe');
+      exception when others then k_ok2 := true;
+      end;
+      insert into public.registration_requests (academy_id, program_id, guardian_name, guardian_email, child_name, child_dob, secret_hash, conduct_document_id, conduct_signed_name, kit)
+      values (ACAD_A, k_prog, 'RLS', 'rls@example.com', 'RLS Probe Child', '2016-01-01', repeat('f', 64),
+              app_private.conduct_document(ACAD_A, 'parents'), 'RLS Probe',
+              jsonb_build_array(jsonb_build_object('item_id', k_shirt, 'size', '12', 'unit_price_cents', 1)))
+      returning id into k_reg;
+      k_ok := k_ok and k_ok2 and public.kit_cents_for_registration(k_reg) = 4500
+              and (select count(*) from public.kit_order_lines where registration_request_id = k_reg and player_id is null and request_id = k_fee) = 1;
+      update public.registration_requests set status = 'declined' where id = k_reg;
+      r3674 := case when k_ok and not exists (select 1 from public.kit_order_lines where registration_request_id = k_reg) then 'PASS'
+                    else 'FAIL (offered on the page and kept by the request '||coalesce(k_ok::text,'null')||'; without the shirt refused '||k_ok2||')' end;
+
+      -- 3675: the club's list and the supplier's file; a paid fee locks the kit; marking sent takes it off the new list.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      k_j := public.kit_orders(ACAD_A);
+      k_sent := public.kit_supplier_rows(ACAD_A);
+      execute 'reset role';
+      k_ok := (k_j->>'new_garments')::int = 2 and (k_j->>'unpaid_new')::int = 1
+              and exists (select 1 from jsonb_array_elements(k_j->'teams') t, jsonb_array_elements(t->'lines') l where l->>'paid' = 'unpaid' and l->>'item' = 'RLS shirt')
+              and exists (select 1 from jsonb_array_elements(k_j->'teams') t, jsonb_array_elements(t->'lines') l where l->>'paid' = 'included')
+              and jsonb_array_length(k_sent->'rows') = 2 and k_sent->>'reference' = 'NOT SENT'
+              and exists (select 1 from jsonb_array_elements(k_sent->'rows') x where x->>'item' = 'RLS shirt' and x->>'size' = '10' and (x->>'print_number')::int = 7 and x->>'print_name' is null);
+      insert into public.payments (academy_id, request_id, profile_id, player_id, amount_cents, currency, status, instalment_seq, paid_at)
+      values (ACAD_A, k_fee, PARENT, LEO, (k_q->>'net_cents')::int, 'aud', 'paid', 1, now());
+      k_ok2 := false;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.set_kit_order(k_prog, LEO, jsonb_build_array(jsonb_build_object('item_id', k_shirt, 'size', '12'))); exception when others then k_ok2 := true; end;
+      k_q := public.quote_payment(k_fee, LEO);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      k_sent := public.kit_mark_sent(ACAD_A, true);
+      k_j := public.kit_orders(ACAD_A);
+      execute 'reset role';
+      r3675 := case when k_ok and k_ok2 and (k_q->>'outstanding_cents')::int = 0 and (k_sent->>'garments')::int = 2 and k_sent->>'reference' like 'KIT-%'
+                         and (k_j->>'new_garments')::int = 0 and jsonb_array_length(k_j->'orders') = 1
+                         and jsonb_array_length(public.kit_supplier_rows(ACAD_A, (k_sent->>'id')::uuid)->'rows') = 2 then 'PASS'
+                    else 'FAIL (list and file '||coalesce(k_ok::text,'null')||'; paid kit locked '||k_ok2||'; sent '||left(coalesce(k_sent::text,'null'), 120)||'; after '||left(coalesce(k_j::text,'null'), 120)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3675 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    r3670 := coalesce(r3670, 'FAIL (not reached)'); r3671 := coalesce(r3671, 'FAIL (not reached)'); r3672 := coalesce(r3672, 'FAIL (not reached)');
+    r3673 := coalesce(r3673, 'FAIL (not reached)'); r3674 := coalesce(r3674, 'FAIL (not reached)'); r3675 := coalesce(r3675, 'FAIL (not reached)');
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (3670,'the kit tables are closed to every browser, a stranger can call none of the kit functions and the triggers are nobody''s to call (0367–0368)', r3670);
+    insert into rls_results values (3671,'without the kit_orders switch there is no catalogue, nothing is offered or saved, and the public registration page is exactly what it was (0367–0368)', r3671);
+    insert into rls_results values (3672,'a parent chooses kit for their own child only, in sizes the club offers, with every required item; a parent and another club read no order list and change no item (0367)', r3672);
+    insert into rls_results values (3673,'kit joins the fee''s ONE total: the quote is the fee plus the kit with its lines, who-owes reads the same sum, and no second fee is made (0367)', r3673);
+    insert into rls_results values (3674,'the public page offers a ticked program''s kit; the table refuses a registration without a required item, prices a line itself, and drops the lines on a decline (0367–0368)', r3674);
+    insert into rls_results values (3675,'the club''s order list says what is new and who has paid, the supplier''s file has a row per line, a paid fee locks its kit, and marking an order sent empties the new list (0368)', r3675);
+  end;
+
+  -- hiro item 11 (0370): the Treasurer's Xero files and casual-staff pay. Everything here is rolled back.
+  declare
+    r3700 text; r3701 text; r3702 text; r3703 text;
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    x_fee uuid; x_pay uuid; x_n integer; x_closed integer := 0; x_refused integer := 0; x_j jsonb; x_rows jsonb; x_staff uuid; x_ok boolean; x_today date;
+  begin
+    begin
+      -- 3700: two closed tables, nothing for a stranger.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.xero_settings limit 1; exception when insufficient_privilege then x_closed := x_closed + 1; end;
+      begin perform 1 from public.casual_staff_pay limit 1; exception when insufficient_privilege then x_closed := x_closed + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.casual_staff_pay limit 1; exception when insufficient_privilege then x_closed := x_closed + 1; end;
+      execute 'reset role';
+      select count(*) into x_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public'
+         and p.proname in ('xero_mapping', 'save_xero_settings', 'staff_pay', 'save_staff_pay', 'mark_staff_pay', 'xero_rows')
+         and has_function_privilege('anon', p.oid, 'execute');
+      r3700 := case when x_closed = 3 and x_n = 0 then 'PASS' else 'FAIL (closed doors '||x_closed||' of 3; open to a stranger '||x_n||')' end;
+
+      -- 3701: the switch off. Nothing answers, nothing is saved — the owner included.
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'xero_export';
+      x_today := (now() at time zone 'Australia/Sydney')::date;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      x_ok := public.xero_mapping(ACAD_A) is null and public.staff_pay(ACAD_A) is null;
+      begin perform public.save_xero_settings(ACAD_A, '{"kinds":{}}'::jsonb); exception when insufficient_privilege then x_refused := x_refused + 1; end;
+      begin perform public.save_staff_pay(ACAD_A, null, jsonb_build_object('person_name','RLS Casual','worked_on',x_today,'quantity',2,'rate_cents',3000)); exception when insufficient_privilege then x_refused := x_refused + 1; end;
+      begin perform public.xero_rows(ACAD_A, x_today - 7, x_today); exception when insufficient_privilege then x_refused := x_refused + 1; end;
+      execute 'reset role';
+      r3701 := case when x_ok and x_refused = 3 then 'PASS' else 'FAIL (reads null '||coalesce(x_ok::text,'null')||', refusals '||x_refused||' of 3)' end;
+
+      -- The switch on; a fee raised today, paid by Leo's parent, part refunded; a casual-staff record.
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'xero_export') on conflict do nothing;
+      insert into public.payment_requests (academy_id, team_id, title, amount_cents, per_player, created_by)
+      values (ACAD_A, '00000000-0000-0000-0000-0000000d0008', 'RLS xero levy', 5000, true, COACH) returning id into x_fee;
+      insert into public.payments (academy_id, request_id, profile_id, player_id, amount_cents, card_fee_cents, currency, status, instalment_seq, paid_at, stripe_payment_intent)
+      values (ACAD_A, x_fee, PARENT, LEO, 5000, 115, 'aud', 'paid', 1, now(), 'pi_rls_probe') returning id into x_pay;
+
+      -- 3702: the money role only. A parent and another club are refused everything and read nothing.
+      x_refused := 0;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      x_ok := public.xero_mapping(ACAD_A) is null and public.staff_pay(ACAD_A) is null;
+      begin perform public.xero_rows(ACAD_A, x_today - 7, x_today); exception when insufficient_privilege then x_refused := x_refused + 1; end;
+      begin perform public.save_xero_settings(ACAD_A, '{"kinds":{}}'::jsonb); exception when insufficient_privilege then x_refused := x_refused + 1; end;
+      begin perform public.save_staff_pay(ACAD_A, null, jsonb_build_object('person_name','A parent''s record','worked_on',x_today,'quantity',1,'rate_cents',100)); exception when insufficient_privilege then x_refused := x_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      x_ok := x_ok and public.xero_mapping(ACAD_A) is null;
+      begin perform public.xero_rows(ACAD_A, x_today - 7, x_today); exception when insufficient_privilege then x_refused := x_refused + 1; end;
+      begin perform public.save_staff_pay(ACAD_A, null, jsonb_build_object('person_name','Another club''s record','worked_on',x_today,'quantity',1,'rate_cents',100)); exception when insufficient_privilege then x_refused := x_refused + 1; end;
+      execute 'reset role';
+      r3702 := case when x_ok and x_refused = 5 and not exists (select 1 from public.casual_staff_pay where academy_id = ACAD_A and person_name like '%record') then 'PASS'
+                    else 'FAIL (reads null '||coalesce(x_ok::text,'null')||', refusals '||x_refused||' of 5)' end;
+
+      -- 3703: the owner maps, records and reads. A bad account code is refused; the amount is the database's sum;
+      -- the rows hold the fee, the payment, its card fee and the staff record — and no date of birth or phone.
+      x_refused := 0;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.save_xero_settings(ACAD_A, '{"kinds":{"team_fee":{"account":"not a code!","tax":"GST Free Income"}}}'::jsonb); exception when others then x_refused := x_refused + 1; end;
+      begin perform public.save_xero_settings(ACAD_A, '{"kinds":{"team_fee":{"account":"200","tax":"Made up"}}}'::jsonb); exception when others then x_refused := x_refused + 1; end;
+      perform public.save_xero_settings(ACAD_A, '{"tracking_name":"Team","kinds":{"team_fee":{"account":"200","tax":"GST Free Income","tracking":"team"}}}'::jsonb);
+      x_staff := public.save_staff_pay(ACAD_A, null, jsonb_build_object('person_name','RLS Casual','worked_on',x_today,'unit','hours','quantity',2.5,'rate_cents',3050,'amount_cents',1));
+      x_j := public.xero_mapping(ACAD_A);
+      x_rows := public.xero_rows(ACAD_A, x_today - 1, x_today);
+      execute 'reset role';
+      x_ok := x_refused = 2
+              and x_j->'mapping'->'kinds'->'team_fee'->>'account' = '200'
+              and (select amount_cents from public.casual_staff_pay where id = x_staff) = 7625
+              and exists (select 1 from jsonb_array_elements(x_rows->'fees') f where f->>'kind' = 'team_fee' and f->>'description' like 'RLS xero levy — %' and (f->>'amount_cents')::int > 0)
+              and exists (select 1 from jsonb_array_elements(x_rows->'bank') bk where bk->>'reference' = 'pi_rls_probe' and (bk->>'amount_cents')::int = 5000 and bk->>'kind' = 'team_fee')
+              and exists (select 1 from jsonb_array_elements(x_rows->'bank') bk where bk->>'kind' = 'card_fee' and (bk->>'amount_cents')::int = 115)
+              and exists (select 1 from jsonb_array_elements(x_rows->'bills') bk where bk->>'kind' = 'staff_pay' and bk->>'contact' = 'RLS Casual' and (bk->>'amount_cents')::int = 7625)
+              and x_rows::text !~ '20[01][0-9]-[0-9]{2}-[0-9]{2}T'
+              and not exists (select 1 from public.players pl where pl.academy_id = ACAD_A and pl.dob is not null and x_rows::text like '%'||pl.dob::text||'%' and pl.dob < current_date - 400)
+              and not exists (select 1 from public.profiles pr where pr.phone is not null and length(pr.phone::text) > 8 and x_rows::text like '%'||pr.phone::text||'%');
+      r3703 := case when x_ok then 'PASS' else 'FAIL (bad mappings refused '||x_refused||' of 2; '||left(coalesce(x_rows::text,'null'), 260)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3703 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r3700 := coalesce(r3700, 'FAIL (not reached)'); r3701 := coalesce(r3701, 'FAIL (not reached)'); r3702 := coalesce(r3702, 'FAIL (not reached)'); r3703 := coalesce(r3703, 'FAIL (not reached)');
+    insert into rls_results values (3700,'the Xero mapping and the casual-staff pay record are closed to every browser, and a stranger can call none of their functions (0370)', r3700);
+    insert into rls_results values (3701,'without the xero_export switch nothing answers and nothing is saved, the owner included (0370)', r3701);
+    insert into rls_results values (3702,'only the money role maps, records casual-staff pay and reads the rows; a parent and another club are refused and nothing is written by trying (0370)', r3702);
+    insert into rls_results values (3703,'the rows hold the fee, the payment with its card fee apart and the staff record with the database''s own sum; a bad account code or tax type is refused; no date of birth or phone is in them (0370)', r3703);
+  end;
+
+  -- hiro item 12 (0373): the committee's compliance dashboard. Everything here is rolled back.
+  declare
+    r3730 text; r3731 text; r3732 text; r3733 text;
+    c_n integer; c_closed integer := 0; c_refused integer := 0; c_j jsonb; c_x jsonb; c_ok boolean; c_r jsonb; c_r2 jsonb; c_q integer; c_board integer; c_board2 integer;
+  begin
+    begin
+      -- 3730: the reminder log is closed; nothing for a stranger.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.compliance_reminders limit 1; exception when insufficient_privilege then c_closed := c_closed + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.compliance_reminders limit 1; exception when insufficient_privilege then c_closed := c_closed + 1; end;
+      execute 'reset role';
+      select count(*) into c_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public'
+         and p.proname in ('compliance_dashboard', 'compliance_remind', 'compliance_remind_all', 'compliance_export')
+         and has_function_privilege('anon', p.oid, 'execute');
+      r3730 := case when c_closed = 2 and c_n = 0 then 'PASS' else 'FAIL (closed doors '||c_closed||' of 2; open to a stranger '||c_n||')' end;
+
+      -- 3731: the switch off. No dashboard, no reminder, no export — and the Checks screen answers exactly as it did.
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'compliance';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into c_board from public.clearance_board(ACAD_A);
+      c_ok := public.compliance_dashboard(ACAD_A) is null;
+      begin perform public.compliance_remind(ACAD_A, MARCUS); exception when insufficient_privilege then c_refused := c_refused + 1; end;
+      begin perform public.compliance_remind_all(ACAD_A); exception when insufficient_privilege then c_refused := c_refused + 1; end;
+      begin perform public.compliance_export(ACAD_A); exception when insufficient_privilege then c_refused := c_refused + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'compliance') on conflict do nothing;
+      execute 'set local role authenticated';
+      select count(*) into c_board2 from public.clearance_board(ACAD_A);
+      execute 'reset role';
+      r3731 := case when c_ok and c_refused = 3 and c_board > 0 and c_board = c_board2 then 'PASS'
+                    else 'FAIL (dashboard null '||coalesce(c_ok::text,'null')||', refusals '||c_refused||' of 3, the Checks board '||c_board||' then '||c_board2||')' end;
+
+      -- 3732: the committee only. A parent and another club see nothing, remind nobody, export nothing.
+      c_refused := 0;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      c_ok := public.compliance_dashboard(ACAD_A) is null;
+      begin perform public.compliance_remind(ACAD_A, MARCUS); exception when insufficient_privilege then c_refused := c_refused + 1; end;
+      begin perform public.compliance_export(ACAD_A); exception when insufficient_privilege then c_refused := c_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      c_ok := c_ok and public.compliance_dashboard(ACAD_A) is null;
+      begin perform public.compliance_remind_all(ACAD_A); exception when insufficient_privilege then c_refused := c_refused + 1; end;
+      begin perform public.compliance_export(ACAD_A); exception when insufficient_privilege then c_refused := c_refused + 1; end;
+      execute 'reset role';
+      r3732 := case when c_ok and c_refused = 4 and not exists (select 1 from public.compliance_reminders where academy_id = ACAD_A) then 'PASS'
+                    else 'FAIL (reads null '||coalesce(c_ok::text,'null')||', refusals '||c_refused||' of 4)' end;
+
+      -- 3733: the owner's dashboard. Marcus coaches with no check on file: missing. One reminder to HIM through the
+      -- existing queue, recorded; a second the same day is not sent; the dashboard carries no check's number, the export does.
+      delete from public.staff_clearances where academy_id = ACAD_A and profile_id = MARCUS;
+      insert into public.staff_clearances (academy_id, profile_id, kind, number, outcome, expires_on, verified_by)
+      values (ACAD_A, COACH, 'wwcc', 'WWC7777777E', 'cleared', current_date + 20, COACH)
+      on conflict (academy_id, profile_id) do update set number = excluded.number, outcome = excluded.outcome, expires_on = excluded.expires_on;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      c_j := public.compliance_dashboard(ACAD_A);
+      c_r := public.compliance_remind(ACAD_A, MARCUS);
+      c_r2 := public.compliance_remind(ACAD_A, MARCUS);
+      c_x := public.compliance_export(ACAD_A);
+      execute 'reset role';
+      select count(*) into c_q from public.notification_queue nq
+       where nq.academy_id = ACAD_A and nq.profile_id = MARCUS and nq.kind = 'wwcc_expiring' and nq.payload->>'reminder' = 'true' and nq.created_at > now() - interval '1 minute';
+      c_ok := exists (select 1 from jsonb_array_elements(c_j->'people') p where p->>'profile_id' = MARCUS::text and p->'wwcc'->>'state' = 'missing' and p->'roles' ? 'Coach')
+              and exists (select 1 from jsonb_array_elements(c_j->'people') p where p->>'profile_id' = COACH::text and p->'wwcc'->>'state' = 'expiring_30')
+              and (c_j->'wwcc'->>'missing')::int >= 1
+              and c_j::text not like '%WWC7777777E%'
+              and c_x::text like '%WWC7777777E%'
+              and c_r->>'result' = 'sent' and c_r2->>'result' = 'today' and c_q = 1
+              and (select count(*) from public.compliance_reminders where academy_id = ACAD_A and profile_id = MARCUS and what = 'wwcc' and sent_by = COACH) = 1;
+      r3733 := case when c_ok then 'PASS'
+                    else 'FAIL (first '||coalesce(c_r::text,'null')||', second '||coalesce(c_r2::text,'null')||', queued '||c_q||'; '||left(coalesce(c_j->'wwcc','null')::text, 160)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3733 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r3730 := coalesce(r3730, 'FAIL (not reached)'); r3731 := coalesce(r3731, 'FAIL (not reached)'); r3732 := coalesce(r3732, 'FAIL (not reached)'); r3733 := coalesce(r3733, 'FAIL (not reached)');
+    insert into rls_results values (3730,'the compliance reminder log is closed to every browser and a stranger can call none of the dashboard''s functions (0373)', r3730);
+    insert into rls_results values (3731,'without the compliance switch there is no dashboard, reminder or export, and the Checks screen answers exactly as it did — safeguarding is never behind a switch (0373)', r3731);
+    insert into rls_results values (3732,'only the committee opens the compliance dashboard; a parent and another club see nothing, remind nobody and export nothing (0373)', r3732);
+    insert into rls_results values (3733,'a coach with no check is missing and one expiring in 20 days is flagged; a reminder goes to the person through the existing queue once a day and is recorded; a check''s number is in the export and never on the dashboard (0373)', r3733);
+  end;
+
+  -- hiro item 13 (0376): the rollover wizard. Everything here is rolled back.
+  declare
+    r3760 text; r3761 text; r3762 text; r3763 text;
+    w_n integer; w_closed integer := 0; w_refused integer := 0; w_j jsonb; w_plan jsonb; w_res jsonb; w_un jsonb; w_ok boolean; w_ok2 boolean;
+    w_before jsonb; w_after jsonb; w_active integer; w_from text; w_new uuid; w_block text; w_told integer;
+  begin
+    begin
+      -- 3760: the record is closed; nothing for a stranger.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.season_rollovers limit 1; exception when insufficient_privilege then w_closed := w_closed + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.season_rollovers limit 1; exception when insufficient_privilege then w_closed := w_closed + 1; end;
+      execute 'reset role';
+      select count(*) into w_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public' and p.proname in ('rollover_wizard', 'confirm_rollover', 'undo_rollover') and has_function_privilege('anon', p.oid, 'execute');
+      r3760 := case when w_closed = 2 and w_n = 0 then 'PASS' else 'FAIL (closed doors '||w_closed||' of 2; open to a stranger '||w_n||')' end;
+
+      -- 3761: the switch off: no proposal, no confirm. Then on: a parent, a coach's own club role aside, and another club get nothing.
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'rollover_wizard';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      w_ok := public.rollover_wizard(ACAD_A) is null;
+      begin perform public.confirm_rollover(ACAD_A, '2026', '2027', '{"squads":[],"players":{}}'::jsonb); exception when insufficient_privilege then w_refused := w_refused + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'rollover_wizard') on conflict do nothing;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      w_ok := w_ok and public.rollover_wizard(ACAD_A) is null;
+      begin perform public.confirm_rollover(ACAD_A, '2026', '2027', '{"squads":[],"players":{}}'::jsonb); exception when insufficient_privilege then w_refused := w_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      w_ok := w_ok and public.rollover_wizard(ACAD_A) is null;
+      begin perform public.confirm_rollover(ACAD_A, '2026', '2027', '{"squads":[],"players":{}}'::jsonb); exception when insufficient_privilege then w_refused := w_refused + 1; end;
+      execute 'reset role';
+      r3761 := case when w_ok and w_refused = 3 then 'PASS' else 'FAIL (reads null '||coalesce(w_ok::text,'null')||', refusals '||w_refused||' of 3)' end;
+
+      -- 3762: the owner's proposal covers every child on an active squad, each with a destination and a reason;
+      -- one confirm moves them all, ends the old season, tells each family once and names no child.
+      select coalesce(jsonb_object_agg(pl.id, pl.team_id), '{}'::jsonb) into w_before
+        from public.players pl join public.teams t on t.id = pl.team_id where t.academy_id = ACAD_A and t.status = 'active';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      w_j := public.rollover_wizard(ACAD_A);
+      execute 'reset role';
+      w_from := w_j->>'from';
+      select count(*) into w_active from public.players pl join public.teams t on t.id = pl.team_id
+       where t.academy_id = ACAD_A and t.season = w_from and t.status = 'active';
+      w_ok := jsonb_array_length(w_j->'players') = w_active and w_active > 0
+              and not exists (select 1 from jsonb_array_elements(w_j->'players') p where coalesce(p->>'to_key','') = '' or coalesce(p->>'reason','') = '')
+              and jsonb_array_length(w_j->'squads') = (select count(*) from public.teams t where t.academy_id = ACAD_A and t.season = w_from and t.status = 'active');
+      w_plan := jsonb_build_object(
+        'squads', (select jsonb_agg(jsonb_build_object('key', s->>'key', 'from', s->'from', 'name', s->>'name', 'age_group', s->>'age_group', 'capacity', s->'capacity')) from jsonb_array_elements(w_j->'squads') s),
+        'players', (select jsonb_object_agg(p->>'id', p->>'to_key') from jsonb_array_elements(w_j->'players') p),
+        'intake', '[]'::jsonb);
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      w_res := public.confirm_rollover(ACAD_A, w_from, w_j->>'to', w_plan);
+      execute 'reset role';
+      select count(*) into w_told from public.notification_queue nq
+       where nq.academy_id = ACAD_A and nq.kind = 'team_published' and nq.payload->>'rollover' = 'true' and nq.created_at > now() - interval '1 minute';
+      w_ok2 := (w_res->>'players')::int = w_active and (w_res->>'teams')::int = jsonb_array_length(w_j->'squads')
+               and not exists (select 1 from public.teams t where t.academy_id = ACAD_A and t.season = w_from and t.status = 'active')
+               and (w_res->>'families_told')::int = w_told and w_told > 0
+               and (select count(*) from (select nq.profile_id from public.notification_queue nq
+                                           where nq.academy_id = ACAD_A and nq.kind = 'team_published' and nq.payload->>'rollover' = 'true'
+                                             and nq.created_at > now() - interval '1 minute' group by nq.profile_id having count(*) > 1) d) = 0
+               and not exists (select 1 from public.notification_queue nq join public.players pl on pl.academy_id = ACAD_A
+                                where nq.academy_id = ACAD_A and nq.payload->>'rollover' = 'true' and nq.created_at > now() - interval '1 minute'
+                                  and (nq.title || ' ' || nq.body) like '%' || pl.full_name || '%');
+      r3762 := case when w_ok and w_ok2 then 'PASS'
+                    else 'FAIL (proposal whole '||coalesce(w_ok::text,'null')||'; confirmed '||coalesce(w_ok2::text,'null')||': '||left(coalesce(w_res::text,'null'), 200)||', told '||w_told||')' end;
+
+      -- 3763: undo puts every child back and removes the new squads; once the new season's first event has
+      -- started (or a family has registered) it refuses, in a sentence.
+      select (s->>'id')::uuid into w_new from jsonb_array_elements(w_res->'squads') s limit 1;
+      insert into public.events (academy_id, team_id, title, type, starts_at) values (ACAD_A, w_new, 'RLS rollover probe', 'training', now() - interval '1 hour');
+      w_block := app_private.rollover_blocked((w_res->>'rollover_id')::uuid);
+      w_ok := w_block like 'The new season has started%';
+      w_refused := 0;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.undo_rollover((w_res->>'rollover_id')::uuid); exception when others then w_refused := w_refused + 1; end;
+      execute 'reset role';
+      delete from public.events where title = 'RLS rollover probe';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.undo_rollover((w_res->>'rollover_id')::uuid); exception when insufficient_privilege then w_refused := w_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      w_un := public.undo_rollover((w_res->>'rollover_id')::uuid);
+      execute 'reset role';
+      select coalesce(jsonb_object_agg(pl.id, pl.team_id), '{}'::jsonb) into w_after
+        from public.players pl join public.teams t on t.id = pl.team_id where t.academy_id = ACAD_A and t.status = 'active';
+      r3763 := case when w_ok and w_refused = 2 and w_after = w_before and (w_un->>'players_back')::int = w_active
+                         and not exists (select 1 from public.teams t where t.academy_id = ACAD_A and t.season = w_j->>'to')
+                         and exists (select 1 from public.season_rollovers where id = (w_res->>'rollover_id')::uuid and undone_at is not null) then 'PASS'
+                    else 'FAIL (blocked after an event '||coalesce(w_ok::text,'null')||' ['||coalesce(w_block,'null')||']; refusals '||w_refused||' of 2; back as before '||(w_after = w_before)||'; '||coalesce(w_un::text,'null')||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3763 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r3760 := coalesce(r3760, 'FAIL (not reached)'); r3761 := coalesce(r3761, 'FAIL (not reached)'); r3762 := coalesce(r3762, 'FAIL (not reached)'); r3763 := coalesce(r3763, 'FAIL (not reached)');
+    insert into rls_results values (3760,'the record of a rollover is closed to every browser and a stranger can call none of the wizard''s functions (0376)', r3760);
+    insert into rls_results values (3761,'without the rollover_wizard switch nothing is proposed or confirmed; with it, only the club''s owners and admins — never a parent or another club (0376)', r3761);
+    insert into rls_results values (3762,'the proposal places every child on an active squad with a reason; one confirm moves them all, ends the old season and tells each family once in a notification that names no child (0376)', r3762);
+    insert into rls_results values (3763,'an undo puts every child back and removes the new squads; after the new season''s first event has started it is refused in a sentence, and a parent can never undo (0376)', r3763);
+  end;
+
+  -- hiro item 15 (0382): the squad-wide view. Everything here is rolled back.
+  declare
+    r3820 text; r3821 text; r3822 text;
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    U8T constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    q_j jsonb; q_c jsonb; q_row jsonb; q_crow jsonb; q_ok boolean; q_n integer; q_leo text;
+  begin
+    begin
+      select count(*) into q_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public' and p.proname = 'squad_view' and has_function_privilege('anon', p.oid, 'execute');
+      -- 3820: off, nothing — the owner included. On: a parent and another club still get nothing.
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'squad_view';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      q_ok := public.squad_view(ACAD_A) is null;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'squad_view') on conflict do nothing;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      q_ok := q_ok and public.squad_view(ACAD_A) is null;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      q_ok := q_ok and public.squad_view(ACAD_A) is null;
+      execute 'reset role';
+      r3820 := case when q_ok and q_n = 0 then 'PASS' else 'FAIL (nothing for the wrong people '||coalesce(q_ok::text,'null')||'; open to a stranger '||q_n||')' end;
+
+      -- Leo is suspended for two games and stood down after a head knock.
+      select full_name into q_leo from public.players where id = LEO;
+      insert into public.suspensions (competition_id, player_id, academy_id, reason, games, served, status)
+      values (v_comp, LEO, ACAD_A, 'RLS probe red card', 2, 0, 'active');
+      insert into public.player_concussions (academy_id, player_id, occurred_on, status, recorded_by)
+      values (ACAD_A, LEO, current_date, 'active', COACH);
+
+      -- 3821: the owner's row for the U8s: the roster is the squad's own count, the suspension and the stand-down with the name.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      q_j := public.squad_view(ACAD_A);
+      execute 'reset role';
+      select t into q_row from jsonb_array_elements(q_j->'teams') t where t->>'id' = U8T::text;
+      r3821 := case when (q_j->>'names')::boolean
+                         and jsonb_array_length(q_j->'teams') = (select count(*) from public.teams where academy_id = ACAD_A and status = 'active')
+                         and (q_row->>'roster')::int = (select count(*) from public.players where team_id = U8T)
+                         and (q_row->>'suspended')::int = 1 and q_row->'suspended_names'->0->>'name' = q_leo and (q_row->'suspended_names'->0->>'games_left')::int = 2
+                         and (q_row->>'stood_down')::int = 1 and q_row->'stood_down_names'->0->>'name' = q_leo
+                         and (q_row->'attendance'->>'rate' is null or (q_row->'attendance'->>'rate')::int between 0 and 100) then 'PASS'
+                    else 'FAIL ('||left(coalesce(q_row::text,'null'), 300)||')' end;
+
+      -- 3822: a coordinator who is not staff opens the view and gets the COUNTS — no suspended or stood-down child's name.
+      insert into public.club_roles (academy_id, profile_id, role, scope_kind, age_group, granted_by)
+      values (ACAD_A, PARENT, 'coordinator', 'age_group', 'U8', COACH);
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      q_c := public.squad_view(ACAD_A);
+      execute 'reset role';
+      select t into q_crow from jsonb_array_elements(q_c->'teams') t where t->>'id' = U8T::text;
+      r3822 := case when q_c is not null and not (q_c->>'names')::boolean
+                         and (q_crow->>'suspended')::int = 1 and (q_crow->>'stood_down')::int = 1
+                         and jsonb_typeof(q_crow->'suspended_names') = 'null' and jsonb_typeof(q_crow->'stood_down_names') = 'null'
+                         and q_c::text not like '%RLS probe red card%' then 'PASS'
+                    else 'FAIL ('||left(coalesce(q_crow::text,'null'), 300)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3822 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r3820 := coalesce(r3820, 'FAIL (not reached)'); r3821 := coalesce(r3821, 'FAIL (not reached)'); r3822 := coalesce(r3822, 'FAIL (not reached)');
+    insert into rls_results values (3820,'the squad-wide view answers nothing without its switch, and never to a parent, another club or a stranger (0382)', r3820);
+    insert into rls_results values (3821,'the owner''s view has a row for every active squad: the roster''s own count, attendance as a rate or nothing, and who is suspended or stood down by name (0382)', r3821);
+    insert into rls_results values (3822,'a coordinator who is not staff sees how many are suspended or stood down and no child''s name or reason (0382)', r3822);
+  end;
+
+  -- hiro item 16 (0385): season analysis. Everything here is rolled back.
+  declare
+    r3850 text; r3851 text; r3852 text;
+    U8T constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    a_j jsonb; a_ok boolean; a_n integer; a_closed integer := 0; a_refused integer := 0;
+    a_comp uuid; a_a uuid; a_b uuid; a_c uuid; a_d uuid; a_o1 jsonb; a_o2a jsonb; a_o2b jsonb; a_o1c jsonb; a_end_a jsonb; a_end_b jsonb; a_left integer;
+  begin
+    begin
+      -- 3850: nothing without the switch; never for a parent, another club or a stranger; the rewrite log is closed.
+      select count(*) into a_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public' and p.proname in ('season_analysis', 'season_ai_take') and has_function_privilege('anon', p.oid, 'execute');
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'season_analysis';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      a_ok := public.season_analysis(ACAD_A) is null;
+      begin perform public.season_ai_take(ACAD_A); exception when insufficient_privilege then a_refused := a_refused + 1; end;
+      begin perform 1 from public.season_ai_rewrites limit 1; exception when insufficient_privilege then a_closed := a_closed + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'season_analysis') on conflict do nothing;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      a_ok := a_ok and public.season_analysis(ACAD_A) is null;
+      begin perform public.season_ai_take(ACAD_A); exception when insufficient_privilege then a_refused := a_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      a_ok := a_ok and public.season_analysis(ACAD_A) is null;
+      begin perform public.season_ai_take(ACAD_A); exception when insufficient_privilege then a_refused := a_refused + 1; end;
+      execute 'reset role';
+      r3850 := case when a_ok and a_refused = 3 and a_closed = 1 and a_n = 0 then 'PASS'
+                    else 'FAIL (nothing for the wrong people '||coalesce(a_ok::text,'null')||', refusals '||a_refused||' of 3, log closed '||a_closed||', open to a stranger '||a_n||')' end;
+
+      -- 3851: the owner's numbers: a row a squad, the roster's own count, and no person's name anywhere in the answer.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      a_j := public.season_analysis(ACAD_A);
+      a_left := public.season_ai_take(ACAD_A);
+      execute 'reset role';
+      r3851 := case when jsonb_array_length(a_j->'teams') = (select count(*) from public.teams where academy_id = ACAD_A and status = 'active')
+                         and (select (t->>'roster')::int from jsonb_array_elements(a_j->'teams') t where t->>'id' = U8T::text) = (select count(*) from public.players where team_id = U8T)
+                         and not exists (select 1 from public.players pl where pl.academy_id = ACAD_A and length(pl.full_name) > 5 and a_j::text like '%'||pl.full_name||'%')
+                         and not exists (select 1 from public.academy_members am join public.profiles pr on pr.id = am.profile_id
+                                          where am.academy_id = ACAD_A and length(pr.full_name) > 5 and a_j::text like '%'||pr.full_name||'%')
+                         and a_left = 4 and (select count(*) from public.season_ai_rewrites where academy_id = ACAD_A) = 1 then 'PASS'
+                    else 'FAIL ('||left(coalesce(a_j::text,'null'), 240)||'; rewrites left '||coalesce(a_left::text,'null')||')' end;
+
+      -- 3852: the outlook is arithmetic. Four teams, a win is 3. C has won all three of its games (9); A, B and D
+      -- have 0 with two games each still to play.
+      insert into public.competitions (organiser_id, name, type, season, status, mode, visibility, created_by)
+      values (ACAD_A, 'RLS outlook cup', 'season', '2099', 'active', 'managed', 'participants', COACH) returning id into a_comp;
+      insert into public.competition_entries (competition_id, academy_id, team_id, display_name, division) values (a_comp, ACAD_A, U8T, 'RLS A', 'RLS') returning id into a_a;
+      insert into public.competition_entries (competition_id, display_name, division) values (a_comp, 'RLS B', 'RLS') returning id into a_b;
+      insert into public.competition_entries (competition_id, display_name, division) values (a_comp, 'RLS C', 'RLS') returning id into a_c;
+      insert into public.competition_entries (competition_id, display_name, division) values (a_comp, 'RLS D', 'RLS') returning id into a_d;
+      insert into public.fixtures (competition_id, division, round, home_entry_id, away_entry_id, starts_at, status, home_score, away_score, stage) values
+        (a_comp, 'RLS', 'R1', a_c, a_a, now() - interval '3 days', 'final', 2, 0, 'group'),
+        (a_comp, 'RLS', 'R2', a_c, a_b, now() - interval '2 days', 'final', 1, 0, 'group'),
+        (a_comp, 'RLS', 'R3', a_c, a_d, now() - interval '1 day', 'final', 3, 1, 'group');
+      insert into public.fixtures (competition_id, division, round, home_entry_id, away_entry_id, starts_at, status, stage) values
+        (a_comp, 'RLS', 'R4', a_a, a_b, now() + interval '1 day', 'scheduled', 'group'),
+        (a_comp, 'RLS', 'R5', a_a, a_d, now() + interval '2 days', 'scheduled', 'group'),
+        (a_comp, 'RLS', 'R6', a_b, a_d, now() + interval '3 days', 'scheduled', 'group');
+      a_o1c := app_private.finals_outlook(a_comp, 'RLS', a_c, 1);   -- one place: nobody can reach 9
+      a_o1  := app_private.finals_outlook(a_comp, 'RLS', a_a, 1);   -- one place: A's best is 6, C already has 9
+      a_o2a := app_private.finals_outlook(a_comp, 'RLS', a_a, 2);   -- two places: A is 3rd on goal difference, level on points with 2nd
+      a_o2b := app_private.finals_outlook(a_comp, 'RLS', a_b, 2);   -- two places: B is 2nd on goal difference, catchable
+      update public.fixtures set status = 'final', home_score = 1, away_score = 0 where competition_id = a_comp and status = 'scheduled';
+      a_end_a := app_private.finals_outlook(a_comp, 'RLS', a_a, 2); -- A won both: 6, 2nd
+      a_end_b := app_private.finals_outlook(a_comp, 'RLS', a_b, 2); -- B won one: 3, 3rd
+      r3852 := case when a_o1c->>'state' = 'made' and a_o1->>'state' = 'cannot' and (a_o1->>'best_possible')::int = 6
+                         and a_o2b->>'state' = 'in_place' and (a_o2b->>'games_left')::int = 2 and a_o2b->>'places_from' = 'assumed'
+                         and a_o2a->>'state' = 'can' and (a_o2a->>'needs_wins')::int = 0
+                         and a_end_a->>'state' = 'made' and (a_end_a->>'points')::int = 6 and (a_end_a->>'season_over')::boolean
+                         and a_end_b->>'state' = 'missed' then 'PASS'
+                    else 'FAIL (leader '||coalesce(a_o1c->>'state','null')||', A with one place '||coalesce(a_o1->>'state','null')||', A with two '||coalesce(a_o2a->>'state','null')
+                         ||', B with two '||coalesce(a_o2b::text,'null')||', at the end A '||coalesce(a_end_a->>'state','null')||' B '||coalesce(a_end_b->>'state','null')||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3852 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r3850 := coalesce(r3850, 'FAIL (not reached)'); r3851 := coalesce(r3851, 'FAIL (not reached)'); r3852 := coalesce(r3852, 'FAIL (not reached)');
+    insert into rls_results values (3850,'the season analysis answers nothing without its switch and never to a parent, another club or a stranger; the AI-rewrite count is closed to browsers and taken only by the committee (0385)', r3850);
+    insert into rls_results values (3851,'the committee''s season analysis has a row for every active squad from real counts and holds no child''s or adult''s name; an AI rewrite is counted by the database (0385)', r3851);
+    insert into rls_results values (3852,'the finals outlook is arithmetic: made when it cannot be caught, cannot when enough teams are already out of reach, in a place or still able otherwise, and final once every game is played (0385)', r3852);
+  end;
+
+  -- hiro item 36 (0486–0487): the club website. Everything here is rolled back.
+  declare
+    r4860 text; r4861 text; r4862 text; r4863 text;
+    s_n integer; s_n2 integer; s_closed integer := 0; s_refused integer := 0; s_ok boolean; s_ok2 boolean; s_j jsonb; s_all text;
+    s_post uuid; s_post2 uuid; s_dom uuid; s_img text;
+  begin
+    begin
+      -- 4860: three closed tables; a stranger may call the five public reads and nothing else of it; the DNS verdict is the server's alone.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.club_site_settings limit 1; exception when insufficient_privilege then s_closed := s_closed + 1; end;
+      begin perform 1 from public.club_news limit 1; exception when insufficient_privilege then s_closed := s_closed + 1; end;
+      begin perform 1 from public.club_domains limit 1; exception when insufficient_privilege then s_closed := s_closed + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.club_news limit 1; exception when insufficient_privilege then s_closed := s_closed + 1; end;
+      begin perform 1 from public.club_domains limit 1; exception when insufficient_privilege then s_closed := s_closed + 1; end;
+      execute 'reset role';
+      select count(*) into s_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public'
+         and ((p.proname in ('club_site_admin', 'save_club_site', 'save_club_news', 'publish_club_news', 'club_news_feed', 'add_club_domain', 'remove_club_domain', 'record_club_domain_check')
+               and has_function_privilege('anon', p.oid, 'execute'))
+           or (p.proname = 'record_club_domain_check' and has_function_privilege('authenticated', p.oid, 'execute')));
+      select count(*) into s_n2 from app_private.anon_callable
+       where proname in ('public_club_site', 'public_club_fixtures', 'public_club_ladders', 'public_club_news', 'public_club_by_domain');
+      r4860 := case when s_closed = 5 and s_n = 0 and s_n2 = 5 then 'PASS'
+                    else 'FAIL (closed doors '||s_closed||' of 5; open to the wrong caller '||s_n||'; listed for strangers '||s_n2||' of 5)' end;
+
+      -- 4861: the switch off. A stranger is told nothing new — even of a club with a verified domain and a published
+      -- post — the front door answers as it did, and the club's own people cannot write.
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'club_site';
+      insert into public.club_news (academy_id, title, body, published_at) values (ACAD_A, 'RLS probe post', 'A post from before the switch.', now());
+      insert into public.club_domains (academy_id, domain, verified_at) values (ACAD_A, 'rls-probe.example.org', now());
+      execute 'set local role anon';
+      s_ok := public.public_club_site('demo-academy') is null and public.public_club_fixtures('demo-academy') is null
+              and public.public_club_ladders('demo-academy') is null and public.public_club_news('demo-academy') is null
+              and public.public_club_by_domain('rls-probe.example.org') is null and public.public_club_live_today('demo-academy') is null
+              and public.public_academy('demo-academy') is not null;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      s_ok := s_ok and public.club_site_admin(ACAD_A) is null and public.club_news_feed(ACAD_A) is null;
+      begin perform public.save_club_site(ACAD_A, 'A line', 'About us', false); exception when insufficient_privilege then s_refused := s_refused + 1; end;
+      begin perform public.save_club_news(ACAD_A, null, '{"title":"Off","body":"Written with the switch off."}'::jsonb); exception when insufficient_privilege then s_refused := s_refused + 1; end;
+      begin perform public.add_club_domain(ACAD_A, 'www.rls-probe.example.org'); exception when insufficient_privilege then s_refused := s_refused + 1; end;
+      execute 'reset role';
+      r4861 := case when s_ok and s_refused = 3 then 'PASS' else 'FAIL (nothing answered '||coalesce(s_ok::text,'null')||', writes refused '||s_refused||' of 3)' end;
+
+      -- 4862: on. Only the people who run the club write; contact details are refused; a picture nobody vouched
+      -- for cannot be published — by the function or by the table; a post comes down in one call.
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'club_site') on conflict do nothing;
+      s_refused := 0;
+      s_img := 'https://example.supabase.co/storage/v1/object/public/club-news/' || ACAD_A::text || '/news-1.jpg';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.save_club_site(ACAD_A, 'A parent''s line', null, true); exception when insufficient_privilege then s_refused := s_refused + 1; end;
+      begin perform public.save_club_news(ACAD_A, null, '{"title":"A parent''s post","body":"Not theirs to write."}'::jsonb); exception when insufficient_privilege then s_refused := s_refused + 1; end;
+      begin perform public.publish_club_news((select id from public.club_news where title = 'RLS probe post'), false); exception when insufficient_privilege then s_refused := s_refused + 1; end;
+      s_ok := public.club_site_admin(ACAD_A) is null;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.save_club_news(ACAD_A, null, '{"title":"Another club''s post","body":"Not theirs either."}'::jsonb); exception when insufficient_privilege then s_refused := s_refused + 1; end;
+      begin perform public.add_club_domain(ACAD_A, 'www.another-clubs.example.org'); exception when insufficient_privilege then s_refused := s_refused + 1; end;
+      s_ok := s_ok and public.club_site_admin(ACAD_A) is null and public.club_news_feed(ACAD_A) is null;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.save_club_site(ACAD_A, null, 'Ring the secretary on 0412 345 678.', false); exception when others then s_refused := s_refused + 1; end;
+      begin perform public.save_club_site(ACAD_A, null, 'Write to secretary@example.org to join.', false); exception when others then s_refused := s_refused + 1; end;
+      begin perform public.save_club_news(ACAD_A, null, '{"title":"Presentation night","body":"RSVP to coach@example.org"}'::jsonb); exception when others then s_refused := s_refused + 1; end;
+      perform public.save_club_site(ACAD_A, 'Junior football for everyone', 'We play at the oval on Saturdays.', false);
+      s_post := public.save_club_news(ACAD_A, null, jsonb_build_object('title', 'RLS grand final', 'body', 'Both under 12 teams are through.', 'image_url', s_img, 'image_width', 1200, 'image_height', 800));
+      begin perform public.publish_club_news(s_post, true); exception when others then s_refused := s_refused + 1; end;
+      execute 'reset role';
+      -- The table itself refuses it too.
+      begin update public.club_news set published_at = now() where id = s_post; exception when check_violation then s_refused := s_refused + 1; end;
+      execute 'set local role authenticated';
+      perform public.save_club_news(ACAD_A, s_post, jsonb_build_object('title', 'RLS grand final', 'body', 'Both under 12 teams are through.', 'image_url', s_img, 'image_width', 1200, 'image_height', 800, 'photo_ok', true));
+      perform public.publish_club_news(s_post, true);
+      execute 'reset role';
+      execute 'set local role anon';
+      s_ok2 := exists (select 1 from jsonb_array_elements(public.public_club_news('demo-academy')) nw where nw->>'id' = s_post::text)
+               and public.public_club_news('demo-academy', s_post)->>'title' = 'RLS grand final'
+               and public.public_club_site('demo-academy')->>'about' = 'We play at the oval on Saturdays.';
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.publish_club_news(s_post, false);
+      execute 'reset role';
+      execute 'set local role anon';
+      s_ok2 := s_ok2 and public.public_club_news('demo-academy', s_post) is null
+               and not exists (select 1 from jsonb_array_elements(public.public_club_news('demo-academy')) nw where nw->>'id' = s_post::text);
+      execute 'reset role';
+      r4862 := case when s_ok and s_ok2 and s_refused = 10
+                         and (select photo_ok_by from public.club_news where id = s_post) = COACH then 'PASS'
+                    else 'FAIL (others read nothing '||coalesce(s_ok::text,'null')||'; published then taken down '||coalesce(s_ok2::text,'null')||'; refusals '||s_refused||' of 10)' end;
+
+      -- 4863: what a stranger reads holds no person; training times only if the club chose; a domain is routed
+      -- only once the server has seen its record, and belongs to one club.
+      execute 'set local role anon';
+      s_all := public.public_club_site('demo-academy')::text || public.public_club_fixtures('demo-academy')::text || public.public_club_ladders('demo-academy')::text;
+      s_j := public.public_club_site('demo-academy');
+      execute 'reset role';
+      s_ok := jsonb_array_length(s_j->'teams') = (select count(*) from public.teams where academy_id = ACAD_A and status = 'active')
+              and not exists (select 1 from jsonb_array_elements(s_j->'teams') t where jsonb_typeof(t->'training') <> 'null')
+              and not exists (select 1 from public.players pl where pl.academy_id = ACAD_A and length(pl.full_name) > 5 and s_all like '%'||pl.full_name||'%')
+              and not exists (select 1 from public.academy_members am join public.profiles pr on pr.id = am.profile_id
+                               where am.academy_id = ACAD_A and length(pr.full_name) > 5 and s_all like '%'||pr.full_name||'%')
+              and s_all !~* '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}'
+              and not exists (select 1 from public.profiles pr where pr.phone is not null and length(pr.phone::text) > 8 and s_all like '%'||pr.phone::text||'%');
+      delete from public.club_domains where domain = 'rls-probe.example.org';
+      s_refused := 0;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      s_dom := public.add_club_domain(ACAD_A, 'https://WWW.RLS-Probe.example.org/anything');
+      begin perform public.add_club_domain(ACAD_A, 'not a domain'); exception when others then s_refused := s_refused + 1; end;
+      begin perform public.add_club_domain(ACAD_A, 'squadroom-dev.netlify.app'); exception when others then s_refused := s_refused + 1; end;
+      begin perform public.record_club_domain_check(s_dom, true, 'a browser says so'); exception when insufficient_privilege then s_refused := s_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      s_ok2 := public.public_club_by_domain('www.rls-probe.example.org') is null;
+      execute 'reset role';
+      perform public.record_club_domain_check(s_dom, true, 'Found: CNAME');
+      execute 'set local role anon';
+      s_ok2 := s_ok2 and public.public_club_by_domain('WWW.rls-probe.example.org:443') = 'demo-academy'
+               and public.public_club_site('demo-academy')->>'domain' = 'www.rls-probe.example.org';
+      execute 'reset role';
+      r4863 := case when s_ok and s_ok2 and s_refused = 3 and (select domain from public.club_domains where id = s_dom) = 'www.rls-probe.example.org' then 'PASS'
+                    else 'FAIL (no person and no training by default '||coalesce(s_ok::text,'null')||'; the domain routed only once verified '||coalesce(s_ok2::text,'null')||'; refusals '||s_refused||' of 3)' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4863 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r4860 := coalesce(r4860, 'FAIL (not reached)'); r4861 := coalesce(r4861, 'FAIL (not reached)'); r4862 := coalesce(r4862, 'FAIL (not reached)'); r4863 := coalesce(r4863, 'FAIL (not reached)');
+    insert into rls_results values (4860,'the club website''s tables are closed to every browser; a stranger may call its five public reads and nothing else; whether a domain is verified is the server''s word alone (0486–0487)', r4860);
+    insert into rls_results values (4861,'without the club_site switch a stranger is told nothing new — not the site, the news, nor a verified domain — the front door answers as before, and the club cannot write (0486–0487)', r4861);
+    insert into rls_results values (4862,'only the people who run the club write its website; an email or a phone number is refused; a picture nobody vouched for cannot be published, by function or by table; a post comes down in one call (0486)', r4862);
+    insert into rls_results values (4863,'a club''s public site holds no child''s or adult''s name and no contact; training times appear only if the club chose; a domain is routed only once the server saw its record (0486–0487)', r4863);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

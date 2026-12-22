@@ -22,6 +22,8 @@ export const ALL_EXTRAS = [
   // Coach Pro's (0450): a club's switch each; the team's Coach Pro is lent separately (scripts/_coach-pro.mjs).
   'match_board', 'lineup_planner', 'safety_gates', 'concussion_standdown', 'playbook', 'idp',
   'fitness_testing', 'training_load', 'career_record', 'coach_dashboard',
+  // Agent 1, club admin (hiro items 10–13, 15, 16, 36).
+  'kit_orders', 'xero_export', 'compliance', 'rollover_wizard', 'squad_view', 'season_analysis', 'club_site',
 ]
 
 /** Lend every feature to every organisation (or the ones named). Returns the function that takes them back. */
