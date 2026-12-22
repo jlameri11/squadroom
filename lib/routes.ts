@@ -44,7 +44,7 @@ export const BARE = [
  */
 export const APP_ROOTS = new Set([
   'admin', 'api', 'auth', 'c', 'calendar', 'card', 'chat', 'clubs', 'competitions', 'directory',
-  'for-clubs', 'join', 'join-competition', 'more', 'my', 'offer', 'payments', 'platform', 'privacy', 'programs', 'ref', 'referee',
+  'for-clubs', 'join', 'join-competition', 'more', 'my', 'news', 'offer', 'payments', 'platform', 'privacy', 'programs', 'ref', 'referee',
   'scan', 'settings', 'signin', 'signup', 'start', 'status', 'support', 'teams', 'terms',
 ])
 
@@ -59,8 +59,13 @@ export function isPublicPage(pathname: string) {
   // it, when the tab bar offered a family with no account Home, Chat,
   // Fixtures and Team — every one a sign-in screen for somebody who must not
   // have one. The front door then had the same bar, found the same way.
-  return segments.length === 1 || (segments.length === 2 && segments[1] === 'register')
+  if (segments.length === 1 || (segments.length === 2 && segments[1] === 'register')) return true
+  // hiro item 36: the sections of a club's website (/<slug>/teams … /<slug>/news/<post>).
+  return (segments.length === 2 && CLUB_SITE_SECTIONS.has(segments[1])) || (segments.length === 3 && segments[1] === 'news')
 }
+
+/** The sections of a club's public website under /<slug> (app/[slug]/…). */
+export const CLUB_SITE_SECTIONS = new Set(['teams', 'fixtures', 'ladders', 'news', 'sponsors', 'about'])
 
 /**
  * Squadroom's own pages inside the app's routes. They wear Squadroom's black

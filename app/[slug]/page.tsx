@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Metadata } from 'next'
 import { AcademyPage, type Academy } from './academy-page'
+import { loadFixtures, loadLive, loadSite, siteMeta } from './site/load'
+import { SiteHome } from './site/site-home'
 
 /**
  * A club's front door: `/{slug}`.
@@ -35,6 +37,9 @@ export async function generateMetadata(ctx: {
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const { slug } = await ctx.params
+  // hiro item 36: a club that has added its website gets its own title, canonical address and Open Graph tags.
+  const site = await loadSite(slug)
+  if (site) return siteMeta(site, '', null, site.tagline ?? `Fixtures, results, ladders and news from ${site.club.name}.`)
   const academy = await load(slug)
   if (!academy) return { title: 'Not found', robots: { index: false, follow: false } }
   const open = academy.programs.length
@@ -73,6 +78,13 @@ async function loadSecondary(slug: string): Promise<string | null> {
 
 export default async function Page(props: { params: Promise<{ slug: string }> }) {
   const { slug } = await props.params
+  // hiro item 36 (0487): `public_club_site` is null unless the club added its website — then this is the
+  // front door below, exactly as it was.
+  const site = await loadSite(slug)
+  if (site) {
+    const [fixtures, live] = await Promise.all([loadFixtures(slug), loadLive(slug)])
+    return <SiteHome site={site} fixtures={fixtures} live={live} />
+  }
   const [academy, secondary] = await Promise.all([load(slug), loadSecondary(slug)])
   return <AcademyPage slug={slug} academy={academy} secondary={secondary} />
 }
