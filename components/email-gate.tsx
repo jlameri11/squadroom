@@ -8,7 +8,7 @@ import { checkEmail } from '@/lib/email'
 
 type Gate =
   | { kind: 'email' }
-  | { kind: 'teen'; status: 'waiting' | 'refused'; firstName: string | null; club: string | null }
+  | { kind: 'teen'; status: 'waiting' | 'refused' | 'ended'; firstName: string | null; club: string | null }
 
 /**
  * Every account has an email (Joey, 5 Nov 2026).
@@ -66,7 +66,7 @@ export function EmailGate() {
       ])
       if (!live) return
       const t = claim.data as { status?: string; first_name?: string | null; club?: string | null } | null
-      if (!claim.error && t && (t.status === 'waiting' || t.status === 'refused')) {
+      if (!claim.error && t && (t.status === 'waiting' || t.status === 'refused' || t.status === 'ended')) {
         setGate({ kind: 'teen', status: t.status, firstName: t.first_name ?? null, club: t.club ?? null })
         return
       }
@@ -98,12 +98,14 @@ export function EmailGate() {
       <div className="fixed inset-0 z-50 grid place-items-center bg-paper p-6" data-teen-gate={gate.status} role="dialog" aria-modal="true" aria-labelledby="teen-title">
         <div className="card w-full max-w-sm p-5">
           <h1 id="teen-title" className="display text-[1.375rem] leading-tight">
-            {gate.status === 'waiting' ? 'Waiting for your parent' : 'Not this time'}
+            {gate.status === 'waiting' ? 'Waiting for your parent' : gate.status === 'ended' ? 'Your login was ended' : 'Not this time'}
           </h1>
           <p className="mt-1 text-sm text-ink-2">
             {gate.status === 'waiting'
               ? `${gate.firstName ? `Hi ${gate.firstName}. ` : ''}Your parent set up your login${gate.club ? ` for ${gate.club}` : ''}. They need to approve it in Squadroom before you can see your team. Ask them to open My family.`
-              : 'Your parent didn’t approve this login. If that’s a mistake, ask them to set it up again from My family.'}
+              : gate.status === 'ended'
+                ? 'Your parent or your club ended this login. Your parent still has everything in their own Squadroom. If that’s a mistake, ask them to set it up again.'
+                : 'Your parent didn’t approve this login. If that’s a mistake, ask them to set it up again from My family.'}
           </p>
           <button onClick={() => window.location.reload()} className="mt-4 w-full rounded-xl px-4 py-3 font-semibold" style={{ background: 'var(--brand)', color: 'var(--brand-ink)' }}>
             Check again

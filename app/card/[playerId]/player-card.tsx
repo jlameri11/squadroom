@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { WhenOn } from '@/components/when-on'
 import { createClient } from '@/lib/supabase/client'
+import { GiveLogin } from '@/components/teen/give-login'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { Development } from './development'
 import { SeasonStats } from './season-stats'
@@ -175,6 +176,12 @@ export function PlayerCard({ playerId }: { playerId: string }) {
           Shown to the referee or the other team&apos;s manager on match day. Only this family and {card.club?.name ?? 'the club'}&apos;s coaches can open it; the photo is never published.
         </p>
       </article>
+
+      {/* 0570: "Give Leo his own login" — for this child's parent, where the club has player accounts on and the
+          child is 13 to 17. Nothing for anybody else: the database says who (child_login_state). */}
+      <WhenOn feature="player_accounts">
+        <GiveLogin playerId={card.id} />
+      </WhenOn>
 
       {error && (
         <p className="mt-3 rounded-lg p-2.5 text-sm" style={{ background: 'var(--no-bg)', color: 'var(--no)' }}>
