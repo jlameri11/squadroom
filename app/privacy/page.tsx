@@ -108,6 +108,57 @@ export default function PrivacyPage() {
         </dl>
       </section>
 
+      {/* Agent 5 (the master brief, 22 Dec 2026; 0570–0580): its own section at the END of the page, so it merges
+          cleanly beside Agent 3's section on subscriptions. A DRAFT: not read by a lawyer. */}
+      <section className="card mt-4 p-4 text-sm leading-relaxed text-ink-2" data-privacy-teens>
+        <h2 className="font-semibold text-ink">Players aged 13 to 17, and video of players</h2>
+        <p className="mt-1 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: 'var(--surface-2)', color: 'var(--ink)' }} data-lawyer-review>
+          DRAFT — FOR LAWYER REVIEW. This section has not been read by a lawyer. It says what the app does today; the legal wording, and whether the under-16 social media rules apply, are still to be settled.
+        </p>
+        <dl className="mt-3 space-y-3">
+          <div>
+            <dt className="font-medium text-ink">A teenager&apos;s own login</dt>
+            <dd>Only where the club has turned player accounts on, only for a player who is 13 or over by the date of birth the club holds, and only once a parent or guardian has approved it. Under 13s never have an account. The parent starts it, and approves the account the teenager makes before it opens anything.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">Consent, and taking it back</dt>
+            <dd>The parent&apos;s approval is the consent. The parent can end the login at any time from their child&apos;s card, and so can the club. It stops at once on every phone. The teenager can ask their parent to end it. From their 18th birthday the account is their own, as any adult&apos;s is, and keeps its history.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">What a teenager&apos;s account holds</dt>
+            <dd>Their name, the email address and mobile number they signed up with, their answers to games and training (Going or Out, with a reason), their messages in their team&apos;s chat, an effort number after training if they give one, their vote for Player of the Match, and any highlights they make. It is linked to the player record their club already holds.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">What a teenager cannot see or do</dt>
+            <dd>They cannot see medical notes, anybody&apos;s phone number or email address, or the club&apos;s administration. They cannot pay, register or change their details. They cannot be in a private chat with anyone, adult or teenager: their conversations are the team&apos;s, where their parents are too. These limits are enforced by the database, not only by the screens.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">What the parent sees</dt>
+            <dd>Everything the teenager sees and answers: every Going or Out (and who gave it), the effort they log, every highlight, and every word of a coach&apos;s feedback. A coach&apos;s feedback is never sent to a child alone.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">No advertising, no tracking</dt>
+            <dd>None, for anybody, and none for a teenager. No advertising identifier is read, no profile is built, nothing about a child is sold or shared for marketing.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">Highlights: video a player or parent makes</dt>
+            <dd>A highlight is a clip of up to 60 seconds: a parent makes it for a child of any age, and a player of 13 or over with their own login can make their own. It is either a start and end time over the video a coach added to a game, or a clip uploaded from the phone. Uploading it is the consent to store it and show it to the people below. Before sending, the app reads the clip&apos;s length on the phone and may make it smaller there; a clip made smaller has no sound.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">Who sees a highlight</dt>
+            <dd>The player, their parents and their team&apos;s coaches and club staff. Nobody else, unless a coach chooses to share it with the team, in which case that team&apos;s families see it too. It is never public and has no public address. If it is reported, the club&apos;s Welfare officer can watch it. Other children may appear in a clip of a game: think before uploading, and report a clip that should not be there.</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">Where video is kept, and for how long</dt>
+            <dd>In Sydney, in private storage, reached only through links that last an hour and are given only to the people above. A family can remove their own highlight at any time, which deletes the file. A coach can hide or remove any highlight. A highlight that has been reported is kept until the club has dealt with the report. When a player&apos;s record is erased, their highlights go with it. [FOR LAWYER REVIEW: a fixed retention period for highlights of players who have left the club has not been set.]</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-ink">Nothing looks at the video</dt>
+            <dd>No person at Squadroom and no automated system views, analyses or recognises anyone in a highlight. The coach who reviews it is a person at your club.</dd>
+          </div>
+        </dl>
+      </section>
+
       <LegalLinks current="/privacy" className="mt-6 text-ink-3" />
     </main>
   )

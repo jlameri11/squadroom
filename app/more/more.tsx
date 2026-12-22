@@ -52,6 +52,9 @@ function extraRows(on: (k: FeatureKey) => boolean, league: boolean, competition:
 export function MoreBody() {
   const org = useCurrentOrg()
   const { role } = useLeanRole()
+  // 0571: a player under 18's own account — asked only of somebody here as a player. Their More is what a teen may do.
+  const { data: playerState } = useScreen<{ child: boolean }>('my_player_state', undefined, { enabled: org?.role === 'player' })
+  const child = Boolean(playerState?.child)
   const type = useOrgType(org?.id)
   const isLeague = type === 'league'
   const isStaff = org?.role === 'owner' || org?.role === 'admin'
@@ -88,12 +91,15 @@ export function MoreBody() {
   if (!org || (isLeague && runs && league.state === 'loading')) return <div className="p-4"><div className="card h-64 animate-pulse" data-skeleton /></div>
 
   const you: RowDef[] = [
-    { key: 'me', href: '/settings/me', label: 'Me' },
-    ...(isLeague ? [] : [{ key: 'family', href: '/settings/family', label: 'My family' }]),
-    ...(isLeague ? [] : [{ key: 'payments', href: '/settings/payments', label: 'Payments' }]),
+    // A teenager's details are their parent's to change, and there is no family, money or directory for them (0571).
+    ...(child ? [] : [{ key: 'me', href: '/settings/me', label: 'Me' }]),
+    ...(isLeague || child ? [] : [{ key: 'family', href: '/settings/family', label: 'My family' }]),
+    ...(isLeague || child ? [] : [{ key: 'payments', href: '/settings/payments', label: 'Payments' }]),
+    // 0580: a family's highlights, and a player's own — a row only where the club has Match video.
+    ...(!isLeague && on('match_video') ? [{ key: 'highlights', href: '/highlights', label: 'Highlights' }] : []),
     { key: 'notifications', href: '/settings/notifications', label: 'Notifications' },
     { key: 'security', href: '/settings/security', label: 'Sign-in' },
-    ...(isLeague ? [] : [{ key: 'people', href: '/directory', label: 'People' }]),
+    ...(isLeague || child ? [] : [{ key: 'people', href: '/directory', label: 'People' }]),
     ...(referee ? [{ key: 'referee', href: '/referee', label: 'Refereeing' }] : []),
     { key: 'help', href: '/settings/help', label: 'Help' },
   ]
@@ -107,11 +113,14 @@ export function MoreBody() {
           ...askingRow,
           ...(!isLeague && on('programs') ? [{ key: 'programs', href: '/admin/programs', label: 'Programs' }] : []),
           { key: 'tournaments', href: '/competitions', label: 'Tournaments' },
+          // 0561: a coach hosts for their own teams.
+          { key: 'host_event', href: '/calendar/events/new', label: 'Host an event' },
         ]
       : []
     : isLeague
       ? [
           { key: 'new', href: '/competitions/new', label: 'New tournament' },
+          { key: 'host_event', href: '/calendar/events/new', label: 'Host an event' },
           { key: 'draw', href: `${comp}?tab=run`, label: 'The draw' },
           { key: 'clubs', href: `${comp}?tab=clubs`, label: 'Clubs entered' },
           { key: 'notices', href: `${comp}?tab=send`, label: 'Notices' },
@@ -129,6 +138,9 @@ export function MoreBody() {
             { key: 'register', href: '/admin/registrations', label: 'Register link' },
             { key: 'collect', href: '/admin/payments', label: 'Collect payments' },
             { key: 'message', href: '/admin/message', label: 'Message the club' },
+            { key: 'host_event', href: '/calendar/events/new', label: 'Host an event' },
+            // 0570: who has a player login, and End — a row only once the club has added player accounts.
+            ...(on('player_accounts') ? [{ key: 'player_logins', href: '/admin/player-logins', label: 'Player logins' }] : []),
             { key: 'members', href: '/admin/members', label: 'Members' },
             { key: 'roles', href: '/admin/roles', label: 'Roles' },
             { key: 'new', href: '/competitions/new', label: 'New tournament' },

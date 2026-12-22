@@ -32,6 +32,8 @@ export type FeatureKey =
   // the team's Coach Pro (lib/coach-pro.ts, components/coach-pro-lock.tsx). Listed in PRO_FEATURES below.
   | 'match_board' | 'lineup_planner' | 'safety_gates' | 'concussion_standdown' | 'playbook' | 'idp'
   | 'fitness_testing' | 'training_load' | 'career_record' | 'coach_dashboard'
+  // The master brief (22 Dec 2026), Agent 5: a 13–17 player's own login, with a parent's yes (0570–0571).
+  | 'player_accounts'
 
 export const FEATURES: { key: FeatureKey; label: string; what: string; builtYet?: false }[] = [
   { key: 'registrations_csv', label: 'Registrations spreadsheet', what: 'Download the registrations as a CSV with a column per question — the whole club or one program. For the staff and the Registrar.' },
@@ -124,6 +126,8 @@ export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club
   { key: 'training_load', label: 'Training load', what: 'Effort after sessions, with warnings.', for: 'club', pro: true },
   { key: 'career_record', label: 'Career record', what: 'Minutes and goals across seasons.', for: 'club', pro: true },
   { key: 'coach_dashboard', label: 'Coach dashboard', what: 'Attendance, testing and plans together.', for: 'club', pro: true },
+  // The master brief, Agent 5 (0570–0571): a player of 13 to 17 gets their own login once a parent approves. Off, nobody under 18 has one.
+  { key: 'player_accounts', label: 'Player accounts (13+)', what: 'A teen’s own login, with a parent’s yes.', for: 'club' },
 ]
 
 /** The features Coach Pro unlocks, in the order the Coach Pro screen lists them (read from EXTRAS' `pro` flag). */

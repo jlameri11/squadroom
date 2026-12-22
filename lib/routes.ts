@@ -30,6 +30,8 @@ export const BARE = [
   // Support (7 Dec 2026): the App Store listing's support address, open to
   // someone who cannot sign in.
   '/support',
+  // A hosted event's shared link (0563): a public event is read with no account.
+  '/e',
 ]
 
 /**
@@ -46,6 +48,9 @@ export const APP_ROOTS = new Set([
   'admin', 'api', 'auth', 'c', 'calendar', 'card', 'chat', 'clubs', 'competitions', 'directory',
   'for-clubs', 'join', 'join-competition', 'more', 'my', 'offer', 'payments', 'platform', 'privacy', 'programs', 'ref', 'referee',
   'scan', 'settings', 'signin', 'signup', 'start', 'status', 'support', 'teams', 'terms',
+  'e',
+  // Player highlights (0580).
+  'highlights',
 ])
 
 /** A page opened by somebody who must not be offered a sign-in screen. */

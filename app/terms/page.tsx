@@ -66,6 +66,25 @@ export default function TermsPage() {
         </ul>
       </section>
 
+      {/* Agent 5 (the master brief, 22 Dec 2026; 0570–0580): its own section at the END, to merge beside Agent 3's
+          on subscriptions. A DRAFT: not read by a lawyer. */}
+      <section className="card mt-4 p-4 text-sm leading-relaxed text-ink-2" data-terms-teens>
+        <h2 className="eyebrow pb-1.5">Players aged 13 to 17, and highlights</h2>
+        <p className="mb-2 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: 'var(--surface-2)', color: 'var(--ink)' }} data-lawyer-review>
+          DRAFT — FOR LAWYER REVIEW. Not yet read by a lawyer.
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li><b className={b}>A teenager&apos;s login is their parent&apos;s decision.</b> A player of 13 to 17 may have their own login only where their club has turned player accounts on and a parent or guardian has approved it. By approving it, the parent agrees to these terms on the teenager&apos;s behalf and stays responsible for how the account is used.</li>
+          <li><b className={b}>The parent or the club can end it at any time,</b> without giving a reason. Under 13s never have an account, and nobody may make one for them.</li>
+          <li><b className={b}>A teenager&apos;s account is limited on purpose.</b> No payments, no registering, no changing details, no private chats, no contact details of others. Do not try to get around these limits, and do not sign in as a child or let a child sign in as you.</li>
+          <li><b className={b}>At 18 the account is the player&apos;s own,</b> and these terms apply to them directly.</li>
+          <li><b className={b}>Highlights.</b> Upload only video you made or are allowed to share, of games and training your club takes part in. Up to 60 seconds a clip. Do not upload a clip to embarrass, single out or identify another child, and do not copy a highlight out of Squadroom to post it publicly without the say of the families in it.</li>
+          <li><b className={b}>Who sees a highlight is fixed by the app:</b> the player, their parents and the team&apos;s coaches and staff, unless a coach shares it with the team. A coach may hide or remove any highlight, and anyone who can see one may report it to the club&apos;s Welfare officer.</li>
+          <li><b className={b}>A coach&apos;s feedback is for the family.</b> Coaches agree that feedback on a highlight is written for the player and their parents together, and that Squadroom gives them no private line to a child.</li>
+          <li><b className={b}>The full reel</b> of a player&apos;s highlights is part of Analysis Pro. Making and watching highlights one at a time is free wherever the club has Match video.</li>
+        </ul>
+      </section>
+
       <p className="mt-6 text-xs text-ink-3">
         Questions: the <Link href="/support" className="underline underline-offset-4">support page</Link> reaches a person. Last updated 7 December 2026.
       </p>

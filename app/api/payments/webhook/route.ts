@@ -83,6 +83,11 @@ export async function POST(request: Request) {
         }
         break
       }
+      // 0562: a hosted event's tickets. Its own rows, its own function; Stripe's word here is the only way one reads paid.
+      if (session.metadata?.kind === 'event_booking') {
+        await admin.rpc('club_event_booking_paid' as never, { p_session: session.id, p_intent: intent } as never)
+        break
+      }
       if (session.metadata?.kind === 'entry_fee' && session.metadata.entry_fee_id) {
         await admin
           .from('entry_fees')
@@ -126,6 +131,19 @@ export async function POST(request: Request) {
     case 'refund.created':
     case 'refund.updated': {
       const refund = event.data.object
+      // 0562: a hosted event's refund names its booking, and must come from that club's own account.
+      const bookingId = refund.metadata?.event_booking_id
+      if (refund.status === 'succeeded' && bookingId) {
+        const { data: booked } = await admin.from('club_event_bookings' as never).select('academy_id').eq('id', bookingId).maybeSingle()
+        const club = (booked as unknown as { academy_id: string } | null)?.academy_id
+        if (!club) break
+        if (event.account) {
+          const { data: billing } = await admin.from('academy_billing').select('stripe_account_id').eq('academy_id', club).maybeSingle()
+          if (billing?.stripe_account_id !== event.account) break
+        }
+        await admin.rpc('club_event_booking_refunded' as never, { p_booking: bookingId, p_refund: refund.id } as never)
+        break
+      }
       const paymentId = refund.metadata?.payment_id
       if (refund.status !== 'succeeded' || !paymentId) break
       // The payment named must belong to the club whose Stripe account this

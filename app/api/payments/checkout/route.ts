@@ -30,6 +30,11 @@ export async function POST(request: Request) {
   const { data: auth } = await supabase.auth.getUser()
   if (!auth.user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
 
+  // 0571: a player under 18 never pays — said here, before anything is started with Stripe. (The database
+  // also refuses any payment row for a child's account, whichever route tried to write it.)
+  const { data: mayPay } = await supabase.rpc('i_may_pay' as never)
+  if (mayPay === false) return NextResponse.json({ error: 'A player under 18 can’t pay. A parent pays from their own account.' }, { status: 403 })
+
   // If RLS hides the request, this person has no business paying it — it is
   // for another team, another academy, or archived.
   const { data: req } = await supabase

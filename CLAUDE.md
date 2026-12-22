@@ -1257,3 +1257,95 @@ one and is meant to reach hundreds of academies.
   subscriber per change. Swap it for broadcast-from-trigger before onboarding
   roughly the twentieth academy. Keep the hook the only place that knows.
 - Dev SMS uses Supabase test phone numbers. Real Twilio is prod only.
+- **Three ways in for somebody with no link (the master brief, Agent 5, 22
+  Dec 2026; 0560).** A signed-in person in no club lands on `/join/start`
+  (never the founder's `/start` unasked): "I have a link or code" (`/join`),
+  "Find my club" (`/join/find`), "Just follow a team" (`/join/follow`); a
+  parent's Home has one quiet line back to it, "Add a club or team". **A
+  join link has ONE six-character code** (0089, 0271) — a second spelling of
+  the same row, so it expires, is used up and is revoked with the link; it is
+  printed under the QR. **A typed code is rate-limited where it is READ**:
+  `/join/<code>` and the request route share one counter (`join_code_miss`,
+  thirty wrong codes an hour an address), and past it a real code and a wrong
+  one get the same answer (`attempts_over`, which looks without counting,
+  beside 0294's `attempt_allowed`). **Find my club keeps 0266's rule: only a
+  club that chose to be listed** (`find_a_club`) is found — what is relaxed is
+  "has something open"; an unlisted club answers `ask_to_join` in the same
+  words as a club that does not exist. "Ask to join" is a pending
+  `join_requests` row with no link and no squad, decided by the same approve
+  route: the person becomes a member of the club and is in NO team chat until
+  the club puts them in a squad. `scripts/test-people-01-three-ways.mjs`.
+- **A club or a league hosts an event; it is core, not a switch (Agent 5;
+  0561–0563).** Its own tables (`club_events`, `club_event_audiences`,
+  `club_event_tickets`, `club_event_bookings`, `club_event_updates`), not
+  rows of `events`: an event is answered per adult with a head count, can be
+  for the public, sells tickets and keeps a waiting list. **Written by
+  functions only** (`save_club_event`, `rsvp_club_event`, `cancel_club_event`,
+  `check_in_club_event` …); a guest reads their own booking and never a door
+  code or a Stripe id (column grants). **What keeps a club that hosts nothing
+  unchanged is that every reader answers an empty list** (`my_club_events`)
+  and `components/events/coming-events.tsx` draws nothing for one — a new
+  place that shows events must do the same, never an empty "Events" block.
+  Who is invited is ONE function, `app_private.club_event_invitees`; the
+  public is nobody in particular, and a league's "every club" audience is a
+  COUNT to the host, never names. The waiting list moves up by itself,
+  strictly in order; nothing is paid while waiting; a promoted paid place is
+  held 24 hours, a first one 30 minutes (`sweep_club_events`, every ten
+  minutes, also queues the day-before and two-hour reminders). **Paid is
+  Stripe's word alone** (`club_event_booking_paid`, service role, from the
+  signed webhook's `metadata.kind = 'event_booking'` branch); tickets are a
+  direct charge on the club's account through `app/api/events/checkout`,
+  cards only, no fee column. "Can't go" after paying refunds nothing by
+  itself (the host chooses); cancelling marks every payment `refund_due` and
+  `app/api/events/refund` issues them. The door is `check_in_club_event`
+  through the outbox (idempotent). The desk reads `desk_events(academy)`;
+  the club website reads `public_club_events(slug)`; a shared link is
+  `/e/{id}`. `scripts/test-people-02-host-an-event.mjs`.
+- **A teenager's login is not the player's owner (Agent 5; 0570–0571; switch
+  `player_accounts`, off by default).** 0215's route stands (a parent
+  invites, the teenager claims, the parent approves) with a secret link
+  (`give_player_login` → `/join/teen/{token}` → `claim_player_invite`) so a
+  mobile will do; nothing is ever texted. **From 0570 a 13–17 login is linked
+  ONLY in `player_logins`, never in `players.profile_id`** (an adult's link,
+  0239): `is_guardian_of`, My family, the medical record, the fee quote and
+  the card therefore answer a teenager NO by default, and a new function
+  built on "guardian of" or "own record" does too. What a teen CAN do is
+  given by name through `app_private.teen_player(profile, academy)`
+  (`player_home`, `player_answer`, `log_training_effort`, highlights). What
+  they CANNOT has a floor each, keyed on `app_private.is_child_account`
+  (any login row for a player under 18, ended ones included): no `payments`
+  row, no registration or join request, no renaming, a restrictive policy on
+  `player_medical`, no phone number from the directory or a contact card, no
+  hat but `player`, and **no one-to-one or private group at all**
+  (`channel_members_no_child_private`; 0294's guardians-in-every-chat still
+  finds the parents, through `guardians_of`). A comparison with
+  `teen_player()` needs `coalesce(… , false)`: it answers NULL for no login.
+  Either the parent or the club ends a login (`end_player_login`,
+  `club_end_player_login`), which removes the membership and deletes the
+  account's `auth.sessions`; removing the switch ends them all. **At 18:**
+  the teen rules stop by date of birth with nothing run; the adult link is
+  written by `graduate_teen_logins` (nightly, and at once from
+  `my_player_state`), after which `is_guardian_of` no longer answers a
+  parent for that player. A players' chat is `channels.audience = 'players'`
+  and exists, and takes messages, only with two staff in it holding a
+  current Working With Children Check (the hook for hiro item 17).
+  `player_effort_logs` is a stand-in until training load (hiro 33) lands.
+  `scripts/test-people-03-player-accounts.mjs`.
+- **Player highlights (Agent 5; 0580; the club's `match_video`).** A trim
+  (two times over a game's `event_videos` row; nothing copied) or an upload
+  (private bucket `player-highlights`, 60 seconds, 30 MB). **Who sees one is
+  `app_private.may_see_highlight` and nothing else** — the table's policy,
+  the file's policy and every function ask it: the player (an adult, or a
+  teenager's own login), their parents, the squad's coaches and the club's
+  staff; the squad once a coach shares it; the Welfare officer once it is
+  reported; a hidden one, the staff only. Only a coach writes feedback
+  (`review_highlight`) and there is no reply: the parents read every word
+  the child reads, and no coach–player thread exists. A report is a
+  `conduct_reports` row (0169), so it reaches the Welfare officer the way
+  every report does. The browser measures a clip's length and may compress
+  it (`lib/highlights/clip.ts`: a 720p canvas recorded at 1.5 Mbit/s, no
+  sound; nothing server-side, no paid service); the server enforces the
+  declared length and the file's real size. The reel is behind
+  `app_private.reel_on(player)`: the team's Coach Pro, or
+  `app_private.analysis_pro_for(player)` the day that function exists.
+  `scripts/test-people-04-player-highlights.mjs`.

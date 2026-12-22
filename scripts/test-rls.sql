@@ -7322,6 +7322,211 @@ begin
     insert into rls_results values (4561,'a season''s minutes per player with what they were available for, for the people who run the team (0457)', r4561);
   end;
 
+  -- ------------------------------------------------------------------ Agent 5, the master brief of 22 Dec 2026 (0560–0580)
+  -- 5600 three ways in · 5610 hosted events · 5620 a teenager's login · 5630 player highlights.
+  -- Each makes its own rows inside a block that is rolled back.
+  declare
+    r5600 text := 'FAIL (did not finish)'; r5610 text := 'FAIL (did not finish)';
+    r5620 text := 'FAIL (did not finish)'; r5630 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    OTHER constant uuid := '00000000-0000-0000-0000-0000000000b2'; -- another U8 family
+    v_slug text; v_ok boolean; v_n int; v_n2 int; v_j jsonb; v_e uuid; v_b uuid; v_refused int := 0;
+    v_teen uuid := gen_random_uuid(); v_pl uuid; v_small uuid; v_tok text; v_h uuid; v_path text; v_chat uuid;
+  begin
+    -- 5600 ------------------------------------------------------------
+    begin
+      select slug into v_slug from public.academies where id = ACAD_A;
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'find_a_club';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_ok := jsonb_array_length(public.clubs_to_join(v_slug)) = 0;
+      begin perform public.ask_to_join(v_slug); exception when others then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'find_a_club') on conflict do nothing;
+      execute 'set local role authenticated';
+      v_ok := v_ok and jsonb_array_length(public.clubs_to_join(left((select name from public.academies where id = ACAD_A), 4))) >= 1;
+      v_j := public.ask_to_join(v_slug, '[]'::jsonb, 'rls probe');
+      select count(*) into v_n from public.join_requests where academy_id = ACAD_A;  -- an asker reads no request of this club through the table
+      begin insert into public.academy_members (academy_id, profile_id, role) values (ACAD_A, OUTSIDER, 'parent'); exception when others then v_refused := v_refused + 1; end;
+      begin insert into public.team_members (academy_id, team_id, profile_id, role) values (ACAD_A, U8, OUTSIDER, 'parent'); exception when others then v_refused := v_refused + 1; end;
+      begin insert into public.channel_members (academy_id, channel_id, profile_id) values (ACAD_A, v_u8, OUTSIDER); exception when others then v_refused := v_refused + 1; end;
+      begin perform public.attempts_over('join_code_miss', 'x', 1, 60); exception when others then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      select count(*) into v_n2 from public.join_requests r
+       where r.id = (v_j ->> 'request_id')::uuid and r.status = 'pending' and r.team_id is null and r.join_link_id is null and r.profile_id = OUTSIDER;
+      r5600 := case when v_ok and v_refused = 5 and v_n = 0 and v_n2 = 1
+                         and not exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER)
+                         and not exists (select 1 from public.channel_members where channel_id = v_u8 and profile_id = OUTSIDER)
+                         and not has_function_privilege('anon', 'public.clubs_to_join(text)', 'execute')
+                         and not has_function_privilege('anon', 'public.ask_to_join(text, jsonb, text, uuid, text)', 'execute')
+                         and has_function_privilege('anon', 'public.public_teams_to_follow(text)', 'execute')
+                    then 'PASS'
+                    else 'FAIL (search and listing '||coalesce(v_ok::text,'null')||', refusals '||v_refused||' of 5, requests read '||v_n||', pending made '||v_n2||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then r5600 := 'FAIL (stopped: '||sqlerrm||')'; end if;
+    end;
+    execute 'reset role';
+
+    -- 5610 ------------------------------------------------------------
+    begin
+      v_refused := 0;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_e := public.save_club_event(ACAD_A, null, jsonb_build_object('title', 'RLS probe event', 'starts_at', now() + interval '5 days', 'audience', jsonb_build_object('club', true), 'capacity', 1));
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.save_club_event(ACAD_A, null, jsonb_build_object('title', 'x', 'starts_at', now() + interval '5 days', 'audience', jsonb_build_object('club', true))); exception when others then v_refused := v_refused + 1; end;
+      v_j := public.rsvp_club_event(v_e, true, 1, 0);
+      v_b := (v_j ->> 'booking_id')::uuid;
+      begin update public.club_event_bookings set pay_status = 'paid' where id = v_b; get diagnostics v_n = row_count; if v_n = 0 then v_refused := v_refused + 1; end if; exception when others then v_refused := v_refused + 1; end;
+      begin perform public.club_event_booking_paid('cs_probe', 'pi_probe'); exception when others then v_refused := v_refused + 1; end;
+      begin perform public.cancel_club_event(v_e, 'no'); exception when others then v_refused := v_refused + 1; end;
+      begin perform public.check_in_club_event(v_e, v_b); exception when others then v_refused := v_refused + 1; end;
+      begin perform check_code from public.club_event_bookings where id = v_b; exception when others then v_refused := v_refused + 1; end;
+      v_ok := public.club_event_host(v_e) is null and public.desk_events(ACAD_A) is null;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OTHER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_j := public.rsvp_club_event(v_e, true, 1, 0);
+      select count(*) into v_n from public.club_event_bookings where event_id = v_e;  -- their own only
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_n2 from public.club_events where id = v_e;
+      v_ok := v_ok and (public.club_event(v_e) ->> 'none')::boolean and jsonb_array_length(public.my_club_events(ACAD_B)) = 0;
+      begin perform public.rsvp_club_event(v_e, true, 1, 0); exception when others then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      r5610 := case when v_ok and v_refused = 7 and v_n = 1 and v_n2 = 0 and v_j ->> 'status' = 'waitlist'
+                         and public.public_club_event(v_e) is null
+                         and not has_function_privilege('anon', 'public.rsvp_club_event(uuid, boolean, integer, integer, jsonb)', 'execute')
+                         and not has_function_privilege('authenticated', 'public.sweep_club_events()', 'execute')
+                         and not has_table_privilege('anon', 'public.club_event_bookings', 'select')
+                    then 'PASS'
+                    else 'FAIL (host view and stranger '||coalesce(v_ok::text,'null')||', refusals '||v_refused||' of 7, a guest reads '||v_n||' booking, another club reads '||v_n2||' event, the second answer '||coalesce(v_j ->> 'status','null')||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then r5610 := 'FAIL (stopped: '||sqlerrm||')'; end if;
+    end;
+    execute 'reset role';
+
+    -- 5620 ------------------------------------------------------------
+    begin
+      v_refused := 0;
+      insert into auth.users (id, email, email_confirmed_at) values (v_teen, 'rls.probe.teen@squadroom-demo.test', now());
+      insert into public.profiles (id, full_name) values (v_teen, 'Rls Teen') on conflict (id) do update set full_name = 'Rls Teen';
+      insert into public.players (academy_id, team_id, full_name, dob) values (ACAD_A, U8, 'RLS Probe Teen', current_date - interval '14 years') returning id into v_pl;
+      insert into public.players (academy_id, team_id, full_name, dob) values (ACAD_A, U8, 'RLS Probe Small', current_date - interval '11 years') returning id into v_small;
+      insert into public.player_guardians (academy_id, player_id, profile_id, relationship) values (ACAD_A, v_pl, PARENT, 'parent'), (ACAD_A, v_small, PARENT, 'parent');
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'player_accounts';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      begin perform public.give_player_login(v_pl, 'rls.kid@squadroom-demo.test', null); exception when others then v_refused := v_refused + 1; end;  -- 1 switch off
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'player_accounts') on conflict do nothing;
+      begin perform public.give_player_login(v_small, 'rls.small@squadroom-demo.test', null); exception when others then v_refused := v_refused + 1; end;  -- 2 under 13
+      begin insert into public.academy_members (academy_id, profile_id, role, status) values (ACAD_A, v_teen, 'player', 'active'); exception when others then v_refused := v_refused + 1; end;  -- 3 no approval
+      v_tok := public.give_player_login(v_pl, 'rls.kid@squadroom-demo.test', null) ->> 'token';
+      perform set_config('request.jwt.claims', json_build_object('sub',v_teen,'role','authenticated')::text, true);
+      perform public.claim_player_invite(v_tok);
+      begin perform public.decide_player_login(v_pl, true); exception when others then v_refused := v_refused + 1; end;  -- 4 not by themselves
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      perform public.decide_player_login(v_pl, true);
+      perform set_config('request.jwt.claims', json_build_object('sub',v_teen,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_ok := (public.player_home(ACAD_A) -> 'player' ->> 'id')::uuid = v_pl
+              and (select count(*) from public.member_directory(ACAD_A) where phone is not null) = 0
+              and (select count(*) from public.player_medical) = 0
+              and not public.i_may_pay();
+      begin perform public.open_direct_channel(ACAD_A, MARCUS); exception when others then v_refused := v_refused + 1; end;  -- 5
+      begin update public.profiles set first_name = 'Cool' where id = v_teen; exception when others then v_refused := v_refused + 1; end;  -- 6
+      begin perform public.ask_to_join((select slug from public.academies where id = ACAD_B)); exception when others then v_refused := v_refused + 1; end;  -- 7
+      execute 'reset role';
+      -- 8: the row trigger speaks before any foreign key is looked at, so only ITS refusal counts.
+      begin insert into public.payments (academy_id, request_id, profile_id, amount_cents, status) values (ACAD_A, gen_random_uuid(), v_teen, 1000, 'pending');
+      exception when others then if sqlerrm like '%under 18%' then v_refused := v_refused + 1; end if; end;
+      begin update public.academy_members set roles = array['player','coach']::public.academy_role[] where academy_id = ACAD_A and profile_id = v_teen; exception when others then v_refused := v_refused + 1; end;  -- 9
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      begin perform public.open_direct_channel(ACAD_A, v_teen); exception when others then v_refused := v_refused + 1; end;  -- 10
+      select count(*) into v_n from public.channel_members cm join public.channels c on c.id = cm.channel_id
+       where cm.profile_id = v_teen and c.type::text not in ('team', 'age_group', 'academy_wide');
+      -- ended by the parent: nothing left
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      perform public.end_player_login(v_pl);
+      select count(*) into v_n2 from public.academy_members where profile_id = v_teen;
+      r5620 := case when v_ok and v_refused = 10 and v_n = 0 and v_n2 = 0
+                         and (select profile_id from public.players where id = v_pl) is null
+                         and app_private.is_child_account(v_teen)
+                    then 'PASS'
+                    else 'FAIL (home, directory, medical, pay '||coalesce(v_ok::text,'null')||', refusals '||v_refused||' of 10, private chats '||v_n||', memberships after ending '||v_n2||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then r5620 := 'FAIL (stopped: '||sqlerrm||')'; end if;
+    end;
+    execute 'reset role';
+
+    -- 5630 ------------------------------------------------------------
+    begin
+      v_refused := 0;
+      insert into public.players (academy_id, team_id, full_name, dob) values (ACAD_A, U8, 'RLS Probe Clip', current_date - interval '9 years') returning id into v_pl;
+      insert into public.player_guardians (academy_id, player_id, profile_id, relationship) values (ACAD_A, v_pl, PARENT, 'parent');
+      v_path := ACAD_A::text || '/' || v_pl::text || '/rls-probe.mp4';
+      insert into storage.objects (bucket_id, name, owner, metadata) values ('player-highlights', v_path, PARENT, '{"size": 2000000}');
+      perform set_config('request.jwt.claims', json_build_object('sub',OTHER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.make_highlight(v_pl, jsonb_build_object('source', 'upload', 'storage_path', v_path, 'duration_ms', 9000, 'kind', 'goal')); exception when others then v_refused := v_refused + 1; end;  -- 1
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.make_highlight(v_pl, jsonb_build_object('source', 'upload', 'storage_path', v_path, 'duration_ms', 61000, 'kind', 'goal')); exception when others then v_refused := v_refused + 1; end;  -- 2
+      v_h := public.make_highlight(v_pl, jsonb_build_object('source', 'upload', 'storage_path', v_path, 'duration_ms', 9000, 'kind', 'goal'));
+      begin perform public.review_highlight(v_h, 'well_done', 'mine'); exception when others then v_refused := v_refused + 1; end;  -- 3
+      begin insert into public.highlight_feedback (highlight_id, academy_id, author_id, body) values (v_h, ACAD_A, PARENT, 'x'); exception when others then v_refused := v_refused + 1; end;  -- 4
+      select count(*) into v_n from public.player_highlights where id = v_h;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OTHER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_n2 from public.player_highlights where id = v_h;
+      v_ok := v_n = 1 and v_n2 = 0 and not app_private.may_see_highlight_file(v_path) and (public.highlight(v_h) ->> 'none')::boolean;
+      begin perform public.report_highlight(v_h, 'I cannot even see this clip'); exception when others then v_refused := v_refused + 1; end;  -- 5
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_j := public.review_highlight(v_h, 'well_done', 'RLS probe feedback');
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_ok := v_ok and (select count(*) from public.highlight_feedback where highlight_id = v_h) = 1;  -- the parent reads the coach's words
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      perform public.review_highlight(v_h, null, null, true);
+      perform set_config('request.jwt.claims', json_build_object('sub',OTHER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_ok := v_ok and (select count(*) from public.player_highlights where id = v_h) = 1;  -- shared with the team by the coach
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_ok := v_ok and (select count(*) from public.player_highlights where id = v_h) = 0;  -- never another club
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      perform public.remove_highlight(v_h);
+      r5630 := case when v_ok and v_refused = 5 and not exists (select 1 from public.player_highlights where id = v_h)
+                         and not has_table_privilege('anon', 'public.player_highlights', 'select')
+                         and not has_function_privilege('anon', 'public.highlight(uuid)', 'execute')
+                         and not (select bk.public from storage.buckets bk where bk.id = 'player-highlights')
+                    then 'PASS'
+                    else 'FAIL (who sees it '||coalesce(v_ok::text,'null')||', refusals '||v_refused||' of 5)' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then r5630 := 'FAIL (stopped: '||sqlerrm||')'; end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (5600,'find my club lists only a club that chose to be listed; asking to join makes a pending request with no squad and opens nothing — no membership, squad place or chat seat can be written by the asker; a stranger can search teams to follow and nothing else (0560)', r5600);
+    insert into rls_results values (5610,'a hosted event is written by its hosts through functions only; a guest reads their own booking and no door code, marks nothing paid, cancels nothing; a second answer past the capacity waits; another club and a stranger read nothing (0561–0563)', r5610);
+    insert into rls_results values (5620,'a player''s login from 13: refused with the switch off, under 13, without a parent''s yes or by the teenager''s own yes; approved, it is not the record''s owner and can read no medical note or phone number, pay, rename itself, ask to join, hold another hat or be in a private chat; ended, it is in nothing and still a child''s account (0570–0571)', r5620);
+    insert into rls_results values (5630,'a highlight is seen by the player''s parents and the squad''s coaches by policy — the row and the file — and by the squad only once a coach shares it, never another club; only a coach writes feedback and the parent reads it; sixty seconds at most; the coach removes it (0580)', r5630);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;
