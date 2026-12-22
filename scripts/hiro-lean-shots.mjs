@@ -21,7 +21,7 @@ import { DEMO_ACADEMY, DEMO_LEAGUE, RAVENS, INNER_WEST } from './_orgs.mjs'
 const MODE = process.argv[2]
 if (!['before', 'after', 'compare'].includes(MODE)) { console.error('say before, after or compare'); process.exit(1) }
 const ROOT = '.shots/hiro/lean'
-const BASE = 'http://localhost:3000'
+const BASE = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/+$/, '') // a worktree's own port (the master brief, 22 Dec)
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 const PEOPLE = [

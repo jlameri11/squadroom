@@ -83,6 +83,12 @@ export async function POST(request: Request) {
   // Token or typed code — resolved the same way the join page resolved it.
   const { column, value } = joinLinkFilter(token)
 
+  // 0560: an address that has used up its wrong codes gets the same answer for a real one.
+  if (column === 'code') {
+    const { data: over } = await admin.rpc('attempts_over' as never, { p_kind: 'join_code_miss', p_key: clientIpHash(request), p_max: 30, p_minutes: 60 } as never)
+    if (over === true) return NextResponse.json({ error: 'Too many tries from here. Try again in an hour.' }, { status: 429 })
+  }
+
   const { data: link } = await admin
     .from('join_links')
     .select('id, academy_id, team_id, role, max_uses, use_count, expires_at, revoked_at')
