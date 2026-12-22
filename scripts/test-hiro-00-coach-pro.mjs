@@ -267,7 +267,10 @@ try {
     const refuse = await admin.rpc('comp_coach_pro', { p_team: U12, p_reason: 'suite', p_on: true })
     check(Boolean(refuse.error), 'a team that is paying is not comped over: its subscription is Stripe’s')
     check((await rec('cancelled', { sub: 'sub_suite_OLD' })) === 'stale' && (await gate(U12)).pro === true, 'news that an OLD subscription ended does not switch off the one the team runs on now')
-    check((await rec('past_due')) === 'past_due' && (await gate(U12)).pro === false, 'the card fails: past due, and Coach Pro is off')
+    // Joey's decision (master brief, 22 Dec; 0521): seven days' grace on a failed card, then off.
+    check((await rec('past_due')) === 'past_due' && (await gate(U12)).pro === true, 'the card fails: past due, and Coach Pro keeps working for seven days')
+    await admin.from('team_coach_pro').update({ past_due_since: new Date(Date.now() - 7.1 * 864e5).toISOString() }).eq('team_id', U12)
+    check((await gate(U12)).pro === false, 'seven days after the card failed: Coach Pro is off')
     check((await rec('active', { sub: 'sub_suite_2' })) === 'added' && (await gate(U12)).pro === true, 'a new subscription after that: on again')
     check((await rec('cancelled', { sub: 'sub_suite_2' })) === 'cancelled' && (await gate(U12)).pro === false, 'ended at Stripe: cancelled and off')
     // A paid month that ran out with no word from Stripe: three days' grace, then off.

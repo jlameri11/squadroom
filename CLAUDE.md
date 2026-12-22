@@ -1257,3 +1257,50 @@ one and is meant to reach hundreds of academies.
   subscriber per change. Swap it for broadcast-from-trigger before onboarding
   roughly the twentieth academy. Keep the hook the only place that knows.
 - Dev SMS uses Supabase test phone numbers. Real Twilio is prod only.
+- **Squadroom bills clubs and academies, and it is DORMANT (master brief,
+  22 Dec 2026, AGENT 3 a; 0520–0521; `docs/BILLING.md`).** This is the
+  billing the Pricing rule above said not to build yet: Joey's brief of 22 Dec
+  asked for it, behind `platform_settings.billing_live` (false). While it is
+  false — and for every organisation outside the pilot (`billing_pilot`: the
+  organisations billing is on for alone, which is how Joey tries it on one
+  club and how a suite proves it on a demo club: `scripts/_billing.mjs`
+  `pilotBilling`; **a suite never sets `billing_live`**) — nobody is billed,
+  nothing is queued, shown or limited. Ask `app_private.billing_applies(org)`
+  (on for it, and not free: clubs and academies pay; leagues, organisers and
+  schools are free unless `org_billing.free` says otherwise). Per active
+  team, monthly or yearly, card or BECS, on Squadroom's OWN Stripe account
+  through `app/api/billing/*` and `lib/billing/*` — test keys only
+  (`billingStripe()`), no `stripeAccount`, nothing shared with `lib/stripe`,
+  `app/api/payments` or a payment request: **a parent never pays Squadroom
+  for anything core and a club's bill can never be a line on a family's
+  invoice.** Prices, the free start (30 days, no card), the legal name and
+  the ABN are settings and PLACEHOLDERS until Joey sets them on
+  `/platform/billing`, which answers `joeylameri@outlook.com` alone
+  (`app_private.is_billing_admin`: a platform admin AND that sign-in
+  address). A club's state (`org_billing`, closed to every browser) is
+  written only by `billing_record` (service role, from the subscription and
+  invoices READ BACK from Stripe: the confirm route, the webhook with its own
+  secret `STRIPE_BILLING_WEBHOOK_SECRET`, the daily sweep). Owners and the
+  Treasurer run it (`may_run_billing`; More → Billing; cancel any time).
+  **Overdue never touches a family.** Reminders at 1, 7 and 14 days, seven
+  days' notice from day 23, and from day 30 — only if that notice is seven
+  days old — club SET-UP is read-only: one trigger function
+  (`refuse_when_billing_read_only`) on seven tables (teams, programs,
+  academy_extras, club_roles, venues, competitions, academies' settings),
+  refusing only the people who run the club, with one sentence (`SQ402`).
+  Never attach it to anything a family or a coach on the sideline writes
+  (messages, events, RSVPs, attendance, reports, registrations, join
+  requests, payments, players, members); `test-billing-rules` fails if the
+  list grows that way. A screen knows a club is billed from a MARKER row
+  `billing` in `academy_extras` (no new request; not a switch, not in
+  `EXTRAS`, never read by the database). Tax invoices are our own page over
+  Stripe's invoice (`taxInvoice()`), GST-inclusive, and say so while the ABN
+  is a placeholder. **Coach Pro's billing changed with it (0521; this
+  replaces "past_due is off" above):** seven days' grace on a failed card
+  (`team_coach_pro.past_due_since`), a team that ends or is deleted queues
+  its subscription's cancellation (`billing_jobs`, done by
+  `lib/billing/jobs.ts` — the database cannot call Stripe), and an owner or
+  Treasurer of a paying club adds Coach Pro as a line on the club's bill
+  (`source = 'bill'`). `scripts/test-billing-rules.mjs`,
+  `test-billing-club.mjs`; by hand `test-billing-local.mjs` (Joey's side,
+  local database) and `test-billing-stripe.mjs` (Stripe test clocks).

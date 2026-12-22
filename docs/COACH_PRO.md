@@ -43,11 +43,16 @@ and its code shares nothing with the clubs' fees (`lib/stripe`,
    endpoint as above, and a change to `isTestKey` in
    `lib/coach-pro-rules.ts` (and the confirm route's `cs_test_` check), with
    the suite's guard tests rewritten on purpose. Before that day, decide:
-   - **A failed card switches Coach Pro off at once** (`past_due` is off).
-     A paid month has three days' grace for a late webhook; a failed
-     renewal has none. Say if you want a grace period.
-   - **A deleted or ended team keeps its subscription at Stripe.** Nothing
-     cancels it automatically yet.
+   - ~~A failed card switches Coach Pro off at once.~~ **Decided (Joey, 22 Dec
+     2026; 0521): seven days' grace on a failed card, then off.** The day the
+     card first failed is `team_coach_pro.past_due_since`; Stripe's retries
+     do not restart it. A paid month still has three days' grace for a late
+     webhook.
+   - ~~A deleted or ended team keeps its subscription at Stripe.~~ **Decided
+     (the same day; 0521): it is cancelled at Stripe.** A team that ends or
+     is deleted queues `cancel_coach_pro` in `billing_jobs`; the server
+     cancels it (`lib/billing/jobs.ts`: after any billing webhook, and by
+     the daily sweep). See `docs/BILLING.md`.
    - GST, receipts and the wording of the terms for a paid add-on.
 
 ## For a builder (hiro items 25–35)

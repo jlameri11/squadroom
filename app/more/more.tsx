@@ -11,6 +11,7 @@ import { useLeagueGames, useOrgType } from '@/lib/hooks/use-league-games'
 import { PRO_FEATURES, useFeatures, type FeatureKey } from '@/lib/features'
 import { useLeanRole } from '@/lib/lean'
 import { useRoleRequestsWaiting } from '@/app/admin/requests/role-requests'
+import { BillingBanner } from '@/components/billing-banner'
 
 /**
  * More (the simplicity rebuild, 30 Nov 2026): everything that is not a tab,
@@ -154,6 +155,10 @@ export function MoreBody() {
   const proRow: RowDef[] = !isLeague && PRO_FEATURES.some((f) => on(f.key)) ? [{ key: 'coach_pro', href: '/more/coach-pro', label: 'Coach Pro' }] : []
   if (role === 'coach' && !runs) club.push(...proRow)
   const added = runs ? [...extraRows(on, isLeague, competition), ...(isStaff ? proRow : [])] : []
+  // 0520: the club's Squadroom bill. A row only where billing is live for this club (the `billing` marker rides in
+  // the list above), for its owner and the money role; nothing while billing is not live.
+  const billed = runs && on('billing' as FeatureKey)
+  if (billed && (org.role === 'owner' || areas.includes('money'))) club.push({ key: 'billing', href: '/more/billing', label: 'Billing' })
 
   return (
     <div className="p-4" data-more data-org={org.id}>
@@ -167,6 +172,7 @@ export function MoreBody() {
           <span className="flex-none text-lg text-ink-3" aria-hidden>›</span>
         </Link>
       )}
+      {billed && <BillingBanner orgId={org.id} />}
       <Group title="YOU" rows={you} />
       {club.length > 0 && <Group title={isLeague ? 'LEAGUE' : 'CLUB'} rows={club} />}
       <Group title="SAFETY" rows={safety} />
