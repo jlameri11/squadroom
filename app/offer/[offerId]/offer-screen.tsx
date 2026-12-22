@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
-import { moneyShort } from '@/lib/money'
-import { ConductSign } from '@/components/conduct-sign'
+import { money as fullMoney, moneyShort } from '@/lib/money'
+import { ConductSign, depositSplit } from '@/components/conduct-sign'
 import { useConduct } from '@/components/use-conduct'
 
 export type Offer = {
@@ -20,11 +20,19 @@ export type Offer = {
   trial: string | null
   fee_cents: number | null
   expires_at: string
-  state: 'open' | 'accepted' | 'declined' | 'lapsed'
+  state: 'open' | 'accepted' | 'declined' | 'lapsed' | 'awaiting_deposit'
   decided_at: string | null
   registration_id: string | null
   /** 'pending' after accepting where PlayFootball comes first (0221). */
   registration_status?: string | null
+  /** hiro item 8 (0362): the club, whether it has added Trial offers, and the fee as one total with its split. */
+  academy_id?: string
+  club?: string
+  offers_on?: boolean
+  requires_playfootball?: boolean
+  fee_request_id?: string | null
+  can_pay?: boolean
+  fee?: { net_cents: number; deposit_cents?: number; deposit_status?: string; balance_cents?: number; balance_due_on?: string | null; deposit_non_refundable?: boolean; currency?: string } | null
 }
 
 const money = moneyShort
@@ -53,6 +61,11 @@ export function OfferScreen({ offerId }: { offerId: string }) {
   // hiro item 9 (0364): the club's Code of Conduct, signed with a typed name before the place is accepted.
   const conduct = useConduct(null)
   const [signedName, setSignedName] = useState('')
+  // hiro item 8 (0361–0362): the email's link is for one account; a reason is optional; a yes may wait on the deposit.
+  const [token, setToken] = useState<string | null>(null)
+  const [linkNote, setLinkNote] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
+  const [note, setNote] = useState<string | null>(null)
 
   async function load() {
     const { data, error } = await createClient().rpc('my_offers')
@@ -63,10 +76,39 @@ export function OfferScreen({ offerId }: { offerId: string }) {
 
   useEffect(() => {
     ;(async () => {
+      // The link, where the email's was followed: is it this account's, and still good?
+      const k = new URLSearchParams(window.location.search).get('k')
+      if (k) {
+        const { error } = await createClient().rpc('open_offer_link' as never, { p_offer: offerId, p_token: k } as never)
+        if (error) setLinkNote(error.message)
+        else setToken(k)
+      }
       await load()
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offerId])
+
+  // The club's "accepted" email, once, when the place is theirs (the route remembers it was sent).
+  const acceptedHere = offer?.state === 'accepted' && offer.offers_on === true
+  useEffect(() => {
+    if (!acceptedHere) return
+    void fetch('/api/offers/accepted', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offerId }) }).catch(() => {})
+  }, [acceptedHere, offerId])
+
+  /** The fees' own checkout, for the next part owing — the deposit first. */
+  async function checkout(requestId: string, playerId: string): Promise<string | null> {
+    const res = await fetch('/api/payments/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestId, playerId }),
+    })
+    const body = await res.json().catch(() => ({}))
+    if (res.ok && body.url) {
+      window.location.href = body.url
+      return null
+    }
+    return body.error ?? 'The payment could not start.'
+  }
 
   async function accept() {
     if (!offer) return
@@ -79,12 +121,21 @@ export function OfferScreen({ offerId }: { offerId: string }) {
         return setError(refused)
       }
     }
-    const { data, error } = await createClient().rpc('accept_offer', { p_offer: offer.id })
+    const { data, error } = await createClient().rpc('accept_offer', { p_offer: offer.id, ...(token ? { p_token: token } : {}) } as never)
     if (error) {
       setBusy(null)
       return setError(error.message)
     }
-    const result = data as unknown as { registration_id: string; payment_request_id: string | null; player_id: string; waiting_for?: string | null }
+    const result = data as unknown as { registration_id: string | null; payment_request_id: string | null; player_id: string; waiting_for?: string | null; needs_deposit?: boolean }
+    // 0362: the yes is kept; the place is theirs when the deposit is paid.
+    if (result.needs_deposit && result.payment_request_id) {
+      const refused = offer.can_pay === false ? null : await checkout(result.payment_request_id, result.player_id)
+      if (refused === null && offer.can_pay !== false) return
+      setBusy(null)
+      await load()
+      setNote(offer.can_pay === false ? null : `Your yes is recorded. The deposit could not be taken just now: ${refused}`)
+      return
+    }
     if (result.payment_request_id && !result.waiting_for) {
       // The squad's fee, through the one checkout. The amount is read from
       // the database there, never sent from here.
@@ -115,7 +166,7 @@ export function OfferScreen({ offerId }: { offerId: string }) {
     if (offer.kind === 'returning' && !sure) return setSure(true)
     setBusy('decline')
     setError(null)
-    const { error } = await createClient().rpc('decline_offer', { p_offer: offer.id })
+    const { error } = await createClient().rpc('decline_offer', { p_offer: offer.id, ...(reason.trim() ? { p_reason: reason.trim() } : {}) } as never)
     setBusy(null)
     setSure(false)
     if (error) return setError(error.message)
@@ -125,8 +176,10 @@ export function OfferScreen({ offerId }: { offerId: string }) {
   if (offer === undefined) return error ? <p className="p-6 text-center text-sm" style={{ color: 'var(--no)' }}>{error}</p> : <ScreenSkeleton />
   if (offer === null) {
     return (
-      <p className="card m-4 p-6 text-center text-sm text-ink-2">
-        That offer isn&apos;t here. It may have been for another family&apos;s child, or the club may have withdrawn it.
+      <p className="card m-4 p-6 text-center text-sm text-ink-2" data-offer-missing>
+        {linkNote && /different account/.test(linkNote)
+          ? 'This offer was sent to a different account. Sign out and sign in with the email it was sent to.'
+          : 'That offer isn’t here. It may have been for another family’s child, or the club may have withdrawn it.'}
       </p>
     )
   }
@@ -136,6 +189,11 @@ export function OfferScreen({ offerId }: { offerId: string }) {
   const returning = offer.kind === 'returning'
   const heldForPlayFootball = offer.state === 'accepted' && offer.registration_status === 'pending'
   const conductDoc = offer.state === 'open' ? conduct.needs(offer.player_id) : null
+  // hiro item 8: the fee as ONE total, with the deposit that holds the place.
+  const lean = offer.offers_on === true
+  const total = offer.fee?.net_cents ?? offer.fee_cents
+  const deposit = lean && !offer.requires_playfootball && offer.fee?.deposit_cents && offer.fee.deposit_status !== 'paid' ? offer.fee.deposit_cents : 0
+  const waiting = offer.state === 'awaiting_deposit'
 
   return (
     <div className="p-3.5">
@@ -149,18 +207,87 @@ export function OfferScreen({ offerId }: { offerId: string }) {
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
           <dt className="text-ink-3">Program</dt>
           <dd>{offer.squad_program}</dd>
+          {lean && offer.club && (
+            <>
+              <dt className="text-ink-3">Club</dt>
+              <dd>{offer.club}</dd>
+            </>
+          )}
+          {lean && offer.season && (
+            <>
+              <dt className="text-ink-3">Season</dt>
+              <dd>{offer.season}</dd>
+            </>
+          )}
           <dt className="text-ink-3">Fee</dt>
-          <dd>{offer.fee_cents != null ? money(offer.fee_cents) : 'None'}</dd>
+          <dd data-offer-fee>
+            {lean && total != null ? fullMoney(total) : offer.fee_cents != null ? money(offer.fee_cents) : 'None'}
+            {lean && total != null && offer.fee?.deposit_cents ? (
+              <span className="block text-ink-2" data-offer-deposit>
+                {depositSplit(total, offer.fee.deposit_cents, offer.fee.balance_due_on)}. One total, paid in two parts.
+                {offer.fee.deposit_non_refundable ? ' The club says the deposit is non-refundable.' : ''}
+              </span>
+            ) : null}
+          </dd>
           <dt className="text-ink-3">{offer.state === 'open' ? 'Accept by' : 'Was open until'}</dt>
           <dd>{when(offer.expires_at)}</dd>
         </dl>
 
+        {linkNote && !/different account/.test(linkNote) && offer.state === 'open' && (
+          <p className="mt-3 text-xs text-ink-3" data-link-note>
+            The emailed link is no longer good ({linkNote}), but you are signed in as {first}&apos;s parent, so you can still answer here.
+          </p>
+        )}
+        {waiting && (
+          <div className="mt-3 rounded-lg p-3" style={{ background: 'var(--surface-2)' }} data-awaiting-deposit>
+            <p className="text-sm">
+              <b>You have said yes.</b> The place is {first}&apos;s as soon as the deposit{offer.fee?.deposit_cents ? ` of ${fullMoney(offer.fee.deposit_cents)}` : ''} is paid
+              {offer.fee?.deposit_status === 'processing' ? ' — your bank payment is clearing, which takes two or three business days.' : `, by ${when(offer.expires_at)}.`}
+            </p>
+            {offer.can_pay === false && (
+              <p className="mt-1 text-sm text-ink-2">{offer.club ?? 'The club'} takes the deposit itself (cash or a bank transfer) and records it; the place is confirmed the moment it does.</p>
+            )}
+            {note && <p className="mt-1 text-sm" style={{ color: 'var(--no)' }}>{note}</p>}
+            {error && <p className="mt-1 text-sm" style={{ color: 'var(--no)' }} role="alert">{error}</p>}
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {offer.can_pay !== false && offer.fee?.deposit_status !== 'processing' && offer.fee_request_id && (
+                <button
+                  onClick={async () => {
+                    setBusy('accept')
+                    setError(null)
+                    const refused = await checkout(offer.fee_request_id as string, offer.player_id)
+                    if (refused) {
+                      setBusy(null)
+                      setError(refused)
+                    }
+                  }}
+                  disabled={busy !== null}
+                  className="min-w-fit flex-1 rounded-xl px-4 py-3 font-semibold text-yes-ink disabled:opacity-50"
+                  style={{ background: 'var(--yes)' }}
+                  data-pay-deposit
+                >
+                  {busy === 'accept' ? 'Opening…' : 'Pay the deposit'}
+                </button>
+              )}
+              <button onClick={decline} disabled={busy !== null} className="min-w-fit rounded-xl border px-4 py-3 text-sm font-semibold disabled:opacity-50" style={{ borderColor: 'var(--line)', color: 'var(--ink-2)' }}>
+                {busy === 'decline' ? '…' : 'Changed our mind'}
+              </button>
+            </div>
+          </div>
+        )}
         {offer.state === 'open' && (
           <>
+            {lean && offer.requires_playfootball && (
+              <p className="mt-3 text-xs text-ink-3" data-offer-playfootball>
+                PlayFootball comes first: accepting holds the place, and nothing is paid here until the club has confirmed {first}&apos;s PlayFootball registration.
+              </p>
+            )}
             <p className="mt-3 text-xs text-ink-3">
               {returning
                 ? `Accepting keeps ${first}'s place${offer.fee_cents != null ? `, and the ${money(offer.fee_cents)} fee is paid next` : ''}. After the date, the club can give it to someone else.`
-                : `Accepting puts ${first} straight into the squad — the team chat and fixtures appear at once${offer.fee_cents != null ? `, and the ${money(offer.fee_cents)} fee is paid next` : ''}.`}
+                : deposit
+                  ? `Accepting and paying the ${fullMoney(deposit)} deposit puts ${first} into the squad — the team chat and fixtures appear at once, and the rest is on your payments screen.`
+                  : `Accepting puts ${first} straight into the squad — the team chat and fixtures appear at once${offer.fee_cents != null ? `, and the ${money(offer.fee_cents)} fee is paid next` : ''}.`}
             </p>
             {error && (
               <p className="mt-3 rounded-lg p-2.5 text-sm" style={{ background: 'var(--no-bg)', color: 'var(--no)' }}>
@@ -193,6 +320,12 @@ export function OfferScreen({ offerId }: { offerId: string }) {
               </div>
             ) : (
               <div className="mt-3 flex flex-wrap gap-2">
+                {lean && !returning && (
+                  <label className="mb-1 block w-full text-xs text-ink-3">
+                    If it is a no, a reason for the club (optional)
+                    <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} className="mt-0.5 w-full rounded-lg border p-2 text-sm" style={{ borderColor: 'var(--line)', color: 'var(--ink)' }} data-decline-reason />
+                  </label>
+                )}
                 {conductDoc && (
                   <div className="mb-1 w-full">
                     <ConductSign doc={conductDoc} name={signedName} onName={setSignedName} disabled={busy !== null} />
@@ -204,7 +337,7 @@ export function OfferScreen({ offerId }: { offerId: string }) {
                   className="min-w-fit flex-1 rounded-xl px-4 py-3 font-semibold text-yes-ink disabled:opacity-50"
                   style={{ background: 'var(--yes)' }}
                 >
-                  {busy === 'accept' ? 'Accepting…' : offer.fee_cents != null ? 'Accept and pay' : 'Accept the place'}
+                  {busy === 'accept' ? 'Accepting…' : deposit ? 'Accept and pay deposit' : offer.fee_cents != null && !(lean && offer.requires_playfootball) ? 'Accept and pay' : 'Accept the place'}
                 </button>
                 <button
                   onClick={decline}

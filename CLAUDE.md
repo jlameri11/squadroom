@@ -724,6 +724,70 @@ one and is meant to reach hundreds of academies.
   when the switch is on, so the two cannot disagree. The switch has no
   `for:` — a club that runs a tournament adds it too.
   `scripts/test-hiro-02-live-today.mjs`.
+- **The Code of Conduct is signed by name, and a deposit is part 1 of a fee
+  (hiro item 9, 20 Dec 2026; 0364–0366; switch `conduct_deposits`).** A club
+  writes its Code of Conduct in Settings → Club (`publish_conduct`: one for
+  everyone, or for parents, players, coaches; every save is a new version,
+  the old one retired, signatures keep their version). **A document from the
+  editor is live through `consent_documents.live_at`, never `published_at`**,
+  so none of 0084's tick-box readers (`public_programs.consents`,
+  `check_registration`, `outstanding_consents`, `my_family`, `set_consent`)
+  ever lists it; ask `app_private.conduct_document(club, audience)`, which is
+  null with the switch off. The signature is `consent_acceptances.signed_name`
+  (`sign_conduct`), and **the database refuses a registration without it**:
+  triggers on `registration_requests` (the public form, PlayFootball's Step
+  2, a coach registering), `program_registrations` (a program joined in the
+  app, an accepted offer) and `join_requests` (a join that adds a child). The
+  club's server approving a checked request, and staff adding someone else's
+  child by hand, are not the family registering and are let through (shown as
+  not signed in `conduct_signatures`). **The deposit model: one fee, one
+  total, and the deposit is part 1 of `quote_payment`'s schedule** (an amount
+  or a percentage of what THIS family owes; `app_private.deposit_cents`, 0
+  with the switch off). The balance is the rest of the same fee in its own
+  instalments from its own `due_on` — so the checkout, webhook, card fee, pay
+  later, reminders, who-owes and refunds are the fees' own, unchanged, and
+  nothing is ever a second fee. `payments.part` ('deposit' / 'balance') is
+  set by a trigger; `my_payment_requests` and `payment_register` give a fee
+  with a deposit ONE row with status `deposit_paid` between unpaid and paid —
+  a new reader of `payments.status` on such a fee must go through the quote.
+  On a fee with a deposit the club's quote is the family's (the sibling
+  discount follows the paying adult). **By hand** (new ground, Joey to
+  confirm): `record_payment_by_hand` lets the money role record the next part
+  of a fee THAT CARRIES A DEPOSIT as received in cash or by transfer
+  (`payments.method = 'by_hand'`, who recorded it); nobody can write
+  `payments` directly, and Stripe's webhook is still the only thing that
+  marks a card payment paid. "Non-refundable" is the club's words, shown
+  before paying; a refund is still the one refund path and the Treasurer's
+  decision. `scripts/test-hiro-09-conduct-deposits.mjs`.
+- **Trial offers: one action for a group, the club's own emails, and a place
+  held by its deposit (hiro item 8, 20 Dec 2026; 0361–0363; switch
+  `offers`).** A trial's screen gains the Trialists list
+  (`trialists`, `app/admin/programs/[programId]/trialists.tsx`): tick many or
+  a pencilled team, then `trial_bulk` through `POST /api/offers/bulk` —
+  invite, confirm, decline, offer, remind. The database does the action and
+  queues the message in the app, **which never names a child** (it is a
+  push); the route adds the club's email. **Template storage: only a club's
+  reworded emails are rows (`club_email_templates`); the standard wording and
+  every rendering live in `lib/mail/club-templates.ts`** (import-free, so a
+  suite renders one directly), a subject never takes a child's name
+  (`save_email_template` refuses it, `fillTemplate` would not fill it), and
+  with no mail key the action completes and the answer says `email:
+  'not_set_up'`. **How acceptance is bound to an account:** the email's link
+  is `/offer/{id}?k=<secret>`, a row in `offer_links` (the HASH, one offer,
+  one account, the offer's expiry; `lib/mail/club-email.ts` mints it — the
+  brief's `lib/signed-links.ts` signs storage URLs and was not the tool). It
+  opens nothing by itself: the page sends a signed-out visitor through
+  sign-in and back, `open_offer_link` / `accept_offer(offer, token)` refuse
+  another account, a used link and an expired one, and accepting still asks
+  "are you this child's parent". **`accept_offer` is still the one way an
+  offer becomes a membership** (`app_private.complete_offer` holds 0221's
+  writing): with `offers` on and an unpaid deposit on the squad's fee it
+  records the yes (`offers.accept_started_at`, state `awaiting_deposit`) and
+  the membership is made by a trigger on `payments` the moment the deposit is
+  paid (the webhook, or by hand); no deposit, or the switch off, and it is
+  made at once as before. PlayFootball first still holds: pending, and no
+  deposit asked. The three tables are closed to every browser.
+  `scripts/test-hiro-08-offers.mjs` (it refuses to run with a mail key set).
 - **Coach Pro is a paid add-on per team, on its own code path, in Stripe
   TEST mode** (hiro "pro", 20 Dec 2026; 0450–0451; `docs/COACH_PRO.md`). The
   coaching and development features (`PRO_FEATURES` in `lib/features.ts`:

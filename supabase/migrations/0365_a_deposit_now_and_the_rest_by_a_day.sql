@@ -385,7 +385,11 @@ begin
   if not exists (select 1 from public.players pl
                   where pl.id = p_player
                     and (v_req.team_id is null or pl.team_id = v_req.team_id)
-                    and (v_req.program_id is null or app_private.is_in_program(v_req.program_id, pl.id))) then
+                    and (v_req.program_id is null or app_private.is_in_program(v_req.program_id, pl.id)
+                         -- an offered place the family has said yes to, waiting on this very deposit (0361–0362)
+                         or exists (select 1 from public.offers o
+                                     where o.player_id = pl.id and o.squad_program_id = v_req.program_id
+                                       and o.status = 'open' and o.accept_started_at is not null))) then
     raise exception 'that player is not on this fee' using errcode = '22023';
   end if;
   v_q := public.quote_payment(p_request, p_player);

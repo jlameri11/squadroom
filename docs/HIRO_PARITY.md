@@ -16,7 +16,7 @@ Joey set on 20 Dec: items 1–2, then Coach Pro match day (25–29), then 8–11
 then the club website (36), then team management (17–24), then the rest.
 
 Count on 20 Dec, before any of the work: 0 ahead, 4 level, 33 behind.
-Now: 3 ahead, 6 level, 28 behind.
+Now: 3 ahead, 8 level, 26 behind.
 
 | # | hiro's feature | Status | Squadroom today | Where | Switch | Suite |
 |---|---|---|---|---|---|---|
@@ -27,8 +27,8 @@ Now: 3 ahead, 6 level, 28 behind.
 | 5 | Notices with Seen by and nudge | behind (league nudge) | Club → families done with re-ping; league → clubs has Seen by, no nudge | | `notice_nudge` | |
 | 6 | Unified member record | behind | Each path sets up guardians, team and chat; import does not; availability on none | | none | |
 | 7 | Member profile | behind | Card with number, stats, concussion flag; no position, captain, status, injured flag, seasons | | `player_profile` | |
-| 8 | Trials → offers | behind | Trials, grading and offers exist; no templates, bulk confirm/decline, conduct or deposit on accept | | `offers` | |
-| 9 | Code of conduct and deposits | behind | Conduct ticked at registration; no club editor; no deposits | | `conduct_deposits` | |
+| 8 | Trials → offers | level | A trial with a short form on the club's public page (current club and team, preferred position, the Code of Conduct); trialists land on the trial's list. Tick many, or a whole pencilled team, then one action with one confirm: invite to a session, confirm, tell them kindly it is a no, or make offers (three taps for a group). Each sends a message in the app that never names a child and the club's own email — six templates the club can reword, preview with its crest and colour, and reset. The family opens the offer from a link made for their account alone, signs the Code of Conduct, and pays the deposit that holds the place; the membership (registration, team, team chat, balance owing) is made when the deposit is paid or recorded, or at once where there is none. Decline with an optional reason, offer the place to the next child in one tap, expiry on the club's day, a one-tap reminder, and a board of offered, accepted, deposit paid, declined, expired. PlayFootball first still holds | A trial's screen under More → Programs (`app/admin/programs/[programId]/trialists.tsx`); Settings → Club → Trial and offer emails; `/offer/{id}`. 0361–0363 | `offers` | `test-hiro-08-offers` |
+| 9 | Code of conduct and deposits | level | The club writes its Code of Conduct in the app (one for everyone, or separate ones for parents, players and coaches), in versions; a signature keeps the version it signed. Signed with a typed name on every way of registering, and the database refuses the registration without it: the public form, PlayFootball's Step 2, a program joined in the app, an accepted offer, a join by link that adds a child. The club sees who has and has not signed; a family reads what it signed. A program's fee can carry a deposit (an amount or a percentage): one total with its split, the deposit paid first through the fee's own checkout on the club's own Stripe account, the balance an ordinary amount owing with its due date, reminders and instalments; told apart on Home, the payments list, the Treasurer's list, the receipt, refunds and the finance export; recorded by hand where a club has no card payments; "non-refundable" in the club's words before paying | Settings → Club → Code of Conduct; a program's screen (Fee and deposit, who signed); the registration form; Settings → Family; Payments. 0364–0366 | `conduct_deposits` | `test-hiro-09-conduct-deposits` |
 | 10 | Kit ordering | behind | Sizes and a kit list; no ordering, payment or supplier file | | `kit_orders` | |
 | 11 | Xero export | behind | Finance CSV; not Xero's format; no casual-staff pay | | `xero_export` | |
 | 12 | Compliance dashboard | level (to be gathered) | WWCC and certificates tracked with reminders; no one dashboard | | `compliance` | |

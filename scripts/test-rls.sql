@@ -7081,6 +7081,70 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
   end;
 
+  -- hiro item 8 (0361–0363): trial offers — the club's emails, the links, the group actions.
+  declare
+    o_had boolean; o_n integer; o_ok boolean; o_ok2 boolean; o_j jsonb; r text;
+  begin
+    select exists (select 1 from public.academy_extras where academy_id = ACAD_A and feature = 'offers') into o_had;
+    insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'offers') on conflict do nothing;
+
+    -- The three tables are closed to every browser, the owner's included.
+    select count(*) into o_n from (values ('offer_links'), ('club_email_templates'), ('trialist_steps')) t(name)
+     where has_table_privilege('authenticated', 'public.' || t.name, 'select')
+        or has_table_privilege('authenticated', 'public.' || t.name, 'insert')
+        or has_table_privilege('anon', 'public.' || t.name, 'select')
+        or not (select c.relrowsecurity from pg_class c where c.oid = ('public.' || t.name)::regclass);
+    r := case when o_n = 0 then 'PASS' else 'FAIL ('||o_n||')' end;
+    insert into rls_results values (3611,'an offer''s links, the club''s email wording and a trialist''s steps are closed to every browser: no grant to a signed-in person or a stranger, row security on (0361)', r);
+
+    -- A stranger can call none of it; the payment trigger is nobody's to call.
+    select count(*) into o_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+     where ns.nspname = 'public'
+       and ((p.proname in ('email_templates', 'save_email_template', 'reset_email_template', 'set_trial_form', 'open_offer_link',
+                           'accept_offer', 'decline_offer', 'my_offers', 'trial_bulk', 'trialists')
+             and has_function_privilege('anon', p.oid, 'execute'))
+         or (p.proname = 'payments_complete_offer' and has_function_privilege('authenticated', p.oid, 'execute')));
+    select o_n + count(*) into o_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+     where ns.nspname = 'public' and p.proname in ('accept_offer', 'decline_offer') and p.pronargs = 1;
+    r := case when o_n = 0 then 'PASS' else 'FAIL ('||o_n||')' end;
+    insert into rls_results values (3621,'a stranger can call none of the offer functions, the deposit''s trigger is no browser''s to call, and the old one-argument accept and decline are gone, not left beside the new (0361–0363)', r);
+
+    -- A parent and another tenant: no group action, no list, no rewording.
+    o_ok := true; o_ok2 := true;
+    perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      perform public.trial_bulk(p.id, 'offer', null) from public.programs p where p.academy_id = ACAD_A and p.kind = 'trial' limit 1;
+      o_ok := not found;
+    exception when others then null;
+    end;
+    begin
+      perform public.save_email_template(ACAD_A, 'offer', 'A parent''s subject', 'A parent rewording the club''s email.');
+      o_ok := false;
+    exception when others then null;
+    end;
+    select coalesce(bool_and(public.trialists(p.id) is null), true) into o_ok2 from public.programs p where p.academy_id = ACAD_A and p.kind = 'trial';
+    o_j := public.email_templates(ACAD_A);
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      perform public.save_email_template(ACAD_A, 'offer', 'Another club''s subject', 'Another tenant rewording this club''s email.');
+      o_ok := false;
+    exception when others then null;
+    end;
+    o_ok2 := o_ok2 and public.email_templates(ACAD_A) is null;
+    execute 'reset role';
+    r := case when o_ok and o_ok2 and o_j is null and not exists (select 1 from public.club_email_templates where academy_id = ACAD_A and subject like '%''s subject')
+              then 'PASS' else 'FAIL (writes refused: '||o_ok||', reads empty: '||o_ok2||')' end;
+    insert into rls_results values (3631,'a parent cannot make offers, read the trial''s list or reword the club''s emails; another tenant neither (0361, 0363)', r);
+
+    if not o_had then
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'offers';
+    end if;
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+  end;
+
   -- hiro item 9 (0364–0366): the signed Code of Conduct and deposits.
   declare
     h_doc uuid; h_had boolean; h_n integer; h_ok boolean; h_ok2 boolean; h_j jsonb; h_j2 jsonb; r text;
