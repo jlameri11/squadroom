@@ -19,8 +19,15 @@ const PAGE = 1000
 async function all(admin, table, cols, build) {
   const out = []
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await admin.from(table).select(cols).range(from, from + PAGE - 1)
-    if (error) throw new Error(`${table}: ${error.message}`)
+    // One Supabase timeout (an HTML error page, 22 Dec 2026) ended a whole
+    // run with every feature still lent: ask again before giving up.
+    let data = null, error = null
+    for (let attempt = 0; attempt < 5; attempt++) {
+      ;({ data, error } = await admin.from(table).select(cols).range(from, from + PAGE - 1))
+      if (!error) break
+      await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)))
+    }
+    if (error) throw new Error(`${table}: ${String(error.message).slice(0, 200)}`)
     out.push(...(data ?? []))
     if (!data || data.length < PAGE) break
   }

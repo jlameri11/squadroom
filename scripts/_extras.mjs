@@ -12,6 +12,8 @@
 //     and clear the list for their organisations while they look (bare).
 //
 // Either way the list is put back as it was found.
+import { REAL_ORGS } from './_orgs.mjs'
+
 export const ALL_EXTRAS = [
   'kit', 'sponsors', 'rosters', 'programs', 'club_health', 'activity', 'discipline', 'referees', 'referee_pay',
   'past_seasons', 'head_to_head', 'venues', 'imports', 'game_day', 'match_photos', 'match_video', 'player_of_match',
@@ -28,8 +30,9 @@ export const ALL_EXTRAS = [
 export async function lendAll(admin, academyIds) {
   let ids = academyIds
   if (!ids) {
+    // Never a real club: a suite neither reads nor writes one (7 Dec 2026).
     const { data } = await admin.from('academies').select('id')
-    ids = (data ?? []).map((a) => a.id)
+    ids = (data ?? []).map((a) => a.id).filter((id) => !REAL_ORGS.includes(id))
   }
   const { data: have } = await admin.from('academy_extras').select('academy_id, feature').in('academy_id', ids)
   const had = new Set((have ?? []).map((r) => `${r.academy_id}:${r.feature}`))
@@ -51,7 +54,7 @@ export async function bare(admin, ids) {
   let academyIds = ids
   if (!academyIds) {
     const { data } = await admin.from('academies').select('id')
-    academyIds = (data ?? []).map((a) => a.id)
+    academyIds = (data ?? []).map((a) => a.id).filter((id) => !REAL_ORGS.includes(id))
   }
   const { data: rows } = await admin.from('academy_extras').select('*').in('academy_id', academyIds)
   if (rows?.length) await admin.from('academy_extras').delete().in('academy_id', academyIds)

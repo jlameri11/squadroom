@@ -89,6 +89,9 @@ let giveBack = lender ? await lendAll(lender) : null
 if (giveBack) console.log(dim('  every feature lent to the demo for the run'))
 const unlend = async () => { const g = giveBack; giveBack = null; if (g) { await g(); console.log(dim('  the lent features taken back')) } }
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { lower(); await unlend().catch(() => {}); process.exit(130) })
+// A crash is not a reason to leave the demo (and the live site) with every
+// feature on: whatever ends the run, the lent features go back first.
+for (const kind of ['uncaughtException', 'unhandledRejection']) process.on(kind, async (e) => { console.error(String(e?.stack ?? e).slice(0, 600)); try { lower() } catch {} await unlend().catch(() => {}); process.exit(1) })
 
 const results = []
 // The demo between suites (5 Nov 2026): a suite that passes its own checks

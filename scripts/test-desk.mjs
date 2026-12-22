@@ -81,7 +81,7 @@ const weekendDay = [1, 2, 3, 4, 5, 6].map((n) => plus(today, n)).find((d) => [0,
 const weekendWord = dowOf(weekendDay) === 6 ? 'Saturday' : 'Sunday'
 
 // ---------------------------------------------------------------- the rows
-const made = { ownerId: null, venue: null, team: null, player: null, training: null, game: null, program: null, registration: null }
+const made = { ownerId: null, venue: null, team: null, player: null, training: null, soon: null, game: null, program: null, registration: null }
 const t0 = new Date().toISOString()
 
 async function tidy() {
@@ -174,6 +174,9 @@ try {
   made.team = (await must(admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} U15`, age_group: 'U15', season: '2026' }).select('id').single(), 'team')).id
   made.player = (await must(admin.from('players').insert({ academy_id: DEMO_ACADEMY, full_name: `${TAG} Kid`, team_id: made.team }).select('id').single(), 'player')).id
   made.training = (await must(admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: made.team, type: 'training', title: `${TAG} training`, starts_at: at(tomorrow, '05:00'), venue: `${TAG} Ground`, venue_id: made.venue }).select('id').single(), 'training')).id
+  // Needs you offers the next two trainings still to answer, and on a weekday the demo's own
+  // come first (22 Dec 2026): the nudge is proved on a training of this suite's a few minutes away.
+  made.soon = (await must(admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: made.team, type: 'training', title: `${TAG} training soon`, starts_at: new Date(Date.now() + 4 * 60000).toISOString(), venue: `${TAG} Ground`, venue_id: made.venue }).select('id').single(), 'training soon')).id
   made.game = (await must(admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: made.team, type: 'match', title: `${TAG} v Rovers`, opponent: 'Rovers', starts_at: at(weekendDay, '10:00'), venue: `${TAG} Ground`, venue_id: made.venue }).select('id').single(), 'game')).id
   made.program = (await must(admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Clinic`, status: 'open' }).select('id').single(), 'program')).id
   made.registration = (await must(admin.from('program_registrations').insert({ academy_id: DEMO_ACADEMY, program_id: made.program, player_id: made.player, status: 'pending', submitted_by: ownerId }).select('id').single(), 'registration')).id
@@ -287,10 +290,10 @@ try {
       check(Boolean(fewer), 'and the rail’s count drops by one')
 
       // ---- nudge (this suite's training: one child, nobody's phone)
-      const nudge = await page.$(`[data-desk-do="nudge"][data-desk-event="${made.training}"]`)
+      const nudge = await page.$(`[data-desk-do="nudge"][data-desk-event="${made.soon}"]`)
       check(nudge !== null, 'the training with someone still to answer is in Needs you, with Nudge')
       if (nudge) {
-        await click(page, `[data-desk-do="nudge"][data-desk-event="${made.training}"]`)
+        await click(page, `[data-desk-do="nudge"][data-desk-event="${made.soon}"]`)
         await page.waitForSelector('[data-desk-confirm="nudge"]', { timeout: 8000 }).catch(() => null)
         check((await page.$eval('[data-desk-confirm="nudge"]', (el) => el.getAttribute('data-desk-confirm-state')).catch(() => null)) === 'asking', 'Nudge asks first')
         await click(page, '[data-desk-yes]')
