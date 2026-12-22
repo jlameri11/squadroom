@@ -7386,6 +7386,117 @@ begin
     insert into rls_results values (4561,'a season''s minutes per player with what they were available for, for the people who run the team (0457)', r4561);
   end;
 
+  -- 0459–0460: the line-up planner (hiro item 27). A plan, its private
+  -- reasons and the words sent to a family live in tables no browser reads
+  -- or writes; the planner is the squad's coach's behind the club's switch
+  -- AND the team's Coach Pro; a draft shows a family nothing; publishing puts
+  -- only the selected side on the team sheet; a family reads the words about
+  -- its own child and never a reason.
+  declare
+    r4590 text := 'FAIL (did not finish)'; r4591 text := 'FAIL (did not finish)'; r4592 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    EV constant uuid := '00000000-0000-0000-0000-00000b0a5901';
+    ZOE constant uuid := '00000000-0000-0000-0000-0000000e0006';
+    v_p uuid[]; v_closed int := 0; v_refused int := 0; v_plan uuid; v_j jsonb; v_draft jsonb; v_sheet jsonb; v_notes jsonb; v_other jsonb; v_q text;
+  begin
+    begin
+      select array_agg(id order by full_name) into v_p from public.players where team_id = U8 and id <> ZOE;
+      delete from public.team_coach_pro where team_id = U8;
+      delete from public.academy_extras where academy_id = ACAD_A and feature in ('lineup_planner', 'match_board', 'safety_gates', 'concussion_standdown');
+      delete from public.player_concussions where academy_id = ACAD_A;
+      delete from public.suspensions where academy_id = ACAD_A;
+      insert into public.events (id, academy_id, team_id, type, title, opponent, starts_at, ends_at, created_by)
+      values (EV, ACAD_A, U8, 'match', 'RLS probe planner', 'Probe FC', now() + interval '5 days', now() + interval '5 days 1 hour', COACH);
+
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.lineup_planner(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'lineup_planner');
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.save_lineup_plan(EV, null, '{"format": 7}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_j := public.save_lineup_plan(EV, null, jsonb_build_object('format', 7, 'formation', '2-3-1',
+        'lineup', jsonb_build_object('on', (select jsonb_agg(jsonb_build_object('p', v_p[i], 'slot', i - 1)) from generate_series(1, 7) i), 'bench', jsonb_build_array(v_p[8])),
+        'not_selected', jsonb_build_array(jsonb_build_object('player', ZOE, 'reason', 'coach', 'note', 'RLS-SECRET-REASON'))));
+      v_plan := (v_j -> 'plan' ->> 'id')::uuid;
+      -- The coach's own browser reads and writes none of the three tables.
+      begin perform 1 from public.lineup_plans limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform 1 from public.lineup_plan_players limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform 1 from public.lineup_family_notes limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin update public.lineup_plans set name = 'x' where id = v_plan; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+
+      -- A parent, with a draft saved: nothing from any door.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.lineup_plans limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform 1 from public.lineup_plan_players limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform 1 from public.lineup_family_notes limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform public.lineup_planner(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.save_lineup_plan(EV, v_plan, '{"name": "x"}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.publish_lineup_plan(v_plan, '{}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.unpublish_lineup_plan(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.delete_lineup_plan(v_plan); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      v_draft := jsonb_build_object('sheet', public.event_lineup(EV), 'notes', public.my_lineup_notes(EV));
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.lineup_planner(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.publish_lineup_plan(v_plan, '{}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.lineup_plans limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform public.my_lineup_notes(EV); exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+
+      -- Published, each not-selected family told privately.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.publish_lineup_plan(v_plan, '{"squad": "tell", "not_selected": "tell"}'::jsonb);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_sheet := public.event_lineup(EV);
+      v_notes := public.my_lineup_notes(EV);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_other := public.my_lineup_notes(EV);
+      execute 'reset role';
+      select string_agg(n.title || ' ' || coalesce(n.body, '') || ' ' || n.payload::text, ' | ') into v_q
+        from public.notification_queue n where n.payload ->> 'event_id' = EV::text and n.kind in ('selected', 'not_selected');
+
+      r4590 := case when v_closed = 9 then 'PASS' else 'FAIL (closed doors '||v_closed||' of 9)' end;
+      r4591 := case when v_refused = 9 and v_draft -> 'sheet' = 'null'::jsonb and v_draft -> 'notes' = '[]'::jsonb then 'PASS'
+                    else 'FAIL (refusals '||v_refused||' of 9; a parent with a draft saved read '||left(v_draft::text, 120)||')' end;
+      r4592 := case when jsonb_array_length(v_sheet -> 'lineup' -> 'players') = 8
+                         and not exists (select 1 from jsonb_array_elements(v_sheet -> 'lineup' -> 'players') x where x ->> 'player_id' = ZOE::text or x ->> 'role' = 'out')
+                         and jsonb_array_length(v_notes) = 1 and v_notes -> 0 ->> 'player_id' = ZOE::text
+                         and v_notes::text not like '%RLS-SECRET%' and v_notes::text not like '%reason%'
+                         and v_other = '[]'::jsonb
+                         and v_q is not null and v_q not like '%RLS-SECRET%' and v_q not like '%Zoe%' and v_q not like '%'||ZOE::text||'%'
+                         and not exists (select 1 from public.messages m where m.event_id = EV) then 'PASS'
+                    else 'FAIL (the sheet '||left(coalesce(v_sheet::text,'null'), 80)||'; the family''s notes '||left(coalesce(v_notes::text,'null'), 120)||'; another club '||coalesce(v_other::text,'null')||'; the queue '||left(coalesce(v_q,'null'), 120)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4592 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (4590,'a line-up plan, its private reasons and the words sent to a family are in tables no browser reads or writes: not the coach''s, a parent''s or a stranger''s (0459)', r4590);
+    insert into rls_results values (4591,'the planner needs the club''s switch AND the team''s Coach Pro and is the squad''s coach''s; a parent and another club read, save, publish and delete nothing, and a draft shows a family no sheet and no note (0459–0460)', r4591);
+    insert into rls_results values (4592,'publishing puts only the selected side on the team sheet; a family reads the words about its own child and no reason; another club reads none; no notification names a child and nothing goes in the team chat (0460)', r4592);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

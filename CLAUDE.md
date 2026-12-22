@@ -864,6 +864,39 @@ one and is meant to reach hundreds of academies.
   `public_club_live_today(slug)` is for the club website (item 36): null
   until `club_site`. `scripts/test-hiro-25-match-board.mjs`,
   `scripts/test-hiro-26-time-on-field.mjs`.
+- **A planned side is private until the coach publishes it, and the coach
+  chooses who is told (hiro item 27, 22 Dec 2026; 0459–0461; switch
+  `lineup_planner`, Coach Pro).** The planner
+  (`app/calendar/[eventId]/planner/`) keeps a plan in `lineup_plans`, a
+  not-selected player's private reason and note in `lineup_plan_players`,
+  and the words a family was actually sent in `lineup_family_notes`. **All
+  three are closed to every browser** (RLS on, a restrictive nobody policy,
+  no grant) and reached only through `lineup_planner`, `save_lineup_plan`,
+  `publish_lineup_plan`, `unpublish_lineup_plan`, `delete_lineup_plan` (the
+  squad's coach or manager, the switch AND Coach Pro:
+  `app_private.planner_event_row`) and `my_lineup_notes` (a family, its own
+  child). **The one function a family may call reads a table with no reason
+  column**, so a reason cannot leak by a later edit to it; a new
+  family-readable function must never read `lineup_plan_players`. Publishing
+  writes the existing `event_lineups` (0125) — **only the selected side: a
+  not-selected child is not listed**, where the free sheet lists "Not this
+  week" — and hands the side to the match board through `board_setup`. The
+  coach's choices per game are `p_options`: `squad` tell / show / private,
+  `not_selected` tell / silent (a line the coach may edit, and words for one
+  family), `suspended` tell / silent (neutral words, "unavailable for
+  selection"). The planner's notifications name no child and carry no
+  reason, and nothing goes in the team chat; a family who said no, a banned
+  or a concussed child's family is never sent a "not selected" line. **Who
+  cannot be selected is one function, `app_private.selection_refusal(event,
+  player)`**, built on `app_private.suspension_now` (a suspension in the
+  game's own competition) and `app_private.standdown_now` (an uncleared
+  concussion): items 28 and 29 replace those two to add a club's own
+  suspension and the stand-down's return date, and nothing else changes.
+  The planner refuses an uncleared concussion and an applicable suspension;
+  the free `set_lineup` checks neither, as before. A game link opens a tab
+  with `#sheet`, not `?tab=`. The pitch's chip and lines are
+  `components/match-board/pitch.tsx`, shared with the board.
+  `scripts/test-hiro-27-lineup-planner.mjs`.
 - **The Club desk (Joey, 20 Dec 2026; 0338).** On a screen **1024px and
   wider**, the people who run a club (owner, admin, committee: lean role
   `owner`) or a league (`organiser`) get a desktop layout; a coach or a

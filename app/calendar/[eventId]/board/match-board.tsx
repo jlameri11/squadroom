@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Sheet } from '@/components/sheet'
 import { ShareCard } from '@/components/share-card'
 import { FORMATIONS, FORMATS, freeSlot, slotsFor, type Board, type BoardEvent, type Placed, type Setup } from '@/lib/match-board/derive'
+import { Chip, PitchLines } from '@/components/match-board/pitch'
 import { moved, useBoard, type BoardPlayer, type Stamp } from './use-board'
 
 /**
@@ -779,47 +780,6 @@ function StripButton({ children, onClick, mark }: { children: React.ReactNode; o
     <button type="button" onClick={onClick} className="min-w-fit rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }} data-strip={mark}>
       {children}
     </button>
-  )
-}
-
-function Chip({ id, name, number, where, selected, hot, badge, under, yellow, dim, onTap, dragProps }: {
-  id: string; name: string; number: number | string | null; where: 'on' | 'bench'; selected: boolean; hot: boolean
-  badge: string | null; under?: string | null; yellow: boolean; dim?: boolean
-  onTap: () => void; dragProps: Record<string, unknown>
-}) {
-  const ring = selected ? 'var(--brand)' : hot ? 'var(--accent)' : 'transparent'
-  return (
-    <button type="button" onClick={(e) => { e.stopPropagation(); onTap() }} {...dragProps}
-      data-chip={id} data-where={where} data-drop={`player:${id}`} data-hot={hot ? '' : undefined} aria-pressed={selected}
-      aria-label={`${typeof number === 'number' ? `${number} ` : ''}${name}, ${where === 'on' ? 'on the pitch' : 'on the bench'}${badge ? `, ${badge.replace("'", '')} minutes` : ''}${hot ? ', longest on' : ''}`}
-      className="flex w-[3.9rem] select-none flex-col items-center rounded-xl" style={{ touchAction: 'none', opacity: dim ? 0.35 : 1 }}>
-      <span className="relative grid h-11 w-11 place-items-center rounded-full text-sm font-bold tabular-nums"
-        style={{
-          background: selected ? 'var(--brand)' : 'var(--surface)', color: selected ? 'var(--brand-ink)' : 'var(--ink)',
-          boxShadow: `0 0 0 3px ${ring}, 0 1px 2px #0000002e`,
-        }}>
-        {number ?? name[0]}
-        {badge && (
-          <span className="absolute -right-2 -top-1.5 rounded-full px-1 text-[0.625rem] font-bold leading-4 tabular-nums"
-            style={hot ? { background: 'var(--accent)', color: 'var(--accent-ink)' } : { background: 'var(--ink)', color: 'var(--surface)' }} data-chip-minutes>{badge}</span>
-        )}
-        {yellow && <span className="absolute -bottom-0.5 -left-1 h-3.5 w-2.5 rounded-[2px] border" style={{ background: '#F5C518', borderColor: 'var(--surface)' }} aria-hidden />}
-      </span>
-      <span className="mt-0.5 block w-full truncate text-center text-[0.6875rem] font-semibold leading-tight" style={where === 'on' ? { color: 'var(--pitch-ink)' } : undefined}>{name}</span>
-      {under && <span className="block w-full truncate text-center text-[0.625rem] leading-tight text-ink-3">{under}</span>}
-    </button>
-  )
-}
-
-function PitchLines() {
-  const c = 'var(--pitch-line)'
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 opacity-50">
-      <div className="absolute inset-x-0 top-1/2 border-t" style={{ borderColor: c }} />
-      <div className="absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border" style={{ borderColor: c }} />
-      <div className="absolute bottom-0 left-1/2 h-[13%] w-[46%] -translate-x-1/2 border border-b-0" style={{ borderColor: c }} />
-      <div className="absolute left-1/2 top-0 h-[13%] w-[46%] -translate-x-1/2 border border-t-0" style={{ borderColor: c }} />
-    </div>
   )
 }
 
