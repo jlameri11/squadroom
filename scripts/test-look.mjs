@@ -192,7 +192,41 @@ try {
     reduced < 1 ? ok('and none at all under prefers-reduced-motion') : bad(`under reduce-motion a transition still takes ${reduced}ms`)
   }
   // ---- 7: the three menus
-  //@@MENUS@@
+  {
+    const { deskMenu, WAITING } = await import('../lib/desk/menu.ts')
+    const labels = (kind, facts) => deskMenu(kind, facts).flatMap((s) => s.items.map((i) => i.label)).join(' · ')
+    const club = labels('club', { registrations: true, money: true })
+    club === 'This week · Chat · Teams & people · Fixtures · Join requests · Money · Competitions · Coach Pro · Settings' ? ok(`the club menu: ${club}`) : bad(`the club menu reads ${club}`)
+    const coach = labels('coach', {})
+    !/Money|Join requests/.test(coach) && coach.startsWith('This week · Chat · Teams & people · Fixtures') ? ok(`a coach's is the club menu, trimmed: ${coach}`) : bad(`a coach's menu reads ${coach}`)
+    const family = labels('family', {})
+    family === 'Home · Fixtures · Chat · My family · Payments · Settings' ? ok(`the family menu: ${family} (Following waits for its screen)`) : bad(`the family menu reads ${family}`)
+    const player = labels('player', { has: { stats: '/x', highlights: '/x', development: '/x', training_log: '/x' } })
+    player === 'Home · Fixtures · Team chat · My stats · Highlights · Development · Training log · Settings' ? ok(`the player menu, once its screens exist: ${player}`) : bad(`the player menu reads ${player}`)
+    const bare = labels('player', {})
+    bare === 'Home · Fixtures · Team chat · Settings' ? ok(`and today, with ${Object.keys(WAITING).length} screens still being built, nothing is a dead link: ${bare}`) : bad(`the player menu without its screens reads ${bare}`)
+
+    for (const [who, email, org, kind] of [['the owner', OWNER, DEMO_ACADEMY, 'club'], ['a coach', COACH, DEMO_ACADEMY, 'coach'], ['a parent', PARENT, DEMO_ACADEMY, 'family'], ['the organiser', ORGANISER, DEMO_LEAGUE, 'league']]) {
+      const s = await open(email, org, { width: 1440 })
+      if (!s) { bad(`could not sign in as ${who}`); continue }
+      await s.page.goto(`${BASE}/`, { waitUntil: 'networkidle2', timeout: 90000 })
+      await s.page.waitForSelector('[data-desk-menu]', { timeout: 45000 }).catch(() => null)
+      const m = await s.page.evaluate(() => {
+        const nav = document.querySelector('[data-desk-menu]')
+        const on = nav?.querySelector('[aria-current="page"]')
+        return nav ? { kind: nav.getAttribute('data-desk-menu'), bg: getComputedStyle(nav).backgroundColor, bar: on ? getComputedStyle(on).borderLeftWidth : null, items: nav.querySelectorAll('[data-desk-nav]').length, home: document.querySelector('[data-desk-home]')?.getAttribute('data-desk-home') ?? null } : null
+      })
+      // In Black & white or a club's colours alike, the menu itself is white.
+      m && m.kind === kind && hex(m.bg) === '#ffffff' && m.bar === '4px' ? ok(`${who} at 1440: the ${kind} menu, white, a 4px bar on the current item (${m.items} items)`) : bad(`${who} at 1440: ${JSON.stringify(m)}`)
+      await s.context.close()
+    }
+    const p = await open(OWNER, DEMO_ACADEMY, { width: 1440 })
+    await p.page.goto(`${BASE}/desk/preview/player`, { waitUntil: 'networkidle2', timeout: 90000 })
+    await p.page.waitForSelector('[data-desk-home="player"]', { timeout: 45000 }).catch(() => null)
+    const pm = await p.page.evaluate(() => ({ kind: document.querySelector('[data-desk-menu]')?.getAttribute('data-desk-menu') ?? null, bg: getComputedStyle(document.querySelector('[data-desk-menu]') ?? document.body).backgroundColor, sample: Boolean(document.querySelector('[data-desk-sample-note]')) }))
+    pm.kind === 'player' && hex(pm.bg) !== '#ffffff' && pm.sample ? ok('the player preview (staff only): the dark player menu, marked as sample data') : bad(`the player preview: ${JSON.stringify(pm)}`)
+    await p.context.close()
+  }
 } finally {
   await browser.close()
 }

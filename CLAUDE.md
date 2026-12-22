@@ -836,6 +836,27 @@ one and is meant to reach hundreds of academies.
   game. Tests stub it with the `squadroom-test-forecast` cookie, honoured
   on localhost outside production only. The Coach Pro card in the rail
   follows `useCoachPro(org)` (`available && !on`). `scripts/test-desk.mjs`.
+- **The look, and the desktop frame for everybody (Joey, 22 Dec 2026;
+  `docs/DESIGN.md` is the manual and overrides the older brand notes above:
+  the black is `#0B0B0C`, dark is true black, and there is no gold and no
+  navy anywhere).** Squadroom has no colour of its own; the club's colour
+  is the ONLY accent (`--bar`, `--club`, `--club-text`, `--highlight`, made
+  readable by `lib/brand/colour.ts`; every club colour measured by
+  `scripts/look-contrast.mjs`); **`--brand` (the solid button) is never the
+  club's**. Barlow Condensed 700 capitals for headings, scores and times,
+  Inter for the rest (next/font). 4–6px corners and hairlines are Tailwind's
+  own tokens in `app/globals.css`, so `rounded-xl shadow` already follows.
+  **No emoji in anything the app draws**: `components/icons.tsx` (`Icon`,
+  `CardIcon`; `appLine` draws the mark of a line the database still stores
+  with one). The desk of 20 Dec is now a WHITE side menu for five kinds
+  (`lib/desk/use-desk.ts`: club, coach, league, family, player), its items
+  one pure function (`lib/desk/menu.ts`: a screen that does not exist is
+  absent, never a dead link); a coach and a parent at 1024px+ no longer get
+  the phone layout. A family's and a coach's desktop Home read only what
+  their phone Home reads. The player's Home is a typed contract
+  (`lib/desk/player.ts`) with a staff-only preview at
+  `/desk/preview/player`. `scripts/test-look.mjs`, `scripts/test-desk.mjs`,
+  `scripts/look-shots.mjs`.
 - **A stranger can call only the listed functions** (0185; five then, 17 on 30 Nov 2026, 19 on 1 Dec 2026 — `follow_team_push` and `unfollow_team_push` of 0327, a follower's phone with no account, the newest): the ones in
   `app_private.anon_callable`, each with a reason. Everything else in
   `public` has no anon grant, and test-rls 92 fails the day one appears.

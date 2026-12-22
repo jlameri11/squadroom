@@ -56,7 +56,7 @@ try {
     await new Promise((r) => setTimeout(r, 1500))
     const seen = await page.evaluate(() => ({
       desk: document.documentElement.hasAttribute('data-desk'),
-      rail: [...document.querySelectorAll('.desk-rail-link')].map((a) => a.textContent.trim().replace(/\s+/g, ' ')),
+      rail: [...document.querySelectorAll('.desk-menu-link')].map((a) => a.textContent.trim().replace(/\s+/g, ' ')),
       text: document.body.innerText.replace(/\s+/g, ' ').slice(0, 900),
       wide: document.documentElement.scrollWidth > window.innerWidth + 1,
       path: location.pathname,

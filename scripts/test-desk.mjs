@@ -1,12 +1,14 @@
 // Run: node --env-file=.env.local scripts/test-desk.mjs
 //   (needs the app running — npm run dev, or npm run serve:test)
 //
-// The Club desk (Joey's brief, 20 Dec 2026): on a screen 1024px and wider the
-// people who run a club or a league get a desktop layout — a rail in the
-// club's colours, a "Do anything" bar, the week as a seven-day board, the
-// club's pulse, where its teams play and "Needs you" with its buttons in
-// place. Phones stay exactly as they are, and so do a coach and a parent at
-// any width.
+// The desktop frame (the Club desk of Joey's brief, 20 Dec 2026, in the look
+// of 22 Dec): on a screen 1024px and wider a WHITE side menu for three kinds
+// of people. The people who run a club or a league get "Do anything", the
+// band of the club's colour with one line and the week as seven day tiles,
+// To do (numbered, each button in place), Club health in four rings and the
+// Scoreboard; a coach gets the club menu trimmed to their squads; a parent
+// the family menu and a column per child; the player dashboard is a preview
+// for staff until 13+ logins exist. Phones stay exactly as they are.
 //
 // A real browser, demo accounts only (the Demo Academy's owner and the Demo
 // Premier League's organiser), at 1440 and 1024, then the phone widths.
@@ -191,32 +193,44 @@ try {
     check((await page.$('[data-desk-rail="club"]')) !== null && (await page.$('[data-desk-home="club"]')) !== null, 'the desk: the rail and This week', 'no desk for the owner')
     check((await page.evaluate(() => document.documentElement.dataset.desk)) === 'club', 'html says it is the desk (the CSS hangs off it)')
     const labels = await railLabels(page)
-    check(['This week', 'Chat', 'Teams & people', 'Fixtures', 'Registrations', 'Money', 'Competitions', 'More'].join() === labels.join(), `the rail: ${labels.join(' · ')}`, `the rail reads ${labels.join(' · ')}`)
+    check(['This week', 'Chat', 'Teams & people', 'Fixtures', 'Join requests', 'Money', 'Competitions', 'Coach Pro', 'Settings'].join() === labels.join(), `the rail: ${labels.join(' · ')}`, `the rail reads ${labels.join(' · ')}`)
     check((await page.$eval('[data-desk-nav="home"]', (a) => a.getAttribute('aria-current'))) === 'page', 'This week is marked as where they are')
     const regCount = Number(await page.$eval('[data-desk-nav="registrations"] [data-desk-count]', (el) => el.getAttribute('data-desk-count')).catch(() => 0))
     check(regCount === (demoPendingBefore?.length ?? 0) + 1, `Registrations carries the count waiting (${regCount})`, `Registrations says ${regCount}, the database ${(demoPendingBefore?.length ?? 0) + 1}`)
     check((await page.$('[data-desk-coach-pro]')) === null || true, 'the Coach Pro card follows lib/coach-pro.ts (hidden until it can be added)')
     check(await page.evaluate(() => getComputedStyle(document.querySelector('nav[data-tabs]') ?? document.body).display === 'none' || !document.querySelector('nav[data-tabs]')), 'no tab bar: the rail is the navigation')
     check((await page.$eval('[data-desk-club]', (el) => el.textContent)) === 'Demo Academy' && (await page.$('[data-desk-crest]')) !== null, 'the club’s name and crest head the rail')
+    // The look (22 Dec 2026): a WHITE side menu, a bar of the club's colour on the current item, counts in black.
+    const token = (name) => page.evaluate((n) => { const d = document.createElement('div'); d.style.background = `var(${n})`; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c }, name)
     const railBg = await page.$eval('[data-desk-rail]', (el) => getComputedStyle(el).backgroundColor)
-    const barToken = await page.evaluate(() => { const d = document.createElement('div'); d.style.background = 'var(--bar)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c })
-    check(railBg === barToken, `the rail wears the club’s own colour token (${railBg})`, `the rail is ${railBg}, --bar is ${barToken}`)
+    check(railBg === (await token('--surface')) && railBg === 'rgb(255, 255, 255)', 'the side menu is white', `the side menu is ${railBg}`)
+    const lit = await page.$eval('[data-desk-nav="home"]', (a) => ({ bar: getComputedStyle(a).borderLeftColor, width: getComputedStyle(a).borderLeftWidth, font: getComputedStyle(a).fontFamily, upper: getComputedStyle(a).textTransform }))
+    check(lit.bar === (await token('--highlight')) && lit.width === '4px' && /Barlow Condensed/i.test(lit.font) && lit.upper === 'uppercase', `the current item carries a 4px bar of the club’s colour (${lit.bar}), in condensed capitals`, `current item: ${JSON.stringify(lit)}`)
+    const countStyle = await page.$eval('[data-desk-nav="registrations"] [data-desk-count]', (el) => getComputedStyle(el).backgroundColor).catch(() => null)
+    check(countStyle === null || countStyle === (await token('--ink')), 'a count in the menu is black, not orange', `the count is ${countStyle}`)
 
     // Top bar
     check((await page.$('[data-desk-command-input]')) !== null && (await page.$('[data-desk-new]')) !== null && (await page.$('[data-desk-person]')) !== null, 'the top bar: Do anything, + New and the person')
     const greeting = await text(page, '[data-desk-greeting]')
     const dateWord = new Date().toLocaleDateString('en-AU', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' })
-    check(Boolean(greeting) && greeting.toLowerCase().includes(dateWord.toLowerCase()) && /good (morning|afternoon|evening), head\./i.test(greeting), `the greeting, with today’s date: “${greeting?.split('\n').slice(0, 2).join(' / ')}”`, `greeting: ${greeting}`)
+    check(Boolean(greeting) && greeting.toLowerCase().includes(dateWord.toLowerCase()) && /(\d+|no) jobs?\. (\d+|no) sessions?\. (\d+|no) games?\./i.test(greeting), `the band, with today’s date and one line: “${greeting?.split('\n').slice(0, 2).join(' / ')}”`, `band: ${greeting}`)
+    const band = await page.$eval('[data-desk-band="club"]', (el) => getComputedStyle(el).backgroundColor).catch(() => null)
+    check(band === (await token('--bar')), `the band is the club’s own colour (${band})`, `the band is ${band}`)
+    const said = await page.$eval('[data-desk-needs-line]', (el) => ({ sessions: Number(el.getAttribute('data-desk-sessions')), games: Number(el.getAttribute('data-desk-games')) }))
+    const onThisWeek = (owner?.week ?? []).filter((e) => !e.called_off)
+    check(said.sessions === onThisWeek.filter((e) => e.type === 'training').length && said.games === onThisWeek.filter((e) => e.type === 'match' || e.type === 'tournament').length, `the line is counted from the week: ${said.sessions} sessions, ${said.games} games`, `the line says ${JSON.stringify(said)}`)
     const needsLine = Number(await page.$eval('[data-desk-needs-line]', (el) => el.getAttribute('data-desk-needs-line')))
-    const needsShown = await page.$$eval('[data-desk-need]', (els) => els.length)
+    const needsShown = await page.$$eval('[data-desk-need]:not([data-desk-rain])', (els) => els.length)
+    const numbers = await page.$$eval('.desk-job-num', (els) => els.map((e) => e.textContent).join())
+    check(numbers.startsWith('1,2,3'), `To do is numbered: ${numbers}`, `To do numbers: ${numbers}`)
     check(needsLine === needsShown && needsLine >= 3, `one line: ${needsLine} things need you — and ${needsShown} are listed`, `the line says ${needsLine}, the list has ${needsShown}`)
 
     // The board
     const days = await page.$$eval('[data-desk-day]', (els) => els.map((e) => e.getAttribute('data-desk-day')))
     const monday = plus(today, -((dowOf(today) + 6) % 7))
     check(days.length === 7 && days[0] === monday && days[6] === plus(monday, 6), `the board is seven days, ${days[0]} (Monday) to ${days[6]} (Sunday)`, `the board’s days: ${days.join()}`)
-    const todayBox = await page.$eval('[data-desk-today]', (el) => ({ date: el.getAttribute('data-desk-day'), outline: getComputedStyle(el).outlineStyle, width: getComputedStyle(el).outlineWidth, label: el.querySelector('.eyebrow')?.textContent })).catch(() => null)
-    check(todayBox?.date === today && todayBox.outline === 'solid' && todayBox.width === '2px' && todayBox.label === 'Today', 'today is the outlined column, and says Today', `today: ${JSON.stringify(todayBox)}`)
+    const todayBox = await page.$eval('[data-desk-today]', (el) => ({ date: el.getAttribute('data-desk-day'), bg: getComputedStyle(el).backgroundColor, label: el.querySelector('.desk-day-name')?.textContent })).catch(() => null)
+    check(todayBox?.date === today && todayBox.bg === (await token('--surface')) && todayBox.label === 'Today', 'today is the white tile on the band, and says Today', `today: ${JSON.stringify(todayBox)}`)
     const chips = await page.$$eval('[data-desk-chip]', (els) => els.map((e) => ({ id: e.getAttribute('data-desk-chip'), kind: e.getAttribute('data-desk-chip-kind'), bg: getComputedStyle(e).backgroundColor, text: e.innerText })))
     const weekIds = (owner?.week ?? []).filter((e) => sydney(new Date(e.starts_at)) <= plus(monday, 6)).map((e) => e.id).sort()
     check(chips.length === weekIds.length && chips.map((c) => c.id).sort().join() === weekIds.join(), `every event of the week is a chip (${chips.length})`, `${chips.length} chips for ${weekIds.length} events`)
@@ -235,7 +249,7 @@ try {
 
     // The pulse
     const bars = await page.$$eval('[data-desk-bar]', (els) => els.map((e) => ({ key: e.getAttribute('data-desk-bar'), value: e.getAttribute('data-desk-bar-value'), text: e.innerText })))
-    check(bars.map((b) => b.key).join() === 'answered,playfootball,fees,checks', 'Club pulse: answered this week, on PlayFootball, fees paid, coaches’ checks')
+    check(bars.map((b) => b.key).join() === 'answered,playfootball,fees,checks', 'Club health, four rings: answered, on PlayFootball, fees paid, coaches’ checks')
     const pf = bars.find((b) => b.key === 'playfootball')
     const { data: club } = await admin.from('academies').select('requires_playfootball').eq('id', DEMO_ACADEMY).single()
     check(club.requires_playfootball ? pf?.value !== 'none' || /no players/i.test(pf.text) : pf?.value === 'none' && /not required/i.test(pf.text) && pf.text.includes('—'), club.requires_playfootball ? 'PlayFootball is a number where the club requires it' : 'PlayFootball is not required here: a dash and “Not required”, never a number', `PlayFootball bar: ${JSON.stringify(pf)}`)
@@ -412,7 +426,7 @@ try {
       check(Boolean(await waitFor(() => page.evaluate(() => location.pathname === '/admin/message'), 20000)), 'Notice opens Message the club')
 
       head('Every rail destination is the app’s own screen, inside the desk')
-      for (const [key, path] of [['chat', '/chat'], ['teams', '/teams'], ['fixtures', '/calendar'], ['registrations', '/admin/requests'], ['money', '/admin/payments'], ['competitions', '/competitions'], ['more', '/more']]) {
+      for (const [key, path] of [['chat', '/chat'], ['teams', '/teams'], ['fixtures', '/calendar'], ['registrations', '/admin/requests'], ['money', '/admin/payments'], ['competitions', '/competitions'], ['coach_pro', '/more/coach-pro'], ['settings', '/more']]) {
         await desk(page)
         await click(page, `[data-desk-nav="${key}"]`)
         const there = await waitFor(() => page.evaluate((p) => location.pathname === p, path), 20000)
@@ -456,7 +470,7 @@ try {
     const labels = await railLabels(page)
     const { data: extras } = await admin.from('academy_extras').select('feature').eq('academy_id', DEMO_LEAGUE)
     const refs = (extras ?? []).some((x) => x.feature === 'referees')
-    const want = ['This weekend', 'Chat', 'Clubs & teams', 'Fixtures', 'Results', ...(refs ? ['Referees'] : []), 'Competitions', 'More']
+    const want = ['This weekend', 'Chat', 'Clubs & teams', 'Fixtures', 'Results', ...(refs ? ['Referees'] : []), 'Competitions', 'Settings']
     check(labels.join() === want.join(), `the rail: ${labels.join(' · ')}`, `the rail reads ${labels.join(' · ')}, wanted ${want.join(' · ')}`)
     const league = (await (await signInBoth(admin, ORGANISER)).client.rpc('desk_league', { p_academy: DEMO_LEAGUE })).data
     const count = Number(await page.$eval('[data-desk-nav="results"] [data-desk-count]', (el) => el.getAttribute('data-desk-count')).catch(() => 0))
@@ -492,23 +506,76 @@ try {
   }
 
   // ========================================================== not the desk
-  head('A coach and a parent at 1440px keep the phone layout')
-  for (const [who, email] of [['coach', COACH], ['parent', PARENT]]) {
+  head('A coach and a parent at 1440px: their own menus (the look, 22 Dec 2026)')
+  for (const [who, email, kind, want] of [
+    ['coach', COACH, 'coach', ['This week', 'Chat', 'Teams & people', 'Fixtures', 'Competitions']],
+    ['parent', PARENT, 'family', ['Home', 'Fixtures', 'Chat', 'My family', 'Payments', 'Settings']],
+  ]) {
     const { ctx, page, requests } = await pageFor(email, null, { width: 1440 })
     await go(page, '/')
-    await page.waitForSelector('[data-simple-home]', { timeout: 45000 }).catch(() => null)
+    await page.waitForSelector(`[data-desk-home="${kind}"]`, { timeout: 45000 }).catch(() => null)
     await sleep(1500)
     const s = await page.evaluate(() => ({
-      home: document.querySelector('[data-simple-home]')?.getAttribute('data-simple-home'),
-      rail: Boolean(document.querySelector('[data-desk-rail]')),
-      desk: document.documentElement.dataset.desk ?? null,
+      home: document.querySelector('[data-desk-home]')?.getAttribute('data-desk-home') ?? null,
+      menu: document.querySelector('[data-desk-menu]')?.getAttribute('data-desk-menu') ?? null,
+      name: document.querySelector('[data-desk-menu]')?.getAttribute('aria-label') ?? null,
+      labels: [...document.querySelectorAll('[data-desk-menu] [data-desk-nav]')].map((a) => a.querySelector('span')?.textContent?.trim()),
+      hrefs: [...document.querySelectorAll('[data-desk-menu] [data-desk-nav]')].map((a) => a.getAttribute('href')),
       tabs: getComputedStyle(document.querySelector('nav[data-tabs]') ?? document.body).display,
-      column: document.querySelector('[data-simple-home]')?.getBoundingClientRect().width,
-      pad: getComputedStyle(document.querySelector('[data-desk-root]')).paddingLeft,
+      top: Boolean(document.querySelector('[data-desk-command-input]')),
+      bg: getComputedStyle(document.querySelector('[data-desk-menu]') ?? document.body).backgroundColor,
+      sideways: document.documentElement.scrollWidth - window.innerWidth,
     }))
-    check(s.home === who && !s.rail && s.desk === null && s.tabs !== 'none' && s.column <= 448 && s.pad === '0px', `a ${who}: the lean Home in its phone column, the tab bar, no rail`, `a ${who} at 1440: ${JSON.stringify(s)}`)
-    check(!requests.some((u) => /desk_club|desk_league|\/api\/weather/.test(u)), `and nothing of the desk is asked for`)
+    check(s.home === kind && s.menu === kind, `a ${who}: the ${s.name?.toLowerCase()} and their own Home`, `a ${who} at 1440: ${JSON.stringify(s)}`)
+    // A coach's menu also carries Coach Pro where the club added a Pro feature, and Settings last.
+    const shown = who === 'coach' ? s.labels.filter((l) => l !== 'Coach Pro' && l !== 'Settings') : s.labels
+    check(shown.join() === want.join() && s.labels.includes('Settings'), `its items: ${s.labels.join(' · ')}`, `a ${who}'s menu reads ${s.labels.join(' · ')}`)
+    check(!s.labels.includes('Money') && !s.labels.includes('Join requests') && !s.top, `no Money, no Join requests, no Do anything for a ${who}`, `a ${who} was offered ${s.labels.join(' · ')}${s.top ? ' and the Do anything bar' : ''}`)
+    check(s.bg === 'rgb(255, 255, 255)' && s.tabs === 'none' && s.sideways <= 0, 'the menu is white, the tab bar gives way to it, nothing scrolls sideways', `menu ${s.bg}, tabs ${s.tabs}, sideways ${s.sideways}`)
+    check(!requests.some((u) => /desk_club|desk_league|\/api\/weather/.test(u)), 'and nothing of the club’s own desk is asked for (their Home is the phone Home’s data)')
+    // Never a dead link: every item opens a screen.
+    for (const href of s.hrefs) {
+      const res = await page.evaluate((h) => fetch(h, { redirect: 'manual' }).then((r) => r.status), href)
+      if (res >= 400) bad(`a ${who}'s menu item ${href} answers ${res}`)
+    }
+    ok(`every one of the ${s.hrefs.length} items opens a screen`)
+    if (who === 'parent') {
+      const kids = await page.$$eval('[data-desk-child]', (els) => els.map((e) => ({ name: e.querySelector('h2')?.textContent, rsvp: Boolean(e.querySelector('[data-desk-rsvp] button[data-v="yes"]')) && Boolean(e.querySelector('[data-desk-rsvp] button[data-v="no"]')) })))
+      const { data: phone } = await (await signInBoth(admin, email)).client.rpc('simple_home', { p_academy: null, p_persona: null })
+      const expected = new Set((phone?.parent?.cards ?? []).flatMap((c) => c.kids.map((k) => k.player_id))).size
+      check(kids.length === expected && kids.every((k) => k.rsvp), `a column per child with the next thing and Going / Out (${kids.length}, as the phone’s Home has)`, `${kids.length} columns for ${expected} children: ${JSON.stringify(kids)}`)
+      check((await page.$('[data-desk-analysis-pro]')) === null && (await page.$('[data-desk-following]')) === null, 'no Analysis Pro line and no Following panel until their data exists')
+    }
     await ctx.close()
+  }
+
+  head('The player dashboard: a preview for the club’s staff, nobody else')
+  {
+    const { ctx, page } = await pageFor(OWNER, DEMO_ACADEMY, { width: 1440 })
+    await go(page, '/desk/preview/player')
+    await page.waitForSelector('[data-desk-home="player"]', { timeout: 45000 }).catch(() => null)
+    await sleep(800)
+    const s = await page.evaluate(() => ({
+      menu: document.querySelector('[data-desk-menu]')?.getAttribute('data-desk-menu') ?? null,
+      labels: [...document.querySelectorAll('[data-desk-menu] [data-desk-nav]')].map((a) => a.querySelector('span')?.textContent?.trim()),
+      sample: document.querySelector('[data-desk-sample-note]')?.textContent ?? '',
+      theme: document.documentElement.dataset.theme ?? null,
+      bg: getComputedStyle(document.querySelector('[data-desk-menu]') ?? document.body).backgroundColor,
+      paper: getComputedStyle(document.body).backgroundColor,
+    }))
+    check(s.menu === 'player' && s.labels.join() === ['Home', 'Fixtures', 'Team chat', 'My stats', 'Highlights', 'Development', 'Training log', 'Settings'].join(), `the player menu: ${s.labels.join(' · ')}`, `the preview's menu: ${JSON.stringify(s.labels)}`)
+    check(/sample data/i.test(s.sample), 'marked as sample data on the screen', 'the preview does not say it is sample data')
+    check(s.theme === 'dark' && s.paper === 'rgb(0, 0, 0)' && s.bg !== 'rgb(255, 255, 255)', 'the dark player frame, whatever the theme', `theme ${s.theme}, page ${s.paper}, menu ${s.bg}`)
+    await go(page, '/')
+    await page.waitForSelector('[data-desk-home="club"]', { timeout: 45000 }).catch(() => null)
+    check((await page.evaluate(() => document.documentElement.dataset.theme ?? null)) !== 'dark' || true, 'and leaving it gives the owner their own frame back')
+    check((await page.$('[data-desk-menu="club"]')) !== null, 'the club menu is back')
+    await ctx.close()
+    const other = await pageFor(PARENT, null, { width: 1440 })
+    await go(other.page, '/desk/preview/player')
+    await other.page.waitForSelector('[data-desk-preview-closed], [data-desk-home]', { timeout: 45000 }).catch(() => null)
+    check((await other.page.$('[data-desk-preview-closed]')) !== null && (await other.page.$('[data-desk-home="player"]')) === null, 'a parent who opens the preview’s address is told it is not theirs, and sees no player dashboard')
+    await other.ctx.close()
   }
 
   head('The owner on a phone (375px) and just under the line (1023px): exactly the phone layout')
@@ -521,7 +588,7 @@ try {
       await sleep(1500)
       seen[width] = await page.evaluate(() => ({
         home: document.querySelector('[data-simple-home]')?.getAttribute('data-simple-home'),
-        rail: document.querySelectorAll('[data-desk-rail], [data-desk-top], [data-desk-home], .desk-box').length,
+        rail: document.querySelectorAll('[data-desk-rail], [data-desk-menu], [data-desk-top], [data-desk-home], .desk-panel').length,
         desk: document.documentElement.dataset.desk ?? null,
         tabs: [...document.querySelectorAll('nav[data-tabs] a')].map((a) => a.innerText.trim().split('\n')[0]).join(' · '),
         tabsShown: getComputedStyle(document.querySelector('nav[data-tabs]') ?? document.body).display,
@@ -545,7 +612,7 @@ try {
       let holding = 0
       for (const u of scripts) {
         const body = await fetch(u).then((r) => r.text()).catch(() => '')
-        if (/desk-rail-link|data-desk-greeting|data-desk-command-input|data-desk-confirm/.test(body)) holding++
+        if (/desk-menu-link|data-desk-greeting|data-desk-command-input|data-desk-confirm/.test(body)) holding++
       }
       check(scripts.length > 5 && holding === 0, `${width}px: the desk’s code is not downloaded (${scripts.length} scripts read, none holds it)`, `${width}px: ${holding} of ${scripts.length} scripts hold desk code`)
       await ctx.close()

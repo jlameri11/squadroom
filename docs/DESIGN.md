@@ -184,3 +184,91 @@ reaches a screen under 1024px.
 | Token pairs AA, the two dark blocks agree | `scripts/test-brand.mjs` |
 | Club colours end to end | `scripts/test-branding.mjs` |
 | Before and after, every main screen, four people, light and dark, 375 and 1440 | `scripts/look-shots.mjs before|after|pairs` → `.shots/look/` |
+
+## The desktop frame (1024px and wider)
+
+![The club's page](design/dashboard-club.png)
+
+Designs: `design/dashboard-club.dc.html`, `dashboard-parent.dc.html`,
+`dashboard-player.dc.html` (authoritative; `club-desk*.dc.html` are
+superseded). Under 1024px nothing here exists: every rule is inside
+`@media (min-width: 1024px)` and `html[data-desk]`, the code is an
+`import()` made only when the frame is showing, and phones keep their bottom
+tabs exactly as they are.
+
+**A WHITE side menu** (`components/desk/desk-chrome.tsx`, `.desk-menu`):
+condensed capitals, a 4px bar of the club's colour on the current item, a
+count in **black** (orange stays for "needs you" on the page). Who gets
+which is `lib/desk/use-desk.ts`; the items are one pure function,
+`lib/desk/menu.ts` (`deskMenu(kind, facts)`).
+
+| Who (`DeskKind`) | Menu | Home (`app/desk/`) |
+|---|---|---|
+| `club` — owner, admin, committee | This week · Chat · Teams & people · Fixtures · Join requests (who may decide them) · Money (who may see it) · Competitions · *Coaching:* Coach Pro · Settings · "You're also … Switch" | `desk-home.tsx`: the band, "3 jobs. 6 sessions. 2 games.", seven day tiles, To do, Club health, Scoreboard, Club chat |
+| `coach` — coach, manager, coordinator | the club menu **trimmed**: no Money, no Join requests, no "Do anything"; Coach Pro when the club added a Pro feature | `coach-desk.tsx`: their squads on the band, To do (who has not answered, with Nudge), Who's coming (a ring a squad), Scoreboard, Latest chat |
+| `league` — organiser | This weekend · Chat · Clubs & teams · Fixtures · Results · Referees (when added) · Competitions · Settings | `league-desk.tsx`: the band, To do, Clubs entered, League chat, This weekend by ground as scoreboard rows |
+| `family` — parent, adult player | Home · Fixtures · Chat · My family · Payments · Settings · "Your clubs … Find another" | `family-desk.tsx`: a column per child (the next thing, Going / Out), To do, Latest chat |
+| `player` — a player's own login (13+) | Home · Fixtures · Team chat · (My stats · Highlights · Development · Training log when their screens exist) · Settings. **Dark**, whatever the theme | `player-desk.tsx`, from `PlayerDeskData` |
+
+Decisions made here (the brief left them open):
+
+- **A coach on a desktop is club staff for their teams** and gets the club
+  menu cut to what is theirs. Their Home is their phone Home's own data
+  (`simple_home`'s `coach.squads`), laid out wide — `desk_club` answers only
+  the people who run the club, and no migration was added to change that.
+- **"Settings" opens More** (`/more`): on a desktop it is the one door to
+  everything that is not a menu item (Me, Club settings, Safety, Add
+  features). The app bar's own More button is hidden there, as before.
+- **The player's menu has Settings** though the design does not: a player
+  must be able to reach their own details and sign out.
+- **"Do anything", + New and the person** are a sticky bar across the top
+  for the people who run a club or a league; on "This week" it takes the
+  band's colour and is the top of the band.
+- **The club's page keeps Club chat** as a fourth panel (the design has
+  three): the desk already read it and the suite proves it.
+- **An item whose screen does not exist is absent, never a dead link.**
+  Waiting (`WAITING` in `lib/desk/menu.ts`), switched on by passing its
+  address in `facts.has`: `events` (club, coach: Agent 5), `following`
+  (family: no signed-in Following screen yet), `stats`, `highlights`,
+  `development`, `training_log` (player: Agents 2 and 5).
+
+### The numbers
+
+Nothing on a desktop Home is asked for the desk except the club's and the
+league's own (`desk_club`, `desk_league`, 0338). A family's and a coach's are
+the requests their phone Home and Chat tab already make, so a desktop can
+never show a number the phone does not. The headline is counted, not
+written: jobs = the rows of To do; sessions and games = this week's events
+that are not called off. A ring with nothing to measure is an empty ring, a
+dash and the reason — never an invented number.
+
+### A family's Home: the hooks
+
+![A family's Home](design/dashboard-parent.png)
+
+`FamilyDesk({ data, following, analysisPro })`:
+
+- `following?: FollowedTeam[]` (`{ id, title, sub, score, href }`): the
+  Following panel is drawn only when rows are passed.
+- `analysisPro?: { child, href } | null`: Agent 3's entitlement. One calm
+  line ("Want Leo's minutes, stats and full highlights reel?  Analysis
+  Pro"), drawn only when it is passed — pass it when the child's team has no
+  Coach Pro and the child has no entitlement; never a pop-up.
+
+### A player's Home: the data contract
+
+![The player's Home (the staff preview, sample data)](design/dashboard-player.png)
+
+`lib/desk/player.ts` — `PlayerDeskData`, documented field by field. A part
+that is `null` is not drawn. Today `usePlayerDesk` (in
+`app/desk/player-desk.tsx`) fills `player` and `next` from `simple_home`
+(a player's phone Home is the parent Home for themselves) and leaves
+`vote`, `season`, `highlights`, `goals`, `training` and `links` null — to
+be filled from Agent 2's and Agent 5's functions when their branches merge.
+`TrainingLog` takes `onRate` for the training log's own write.
+
+A real account sees the player frame only when its persona is `player`
+(`simple_home`), i.e. a player's own login. Until those exist, the whole
+design is at **`/desk/preview/player`**: for the people who run a club, on a
+screen 1024px and wider, fed by `playerSample()` and marked "Sample data" on
+the screen. Anybody else who opens that address is told it is not theirs.

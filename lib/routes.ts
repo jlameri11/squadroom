@@ -44,7 +44,7 @@ export const BARE = [
  */
 export const APP_ROOTS = new Set([
   'admin', 'api', 'auth', 'c', 'calendar', 'card', 'chat', 'clubs', 'competitions', 'directory',
-  'for-clubs', 'join', 'join-competition', 'more', 'my', 'offer', 'payments', 'platform', 'privacy', 'programs', 'ref', 'referee',
+  'desk', 'for-clubs', 'join', 'join-competition', 'more', 'my', 'offer', 'payments', 'platform', 'privacy', 'programs', 'ref', 'referee',
   'scan', 'settings', 'signin', 'signup', 'start', 'status', 'support', 'teams', 'terms',
 ])
 

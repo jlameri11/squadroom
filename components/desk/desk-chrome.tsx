@@ -4,10 +4,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { SignOut } from '@/components/sign-out'
-import { useCoachPro } from '@/lib/coach-pro'
+import { Icon } from '@/components/icons'
+import { PRO_FEATURES } from '@/lib/features'
+import { currentItem, deskMenu, type MenuFacts, type MenuItem } from '@/lib/desk/menu'
 import { matchCommands, type DeskAction } from '@/lib/desk/commands'
 import { useCommandContext, useDeskData, type DeskData } from '@/lib/desk/use-desk-data'
-import type { DeskKind } from '@/lib/desk/use-desk'
+import { PLAYER_PREVIEW, type DeskKind } from '@/lib/desk/use-desk'
+import { playerSample } from '@/lib/desk/player'
 import { invalidateScreen } from '@/lib/hooks/use-screen'
 import { wearHat } from '@/lib/lean'
 import { getOrg, setOrg } from '@/lib/org'
@@ -16,76 +19,27 @@ import { teamAdderFrom } from '@/app/admin/teams/new-team'
 import { DeskActionSheet, type DeskTask } from './desk-actions'
 
 /**
- * The desk's frame (the Club desk, Joey 20 Dec 2026): the rail down the left
- * in the club's colours, and the bar across the top — "Do anything", + New,
- * the person. It is mounted by the root layout only on a screen 1024px and
- * wider for somebody who runs a club or a league (components/desk/desk-mount),
- * and it stays put while the screens change beside it: every rail item is one
- * of the app's own screens, drawn in the column to its right.
+ * The desktop frame (the Club desk of 20 Dec 2026, redrawn by the look brief
+ * of 22 Dec): a WHITE side menu — condensed capitals, a bar of the club's
+ * colour on the current item, counts in black — and, for the people who run
+ * a club or a league, the bar across the top: "Do anything", + New, the
+ * person. It is mounted by the root layout only on a screen 1024px and wider
+ * (components/desk/desk-mount), and it stays put while the screens change
+ * beside it: every menu item is one of the app's own screens, drawn in the
+ * column to its right.
  *
- * The rail wears `--bar`, which IS the club's colour where the person's
- * Appearance is Club colours (lib/brand/colour.ts) and Squadroom's near-black
- * where it is not — never a colour painted by hand. A count is the orange
- * pill and nothing else: orange means "needs you".
+ * Three kinds of people, three menus (lib/desk/menu.ts): club staff (a coach
+ * gets it trimmed; a league its own version), a family, and a player's own
+ * login — whose frame is dark whatever the theme, as designed.
  */
 
 const HAT_WORD: Record<string, string> = { parent: 'Parent', player: 'Player', coach: 'Coach', owner: 'Owner', league: 'Organiser' }
 const hatWord = (persona: string) => roleWordFor(persona, HAT_WORD[persona] ?? 'Member')
 
-type Item = { key: string; href: string; label: string; count?: number; icon: React.ReactNode; also?: string[] }
-
-const ICON = {
-  home: <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
-  chat: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z" />,
-  people: (
-    <>
-      <circle cx="9" cy="8" r="3.5" />
-      <path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.7.8 2.7 2.6 3 5.2" />
-    </>
-  ),
-  fixtures: (
-    <>
-      <rect x="3" y="4.5" width="18" height="16" rx="2" />
-      <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
-    </>
-  ),
-  forms: (
-    <>
-      <path d="M5 3h10l4 4v14H5z" />
-      <path d="M9 12h6M9 16h6" />
-    </>
-  ),
-  money: (
-    <>
-      <rect x="2.5" y="6" width="19" height="13" rx="2" />
-      <path d="M2.5 10.5h19" />
-    </>
-  ),
-  cup: <path d="M8 4h8v5a4 4 0 0 1-8 0zM4 5h4v2a3 3 0 0 1-4 0zM16 5h4v2a3 3 0 0 1-4 0zM12 13v4M8 21h8M10 17h4v4h-4z" />,
-  score: (
-    <>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M12 5v14M7 10v4M16.5 10h1.5v4h-1.5z" />
-    </>
-  ),
-  whistle: (
-    <>
-      <circle cx="9" cy="14" r="5" />
-      <path d="M13 11l8-3v4l-7 2M9 9V6" />
-    </>
-  ),
-  more: (
-    <>
-      <circle cx="5" cy="12" r="1.5" />
-      <circle cx="12" cy="12" r="1.5" />
-      <circle cx="19" cy="12" r="1.5" />
-    </>
-  ),
-}
-
 export default function DeskChrome({ kind }: { kind: DeskKind }) {
   const data = useDeskData(kind)
   const [task, setTask] = useState<DeskTask | null>(null)
+  const runs = kind === 'club' || kind === 'league'
 
   // The frame's CSS (globals.css) hangs off this attribute, and only inside a
   // min-width query: it is set while the desk is mounted and never otherwise.
@@ -96,7 +50,26 @@ export default function DeskChrome({ kind }: { kind: DeskKind }) {
     }
   }, [kind])
 
-  // Needs you (on the desk's Home) asks for the same sheets through an event, so there is one of each.
+  // The player's frame is dark, whatever the phone or the person chose: the dark tokens are the
+  // theme's own, so it is the theme that is set while this frame is up, and put back after.
+  useEffect(() => {
+    if (kind !== 'player') return
+    const root = document.documentElement
+    const was = root.dataset.theme
+    const hold = () => {
+      if (root.dataset.theme !== 'dark') root.dataset.theme = 'dark'
+    }
+    hold()
+    const watch = new MutationObserver(hold)
+    watch.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => {
+      watch.disconnect()
+      if (was) root.dataset.theme = was
+      else delete root.dataset.theme
+    }
+  }, [kind])
+
+  // To do (on the desk's Home) asks for the same sheets through an event, so there is one of each.
   useEffect(() => {
     const on = (e: Event) => setTask((e as CustomEvent<DeskTask>).detail)
     window.addEventListener('squadroom:desk-task', on)
@@ -105,8 +78,8 @@ export default function DeskChrome({ kind }: { kind: DeskKind }) {
 
   return (
     <>
-      <Rail kind={kind} data={data} />
-      <TopBar kind={kind} data={data} onTask={setTask} />
+      <SideMenu kind={kind} data={data} />
+      {runs && <TopBar kind={kind} data={data} onTask={setTask} />}
       {task && <DeskActionSheet task={task} data={data} onClose={() => setTask(null)} />}
     </>
   )
@@ -117,98 +90,132 @@ export function askDesk(task: DeskTask) {
   window.dispatchEvent(new CustomEvent('squadroom:desk-task', { detail: task }))
 }
 
-// -------------------------------------------------------------------- rail
-function Rail({ kind, data }: { kind: DeskKind; data: DeskData }) {
+// --------------------------------------------------------------- side menu
+const MENU_NAME: Record<DeskKind, string> = { club: 'Club menu', coach: 'Club menu', league: 'League menu', family: 'Family menu', player: 'Player menu' }
+
+function SideMenu({ kind, data }: { kind: DeskKind; data: DeskData }) {
   const pathname = usePathname()
   const home = data.home
   const academy = home?.academy
-  const pro = useCoachPro(data.org)
   const unread = (data.chat?.channels ?? []).reduce((n, c) => n + (c.muted ? 0 : c.unread_count), 0)
 
-  let items: Item[]
+  const facts: MenuFacts = { unread }
   if (kind === 'league') {
-    const comp = data.games.state === 'ready' ? data.games.data.current ?? data.games.data.competitions[0]?.id ?? null : home?.organiser?.current ?? null
-    const base = comp ? `/competitions/${comp}` : '/competitions'
     const weekend = data.games.state === 'ready' ? weekendGames(data.games.data.games, data.league?.today, data.league?.timezone) : []
-    const noRef = weekend.filter((g) => !g.has_referee).length
-    items = [
-      { key: 'home', href: '/', label: 'This weekend', icon: ICON.home },
-      { key: 'chat', href: '/chat', label: 'Chat', count: unread, icon: ICON.chat },
-      { key: 'teams', href: '/teams', label: 'Clubs & teams', icon: ICON.people },
-      { key: 'fixtures', href: '/calendar', label: 'Fixtures', icon: ICON.fixtures },
-      { key: 'results', href: `${base}?tab=run`, label: 'Results', count: data.league?.results.length ?? home?.organiser?.results?.count ?? 0, icon: ICON.score },
-      ...(data.on('referees') ? [{ key: 'referees', href: `${base}?tab=referees`, label: 'Referees', count: noRef, icon: ICON.whistle }] : []),
-      { key: 'competitions', href: '/competitions', label: 'Competitions', icon: ICON.cup },
-    ]
-  } else {
-    const waiting = home?.owner?.waiting?.count ?? 0
+    facts.competition = data.games.state === 'ready' ? data.games.data.current ?? data.games.data.competitions[0]?.id ?? null : home?.organiser?.current ?? null
+    facts.results = data.league?.results.length ?? home?.organiser?.results?.count ?? 0
+    facts.referees = data.on('referees')
+    facts.noReferee = weekend.filter((g) => !g.has_referee).length
+  } else if (kind === 'club') {
     const areas = home?.owner?.access?.areas ?? []
-    const money = areas.includes('staff') || areas.includes('money')
-    const registrations = Boolean(home?.owner?.may_register)
-    items = [
-      { key: 'home', href: '/', label: 'This week', icon: ICON.home },
-      { key: 'chat', href: '/chat', label: 'Chat', count: unread, icon: ICON.chat },
-      { key: 'teams', href: '/teams', label: 'Teams & people', icon: ICON.people, also: ['/admin/teams', '/directory', '/admin/members'] },
-      { key: 'fixtures', href: '/calendar', label: 'Fixtures', icon: ICON.fixtures },
-      ...(registrations ? [{ key: 'registrations', href: '/admin/requests', label: 'Registrations', count: waiting, icon: ICON.forms, also: ['/admin/registrations', '/admin/programs'] }] : []),
-      ...(money ? [{ key: 'money', href: '/admin/payments', label: 'Money', icon: ICON.money }] : []),
-      { key: 'competitions', href: '/competitions', label: 'Competitions', icon: ICON.cup },
-    ]
+    facts.waiting = home?.owner?.waiting?.count ?? 0
+    facts.money = areas.includes('staff') || areas.includes('money')
+    facts.registrations = Boolean(home?.owner?.may_register)
+  } else if (kind === 'coach') {
+    facts.coachPro = PRO_FEATURES.some((f) => data.on(f.key))
+  } else if (kind === 'family') {
+    facts.fees = home?.parent?.todo?.find((t) => t.kind === 'fees')?.count ?? 0
+  } else {
+    facts.teamChat = (data.chat?.channels ?? []).find((c) => c.type === 'team' && c.status === 'active')?.channel_id ?? null
   }
-  const more: Item = { key: 'more', href: '/more', label: 'More', icon: ICON.more, also: ['/settings', '/admin'] }
+  // The staff's preview of the player dashboard: the sample player, and every item of the design (each
+  // goes to its part of the preview, so none is a dead link).
+  const sample = kind === 'player' && pathname.startsWith(PLAYER_PREVIEW) ? playerSample() : null
+  if (sample) facts.has = sample.links
+  const sections = deskMenu(kind, facts)
+  const current = sample ? 'home' : currentItem(sections, pathname)
 
-  // The most specific item wins: /admin/payments is Money, not More.
-  const path = (href: string) => href.split('?')[0]
-  const matches = (it: Item) => {
-    const p = path(it.href)
-    if (p === '/') return pathname === '/' ? 1 : 0
-    return [p, ...(it.also ?? [])].reduce((n, root) => (pathname === root || pathname.startsWith(root + '/') ? Math.max(n, root.length) : n), 0)
+  // Who the menu is: the club (its crest) for the people who run it, the person for a family, the player's own name.
+  const personal = kind === 'family' || kind === 'player'
+  const name = sample ? sample.player.full_name : personal ? home?.me?.name ?? '' : academy?.name ?? ''
+  const initials = sample?.player.number != null ? String(sample.player.number) : name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
+  const under = sample
+    ? [sample.player.team_name, sample.player.position].filter(Boolean).join(' · ')
+    : !home ? ' ' : personal ? [hatWord(home.persona), academy?.name].filter(Boolean).join(' · ') : hatWord(home.persona)
+
+  // "You're also …": another hat here, one tap away (the lean app's one-tap switch).
+  const hats = sample ? [] : (home?.hats ?? []).filter((h) => h !== home?.persona)
+  function wear(next: string) {
+    if (!home?.academy) return
+    if (!getOrg()) setOrg(home.academy.id)
+    invalidateScreen()
+    wearHat(home.academy.id, next)
   }
-  // Two league items share a screen (Results and Referees are tabs of the competition): neither is lit by the path alone.
-  const candidates = [...items, more].filter((it) => !it.href.includes('?tab='))
-  const current = candidates.reduce<Item | null>((best, it) => (matches(it) > (best ? matches(best) : 0) ? it : best), null)
+  function goTo(id: string) {
+    setOrg(id)
+    invalidateScreen()
+    window.location.replace('/')
+  }
+  const elsewhere = sample ? [] : home?.switch ?? []
 
-  const name = academy?.name ?? ''
   return (
-    <nav aria-label={kind === 'league' ? 'League' : 'Club'} data-desk-rail={kind} className="desk-rail">
-      <div className="flex items-center gap-3 px-2.5 pb-5 pt-1">
-        <span className="display grid h-[2.625rem] w-[2.625rem] flex-none place-items-center overflow-hidden rounded-xl text-[0.9375rem]" style={{ background: 'var(--bar-ink)', color: 'var(--bar)' }} data-desk-crest>
-          {academy?.logo_url ? (
+    <nav aria-label={MENU_NAME[kind]} data-desk-rail={kind} data-desk-menu={kind} className="desk-menu">
+      <div className="desk-menu-head">
+        <span className={`display desk-menu-crest${personal && kind === 'family' ? ' desk-menu-crest-person' : ''}`} data-desk-crest>
+          {!personal && academy?.logo_url ? (
             // eslint-disable-next-line @next/next/no-img-element -- a club's own file from its bucket, any format
             <img src={academy.logo_url} alt="" className="h-full w-full bg-white object-contain p-0.5" data-club-logo />
           ) : (
-            name.slice(0, 2).toUpperCase()
+            initials || ' '
           )}
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-[0.9375rem] font-semibold leading-tight" data-desk-club>{name || ' '}</span>
-          <span className="block truncate text-xs" style={{ opacity: 0.7 }}>{home ? hatWord(home.persona) : ' '}</span>
+          <span className="display block truncate text-xl leading-none" data-desk-club>{name || ' '}</span>
+          <span className="mt-1 block truncate text-xs text-ink-3">{under}</span>
         </span>
       </div>
 
-      {items.map((it) => <RailLink key={it.key} item={it} on={current?.key === it.key} />)}
-      <div className="flex-1" />
-      <RailLink item={more} on={current?.key === 'more'} />
-
-      {/* Coach Pro is being built separately (lib/coach-pro.ts): until it says the club can add it, nothing is drawn. */}
-      {kind === 'club' && pro.available && !pro.on && (
-        <div className="mx-1.5 mt-3 rounded-[14px] p-3.5 text-xs leading-normal" style={{ background: 'color-mix(in srgb, var(--bar-ink) 8%, transparent)' }} data-desk-coach-pro>
-          <span style={{ opacity: 0.8 }}>Turn on Coach Pro for the match board, time on field and development plans.</span>
-          <Link href="/more/features" className="mt-2 block font-semibold underline underline-offset-2">Add Coach Pro</Link>
+      {sections.filter((s) => !s.foot).map((s, i) => (
+        <div key={s.label ?? i} className="flex flex-col gap-0.5">
+          {s.label && <div className="eyebrow desk-menu-label">{s.label}</div>}
+          {s.items.map((it) => <MenuLink key={it.key} item={it} on={current === it.key} />)}
         </div>
+      ))}
+      <div className="flex-1" />
+      {sections.filter((s) => s.foot).flatMap((s) => s.items).map((it) => <MenuLink key={it.key} item={it} on={current === it.key} />)}
+
+      {(hats.length > 0 || elsewhere.length > 0 || kind === 'family') && (
+        <div className="desk-menu-also" data-desk-also>
+          {hats.length > 0 && (
+            <>
+              <div className="eyebrow mb-1">You&rsquo;re also</div>
+              {hats.map((h) => (
+                <div key={h}>
+                  {hatWord(h)} · <button type="button" onClick={() => wear(h)} className="tap font-semibold underline underline-offset-2" data-hat={h}>Switch</button>
+                </div>
+              ))}
+            </>
+          )}
+          {(elsewhere.length > 0 || kind === 'family') && (
+            <>
+              <div className={`eyebrow mb-1${hats.length > 0 ? ' mt-3' : ''}`}>Your clubs</div>
+              <div><i className="desk-menu-dot" aria-hidden /> {academy?.name ?? ' '}</div>
+              {elsewhere.map((o) => (
+                <div key={o.id} className="truncate">
+                  {o.name} · <button type="button" onClick={() => goTo(o.id)} className="tap font-semibold underline underline-offset-2" data-switch={o.id}>Switch</button>
+                </div>
+              ))}
+              {kind === 'family' && <Link href="/clubs" className="tap font-semibold underline underline-offset-2" data-desk-find-club>Find another</Link>}
+            </>
+          )}
+        </div>
+      )}
+
+      {kind === 'player' && (
+        <p className="desk-menu-also text-xs leading-normal text-ink-2" data-desk-player-note>
+          Your account was approved by your parent and your club. Your parents see what you see.
+        </p>
       )}
     </nav>
   )
 }
 
-function RailLink({ item, on }: { item: Item; on: boolean }) {
+function MenuLink({ item, on }: { item: MenuItem; on: boolean }) {
   return (
-    <Link href={item.href} prefetch aria-current={on ? 'page' : undefined} className="desk-rail-link" data-desk-nav={item.key}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2.3 : 2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="flex-none">
-        {item.icon}
-      </svg>
+    <Link href={item.href} prefetch aria-current={on ? 'page' : undefined} className="desk-menu-link" data-desk-nav={item.key}>
+      <Icon name={item.icon} className="desk-menu-icon" />
       <span className="min-w-0 truncate">{item.label}</span>
-      {item.count ? <span className="pill ml-auto flex-none" data-desk-count={item.count} aria-label={`${item.count} waiting`}>{item.count > 99 ? '99+' : item.count}</span> : null}
+      {item.count ? <b className="desk-menu-count" data-desk-count={item.count} aria-label={`${item.count} waiting`}>{item.count > 99 ? '99+' : item.count}</b> : null}
     </Link>
   )
 }
@@ -287,10 +294,7 @@ function CommandBar({ kind, data, onTask }: { kind: DeskKind; data: DeskData; on
   return (
     <div ref={box} className="relative min-w-0 flex-1" data-desk-command>
       <label className="desk-command">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="flex-none">
-          <circle cx="11" cy="11" r="7" />
-          <path d="M20 20l-3.5-3.5" />
-        </svg>
+        <Icon name="plus" className="h-[1.125rem] w-[1.125rem]" />
         <input
           ref={input}
           value={text}
@@ -405,8 +409,8 @@ function NewMenu({ kind, data, onTask }: { kind: DeskKind; data: DeskData; onTas
         onClick={() => setOpen(!open)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="rounded-full px-5 py-3 text-sm font-semibold text-brand-ink"
-        style={{ background: 'var(--brand)' }}
+        className="desk-new"
+        data-round
         data-desk-new
       >
         + New
@@ -457,8 +461,8 @@ function PersonMenu({ data }: { data: DeskData }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={name ? `${name}: your account` : 'Your account'}
-        className="display grid h-11 w-11 place-items-center rounded-full text-[0.9375rem]"
-        style={{ background: 'var(--highlight)', color: 'var(--highlight-ink)' }}
+        className="display desk-person"
+        data-round
         data-desk-person
       >
         {initials}
