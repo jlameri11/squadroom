@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { Development } from './development'
 import { SeasonStats } from './season-stats'
+import { ProSections } from './pro-sections'
 
 type Card = {
   id: string
@@ -181,6 +182,9 @@ export function PlayerCard({ playerId }: { playerId: string }) {
           {error}
         </p>
       )}
+
+      {/* hiro 29–34: the Coach Pro sections, for the child's own family and the club — nothing unless the club added one. */}
+      {card.can_edit && <ProSections playerId={card.id} />}
 
       {/* X-02: the season — games, goals, assists, stars. */}
       <SeasonStats playerId={card.id} />

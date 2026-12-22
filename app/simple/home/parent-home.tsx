@@ -1,5 +1,7 @@
 'use client'
 
+import { RpePrompt } from '@/components/load/effort'
+import { LeaderboardLines } from '@/components/leaderboard'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { WhyOut } from '@/components/why-out'
@@ -48,7 +50,12 @@ export function ParentHome({ data, academyId, tz }: { data: ParentData; academyI
         </Block>
       )}
 
+      {/* hiro 33: one quiet question after a session — nothing unless the club added training load. */}
+      <RpePrompt academyId={academyId} />
+
       <Tables academyId={academyId} />
+      {/* hiro 21: the squad's leaderboard, only where the club lets its families see it. */}
+      <LeaderboardLines academyId={academyId} />
     </>
   )
 }

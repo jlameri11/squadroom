@@ -377,6 +377,31 @@ try {
     check((await pb.$$('[data-chip][data-where="on"]')).length === 7 && (await pb.$$('[data-chip][data-where="bench"]')).length === 3, 'the match board opens with the planned side: seven on, three on the bench')
     await cb.close()
   }
+  // Free placement (added 22 Dec with the playbook): Shape → Free, then a player anywhere on the pitch.
+  {
+    const g3 = await makeGame('free placement', 8)
+    for (const p of P.slice(0, 8)) await rsvp(g3.id, p, 'yes')
+    const { context, page } = await open(coach, `/calendar/${g3.id}/planner`)
+    await page.waitForSelector('[data-planner]', { timeout: 30000 })
+    await sleep(600)
+    await tap(page, '[data-strip="shape"]')
+    await page.waitForSelector('[data-planner-sheet="shape"] [data-shape="free"]')
+    await tap(page, '[data-shape="free"]')
+    await sleep(300)
+    await tap(page, `[data-chip="${P[6]}"]`)
+    const box = await (await page.$('[data-pitch]')).boundingBox()
+    await page.mouse.click(box.x + box.width * 0.12, box.y + box.height * 0.5)
+    await sleep(1800)
+    const saved = (await admin.from('lineup_plans').select('formation, lineup').eq('event_id', g3.id).maybeSingle()).data
+    const moved = saved?.lineup?.on?.find((o) => o.p === P[6])
+    check(saved?.formation === 'free' && moved && Math.abs(moved.x - 12) <= 3 && Math.abs(moved.y - 50) <= 4 && saved.lineup.on.every((o) => typeof o.x === 'number'), `free placement: Shape → Free, tap a player, tap the pitch — kept where it was put (${moved?.x}, ${moved?.y})`, JSON.stringify(saved?.lineup?.on?.slice(0, 2)))
+    await shot(page, 'free-placement')
+    await context.close()
+    const planId = (await admin.from('lineup_plans').select('id').eq('event_id', g3.id).single()).data.id
+    const pub = await coach.client.rpc('publish_lineup_plan', { p_plan: planId, p_options: { squad: 'private' } })
+    const board = (await admin.from('match_boards').select('formation, lineup').eq('event_id', g3.id).maybeSingle()).data
+    check(!pub.error && board?.formation === 'free' && Math.abs(board.lineup.on.find((o) => o.p === P[6]).x - 12) <= 3, 'and the match board opens with the free placement, each player where they were put', pub.error?.message)
+  }
   // What a parent sees: the sheet, and their own private note.
   r = await coach.client.rpc('publish_lineup_plan', { p_plan: planA, p_options: { squad: 'tell', not_selected: 'tell' } })
   if (r.error) throw new Error(`publishing for the parent's view: ${r.error.message}`)

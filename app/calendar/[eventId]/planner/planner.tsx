@@ -40,7 +40,8 @@ type PlannerPlayer = {
   id: string; name: string; first: string; number: number | null; status: Status
   minutes: { minutes: number; available: number; share: number | null; games: number } | null
 }
-type On = { p: string; slot: number; pos?: string }
+/** `x` / `y` (0–100): where a player stands when the shape is free placement. */
+type On = { p: string; slot: number; pos?: string; x?: number; y?: number }
 type Why = { reason: string | null; note: string | null }
 type ServerPlan = {
   id: string; name: string; format: number; formation: string; note: string | null
@@ -76,7 +77,8 @@ export const REASONS: [string, string][] = [
   ['other', 'Something else'],
 ]
 const line = { borderColor: 'var(--line)' }
-const shapeFor = (format: number, formation: string) => (FORMATIONS[format]?.includes(formation) ? formation : FORMATIONS[format][0])
+const shapeFor = (format: number, formation: string) => (formation === 'free' || FORMATIONS[format]?.includes(formation) ? formation : FORMATIONS[format][0])
+const clampPct = (n: number) => Math.max(4, Math.min(96, Math.round(n)))
 const dayOf = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })
 
 /** A player's private status in a few words, for the staff's eyes. */
@@ -112,7 +114,7 @@ function fromServer(p: ServerPlan): Draft {
   const slots = slotsFor(p.format, formation)
   return {
     id: p.id, name: p.name, format: p.format, formation, publishedAt: p.published_at,
-    on: p.lineup.on.map((o) => ({ p: o.p, slot: o.slot, pos: slots[o.slot]?.label })),
+    on: p.lineup.on.map((o) => (formation === 'free' ? { p: o.p, slot: o.slot, x: o.x ?? slots[o.slot]?.x ?? 50, y: o.y ?? slots[o.slot]?.y ?? 50 } : { p: o.p, slot: o.slot, pos: slots[o.slot]?.label })),
     bench: [...p.lineup.bench],
     why: Object.fromEntries(p.not_selected.map((n) => [n.player, { reason: n.reason, note: n.note }])),
   }
@@ -241,13 +243,16 @@ export function Planner({ eventId, initial }: { eventId: string; initial: Planne
     if (why) setToast(sentence(why))
     return Boolean(why)
   }
-  function move(source: string, target: { player?: string; slot?: number; zone?: 'bench' | 'out' }) {
+  const free = draft.formation === 'free'
+  /** A player in a spot: its role in a named shape, its place on the pitch in free placement. */
+  const seat = (pl: string, slot: number, at?: { x: number; y: number }): On =>
+    free ? { p: pl, slot, x: at?.x ?? slots[slot]?.x ?? 50, y: at?.y ?? slots[slot]?.y ?? 50 } : { p: pl, slot, pos: slots[slot]?.label }
+  function move(source: string, target: { player?: string; slot?: number; zone?: 'bench' | 'out'; x?: number; y?: number }) {
     setSelected(null)
     if (source === target.player) return
     const from = where(source)
     let on = draft.on
     let bench = draft.bench
-    const posOf = (slot: number) => slots[slot]?.label
     if (target.player) {
       const to = where(target.player)
       if (from === to && from !== 'on') return
@@ -257,14 +262,22 @@ export function Planner({ eventId, initial }: { eventId: string; initial: Planne
       const b = on.find((o) => o.p === target.player)
       on = on.filter((o) => o.p !== source && o.p !== target.player)
       bench = bench.map((x) => (x === source ? target.player! : x === target.player ? source : x))
-      if (a) on = [...on, { p: target.player, slot: a.slot, pos: posOf(a.slot) }]
-      if (b) on = [...on, { p: source, slot: b.slot, pos: posOf(b.slot) }]
+      if (a) on = [...on, seat(target.player, a.slot, a.x != null && a.y != null ? { x: a.x, y: a.y } : undefined)]
+      if (b) on = [...on, seat(source, b.slot, b.x != null && b.y != null ? { x: b.x, y: b.y } : undefined)]
       if (from === 'out' && to === 'on') bench = bench.filter((x) => x !== target.player)
       if (to === 'out' && from === 'on') bench = bench.filter((x) => x !== source)
     } else if (target.slot != null) {
       if (from !== 'on' && refuse(source)) return
       if (from !== 'on' && on.length >= draft.format) return setToast(`The pitch is full (${draft.format}). Tap who comes off.`)
-      on = [...on.filter((o) => o.p !== source), { p: source, slot: target.slot, pos: posOf(target.slot) }]
+      on = [...on.filter((o) => o.p !== source), seat(source, target.slot)]
+      bench = bench.filter((x) => x !== source)
+    } else if (target.x != null && target.y != null) {
+      // Free placement: anywhere on the pitch.
+      const mine = on.find((o) => o.p === source)
+      if (!mine && refuse(source)) return
+      if (!mine && on.length >= draft.format) return setToast(`The pitch is full (${draft.format}). Tap who comes off.`)
+      const slot = mine?.slot ?? Array.from({ length: draft.format }, (_, i) => i).find((i) => !on.some((o) => o.slot === i)) ?? on.length
+      on = [...on.filter((o) => o.p !== source), seat(source, slot, { x: target.x, y: target.y })]
       bench = bench.filter((x) => x !== source)
     } else if (target.zone === 'bench') {
       if (from === 'bench') return
@@ -310,6 +323,10 @@ export function Planner({ eventId, initial }: { eventId: string; initial: Planne
     if (drop.startsWith('player:')) move(d.id, { player: drop.slice(7) })
     else if (drop.startsWith('slot:')) move(d.id, { slot: Number(drop.slice(5)) })
     else if (drop === 'bench' || drop === 'out') move(d.id, { zone: drop })
+    else if (free && hit?.dataset.drop === 'pitch') {
+      const r = hit.getBoundingClientRect()
+      move(d.id, { x: clampPct(((e.clientX - r.left) / r.width) * 100), y: clampPct(((e.clientY - r.top) / r.height) * 100) })
+    }
   }
   const dragProps = (id: string) => ({
     onPointerDown: (e: ReactPointerEvent) => down(e, id),
@@ -323,7 +340,7 @@ export function Planner({ eventId, initial }: { eventId: string; initial: Planne
       .filter((p) => !p.status.refusal && p.status.rsvp !== 'no')
       .sort((a, b) => (a.status.rsvp === 'yes' ? 0 : 1) - (b.status.rsvp === 'yes' ? 0 : 1) || (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name))
       .map((p) => p.id)
-    change({ ...draft, on: order.slice(0, draft.format).map((p, slot) => ({ p, slot, pos: slots[slot]?.label })), bench: order.slice(draft.format), why: {} })
+    change({ ...draft, on: order.slice(0, draft.format).map((p, slot) => seat(p, slot)), bench: order.slice(draft.format), why: {} })
   }
 
   // ------------------------------------------------------------ plans
@@ -432,12 +449,19 @@ export function Planner({ eventId, initial }: { eventId: string; initial: Planne
         <div className="mb-2 flex flex-wrap gap-1.5" data-planner-strip>
           <Strip onClick={() => setPicking({ what: 'plans' })} mark="plans">{draft.name}{data.plans.length > 1 ? ` · ${data.plans.length} plans` : ''}</Strip>
           <Strip onClick={() => setPicking({ what: 'size' })} mark="size">{draft.format}-a-side</Strip>
-          <Strip onClick={() => setPicking({ what: 'shape' })} mark="shape">{draft.formation}</Strip>
+          <Strip onClick={() => setPicking({ what: 'shape' })} mark="shape">{free ? 'Free' : draft.formation}</Strip>
           <Strip onClick={() => setPicking({ what: 'squad' })} mark="squad">Squad {count} of {players.length}</Strip>
         </div>
 
         {/* The pitch the match board uses: our goal at the bottom. */}
-        <div data-pitch data-formation={draft.formation} className="relative w-full overflow-hidden rounded-2xl border" style={{ height: 'min(42dvh, 23.5rem)', minHeight: '17rem', background: 'var(--pitch)', borderColor: 'var(--pitch-line)' }}>
+        <div data-pitch data-formation={draft.formation} data-drop={free ? 'pitch' : undefined}
+          onClick={(e) => {
+            // Free placement: a selected player goes where the pitch is tapped.
+            if (!free || !selected || dragged.current || e.target !== e.currentTarget) return
+            const r = e.currentTarget.getBoundingClientRect()
+            move(selected, { x: clampPct(((e.clientX - r.left) / r.width) * 100), y: clampPct(((e.clientY - r.top) / r.height) * 100) })
+          }}
+          className="relative w-full overflow-hidden rounded-2xl border" style={{ height: 'min(42dvh, 23.5rem)', minHeight: '17rem', background: 'var(--pitch)', borderColor: 'var(--pitch-line)' }}>
           <PitchLines />
           {slots.map((s, i) => {
             if (draft.on.some((o) => o.slot === i)) return null
@@ -450,9 +474,9 @@ export function Planner({ eventId, initial }: { eventId: string; initial: Planne
             )
           })}
           {draft.on.map((o) => {
-            const at = slots[o.slot] ?? { x: 50, y: 50 }
+            const at = free && o.x != null && o.y != null ? { x: o.x, y: o.y } : slots[o.slot] ?? { x: 50, y: 50 }
             return (
-              <div key={o.p} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${at.x}%`, top: `${at.y}%` }}>
+              <div key={o.p} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${at.x}%`, top: `${at.y}%` }} data-placed={o.p}>
                 <Chip id={o.p} name={label(o.p)} number={numberOf(o.p)} where="on" selected={selected === o.p} hot={data.least.includes(o.p)}
                   badge={minutesOf(o.p)} yellow={false} mark={markOf(o.p)} onTap={() => tapPlayer(o.p)} dragProps={dragProps(o.p)} dim={ghost?.id === o.p} />
               </div>
@@ -658,15 +682,18 @@ export function Planner({ eventId, initial }: { eventId: string; initial: Planne
             <span className="eyebrow">{draft.format}-a-side</span>
             <h2 className="display text-xl leading-tight">Shape</h2>
             <div className="mt-3 grid grid-cols-3 gap-1.5">
-              {FORMATIONS[draft.format].map((f) => (
+              {[...FORMATIONS[draft.format], 'free'].map((f) => (
                 <button key={f} type="button" aria-pressed={draft.formation === f} className="rounded-xl border px-2 py-3.5 text-sm font-semibold tabular-nums" style={radio(draft.formation === f)} data-shape={f}
                   onClick={() => {
                     setPicking(null)
                     if (f === draft.formation) return
                     const next = slotsFor(draft.format, f)
-                    change({ ...draft, formation: f, on: draft.on.map((o) => ({ ...o, pos: next[o.slot]?.label })) })
+                    // Free: everybody starts where the shape had them, and can then be put anywhere.
+                    change({ ...draft, formation: f, on: draft.on.map((o) => (f === 'free'
+                      ? { p: o.p, slot: o.slot, x: o.x ?? slots[o.slot]?.x ?? 50, y: o.y ?? slots[o.slot]?.y ?? 50 }
+                      : { p: o.p, slot: o.slot, pos: next[o.slot]?.label })) })
                   }}>
-                  {f}
+                  {f === 'free' ? 'Free' : f}
                 </button>
               ))}
             </div>

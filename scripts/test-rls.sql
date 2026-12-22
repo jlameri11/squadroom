@@ -7256,7 +7256,7 @@ begin
     begin
       select array_agg(id order by full_name) into v_p from public.players where team_id = U8;
       delete from public.team_coach_pro where team_id = U8;
-      delete from public.academy_extras where academy_id = ACAD_A and feature in ('match_board', 'club_site');
+      delete from public.academy_extras where academy_id = ACAD_A and feature in ('match_board', 'club_site', 'safety_gates', 'concussion_standdown');
       insert into public.events (id, academy_id, team_id, type, title, opponent, starts_at, ends_at, created_by)
       values (EV, ACAD_A, U8, 'match', 'RLS probe board', 'Probe FC', v_t0, v_t0 + interval '1 hour', COACH);
 
@@ -7495,6 +7495,973 @@ begin
     insert into rls_results values (4590,'a line-up plan, its private reasons and the words sent to a family are in tables no browser reads or writes: not the coach''s, a parent''s or a stranger''s (0459)', r4590);
     insert into rls_results values (4591,'the planner needs the club''s switch AND the team''s Coach Pro and is the squad''s coach''s; a parent and another club read, save, publish and delete nothing, and a draft shows a family no sheet and no note (0459–0460)', r4591);
     insert into rls_results values (4592,'publishing puts only the selected side on the team sheet; a family reads the words about its own child and no reason; another club reads none; no notification names a child and nothing goes in the team chat (0460)', r4592);
+  end;
+
+  -- 0462: the result's safety check (hiro item 28). What the check kept is in
+  -- a table no browser reads; the gate needs the club's switch AND the team's
+  -- Coach Pro; with it on a result is refused until the check is answered,
+  -- and the whistle's score is held, not written; a parent and another club
+  -- answer and read nothing; a club's own suspension is read by the club's
+  -- coaches and the child's own family only, is never the league's to serve,
+  -- and is counted down once.
+  declare
+    r4620 text := 'FAIL (did not finish)'; r4621 text := 'FAIL (did not finish)'; r4622 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    EV constant uuid := '00000000-0000-0000-0000-00000b0a6201';
+    EV2 constant uuid := '00000000-0000-0000-0000-00000b0a6202';
+    EV3 constant uuid := '00000000-0000-0000-0000-00000b0a6203';
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    ZOE constant uuid := '00000000-0000-0000-0000-0000000e0006';
+    ARJUN_PARENT constant uuid := '00000000-0000-0000-0000-0000000000b2';
+    v_closed int := 0; v_refused int := 0; v_gated int := 0; v_free boolean := false; v_j jsonb; v_k jsonb; v_n int; v_susp uuid;
+    v_held record; v_score int; v_own int; v_other int; v_out int; v_shape boolean := false; v_now jsonb; v_same jsonb; v_next jsonb; v_served int; v_again jsonb;
+  begin
+    begin
+      delete from public.team_coach_pro where team_id = U8;
+      delete from public.academy_extras where academy_id = ACAD_A and feature in ('safety_gates', 'concussion_standdown', 'match_board', 'lineup_planner');
+      delete from public.player_concussions where academy_id = ACAD_A;
+      delete from public.suspensions where academy_id = ACAD_A;
+      update public.academies set miniroos_scores = true where id = ACAD_A;
+      insert into public.events (id, academy_id, team_id, type, title, opponent, starts_at, ends_at, created_by) values
+        (EV, ACAD_A, U8, 'match', 'RLS probe gate', 'Probe FC', now() - interval '90 minutes', now() - interval '30 minutes', COACH),
+        (EV2, ACAD_A, U8, 'match', 'RLS probe gate 2', 'Probe FC', now() - interval '80 minutes', now() - interval '20 minutes', COACH),
+        (EV3, ACAD_A, U8, 'match', 'RLS probe gate 3', 'Probe FC', now() - interval '70 minutes', now() - interval '10 minutes', COACH);
+
+      -- 4621 (first half): no switch, no gate. The check is refused and a result saves as it always has.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.safety_check(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.answer_safety_check(EV, '{"head_knocks": []}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      perform public.set_event_result(EV3, 1, 0, null, null);
+      execute 'reset role';
+      v_free := (select our_score = 1 from public.events where id = EV3) and not exists (select 1 from public.result_safety_checks);
+      update public.events set our_score = null, their_score = null where id = EV3;
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'safety_gates');
+      -- The switch without Coach Pro: still no gate.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.safety_check(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+
+      -- Both on: the result is refused until the check is answered.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.set_event_result(EV, 2, 1, null, null); exception when raise_exception then v_gated := v_gated + 1; end;
+      -- The whistle is never refused: the score is held, the game has no result.
+      perform public.live_tick(EV2, 'kick_off');
+      perform public.live_tick(EV2, 'goal_for');
+      perform public.live_tick(EV2, 'full_time');
+      -- The coach's own browser reads and writes nothing of what the check kept.
+      begin perform 1 from public.result_safety_checks limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin update public.result_safety_checks set state = 'done' where event_id = EV2; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin insert into public.result_safety_checks (event_id, academy_id, team_id, state) values (EV, ACAD_A, U8, 'done'); exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+      select c.held_ours, c.state, (select e.our_score from public.events e where e.id = EV2) as written into v_held from public.result_safety_checks c where c.event_id = EV2;
+
+      -- A parent and another club: nothing from any door.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.result_safety_checks limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform public.safety_check(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.answer_safety_check(EV, '{"head_knocks": []}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.club_suspensions(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.safety_check(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.answer_safety_check(EV, '{"head_knocks": []}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.result_safety_checks limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform public.safety_check(EV); exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+
+      -- The coach answers: a head knock (Zoe), a sending-off (Leo) with two games.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.answer_safety_check(EV, jsonb_build_object('head_knocks', jsonb_build_array(), 'cards', jsonb_build_array(jsonb_build_object('player', LEO, 'kind', 'red'))));
+      exception when invalid_parameter_value then v_gated := v_gated + 1; end;
+      v_j := public.answer_safety_check(EV, jsonb_build_object('head_knocks', jsonb_build_array(ZOE),
+               'cards', jsonb_build_array(jsonb_build_object('player', LEO, 'kind', 'red')),
+               'suspensions', jsonb_build_array(jsonb_build_object('player', LEO, 'games', 2))));
+      perform public.set_event_result(EV, 2, 1, null, null);
+      v_susp := (v_j -> 'suspensions' -> 0 ->> 'id')::uuid;
+      -- The whistle's game: answered, and the held score is the result.
+      v_k := public.answer_safety_check(EV2, '{"head_knocks": []}'::jsonb);
+      v_again := public.answer_safety_check(EV2, '{"head_knocks": []}'::jsonb);
+      select count(*) into v_own from public.suspensions where id = v_susp;
+      execute 'reset role';
+      select our_score into v_score from public.events where id = EV2;
+      v_served := (select served from public.suspensions where id = v_susp);
+      v_same := app_private.suspension_now(EV, LEO);
+      v_next := app_private.suspension_now(EV3, LEO);
+
+      -- Leo's own parent reads the club's suspension; another family and another club do not.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_n from public.suspensions where id = v_susp;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',ARJUN_PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_other from public.suspensions where id = v_susp;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_out from public.suspensions where id = v_susp;
+      execute 'reset role';
+      -- A club's own suspension can carry no competition and no entry: the league's serving can never reach it.
+      begin
+        update public.suspensions set entry_id = (select id from public.competition_entries limit 1) where id = v_susp;
+      exception when check_violation then v_shape := true; end;
+
+      -- The second game counted one down (Leo took no part). The third: once more, and only once though it is sent twice.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_now := public.answer_safety_check(EV3, '{"head_knocks": []}'::jsonb);
+      perform public.answer_safety_check(EV3, '{"head_knocks": []}'::jsonb);
+      execute 'reset role';
+
+      r4620 := case when v_closed = 6 and v_n = 1 and v_own = 1 and v_other = 0 and v_out = 0 and v_shape then 'PASS'
+                    else 'FAIL (closed doors '||v_closed||' of 6; the suspension read by its family '||v_n||', the coach '||v_own||', another family '||v_other||', another club '||v_out||'; shape held '||v_shape||')' end;
+      r4621 := case when v_refused = 8 and v_free and v_gated = 2 and v_held.held_ours = 1 and v_held.state = 'waiting' and v_held.written is null
+                         and v_score = 1 and (v_k ->> 'result_written')::boolean and (v_again ->> 'already')::boolean
+                         and (select our_score from public.events where id = EV) = 2 then 'PASS'
+                    else 'FAIL (refusals '||v_refused||' of 8; free '||v_free||'; gated '||v_gated||' of 2; held '||coalesce(v_held::text,'null')||'; written after '||coalesce(v_score::text,'null')||')' end;
+      r4622 := case when v_served = 1 and v_same is null and v_next ->> 'scope' = 'club' and (v_next ->> 'games_left')::int = 1
+                         and jsonb_array_length(v_now -> 'served') = 1
+                         and (select served = 2 and status = 'served' from public.suspensions where id = v_susp)
+                         and exists (select 1 from public.player_concussions where player_id = ZOE and status = 'active')
+                         and (select count(*) from public.activity_log where action = 'result.safety_check' and subject_id in (EV, EV2, EV3)) = 3
+                         and not exists (select 1 from public.activity_log where action = 'result.safety_check' and subject_id = EV and (detail::text like '%Zoe%' or subject_name like '%Zoe%')) then 'PASS'
+                    else 'FAIL (served before '||coalesce(v_served::text,'null')||'; the same game '||coalesce(v_same::text,'null')||'; the next '||coalesce(v_next::text,'null')||'; the third check '||left(coalesce(v_now::text,'null'), 160)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4622 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (4620,'what a result''s safety check kept is in a table no browser reads or writes; a club''s own suspension is read by the club''s coaches and the child''s own family, not another family or club, and can carry no competition entry (0462)', r4620);
+    insert into rls_results values (4621,'the safety check needs the club''s switch AND the team''s Coach Pro: without them a result saves as before; with them a result is refused until the check is answered, the whistle''s score is held and written on the answer, and a parent and another club answer and read nothing (0462)', r4621);
+    insert into rls_results values (4622,'a sending-off needs the coach''s answer and makes the club''s own suspension, which is not served in its own game, keeps the player out of the next and is counted down once a game; a head knock becomes a concussion record; one line in the log that names no child (0462)', r4622);
+  end;
+
+  -- 0465: the concussion stand-down (hiro item 29). A stand-down is read by
+  -- the club's coaches and the child's own family only and written by no
+  -- browser; it needs the club's switch AND the team's Coach Pro; until the
+  -- return date AND the club's clearance the player is refused on the team
+  -- sheet, in the board's set-up and as a substitute; only the club ticks a
+  -- return step or sets the number of days; no notification names a child.
+  declare
+    r4650 text := 'FAIL (did not finish)'; r4651 text := 'FAIL (did not finish)'; r4652 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    EV constant uuid := '00000000-0000-0000-0000-00000b0a6501';
+    EVL constant uuid := '00000000-0000-0000-0000-00000b0a6502';
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    ZOE constant uuid := '00000000-0000-0000-0000-0000000e0006';
+    ARJUN_PARENT constant uuid := '00000000-0000-0000-0000-0000000000b2';
+    v_p uuid[]; v_c uuid; v_c2 uuid; v_n int; v_own int; v_coach int; v_other int; v_out int; v_closed int := 0; v_refused int := 0; v_table int := 0;
+    v_free boolean := false; v_row public.concussion_standdowns; v_j jsonb; v_st jsonb; v_late jsonb; v_cleared_early boolean := false; v_order boolean := false; v_q text; v_cnt int;
+  begin
+    begin
+      select array_agg(id order by full_name) into v_p from public.players where team_id = U8 and id not in (LEO, ZOE);
+      delete from public.team_coach_pro where team_id = U8;
+      delete from public.academy_extras where academy_id = ACAD_A and feature in ('safety_gates', 'concussion_standdown', 'match_board', 'lineup_planner');
+      delete from public.player_concussions where academy_id = ACAD_A;
+      delete from public.suspensions where academy_id = ACAD_A;
+      update public.academies set standdown_days = 21 where id = ACAD_A;
+      insert into public.events (id, academy_id, team_id, type, title, opponent, starts_at, ends_at, created_by) values
+        (EV, ACAD_A, U8, 'match', 'RLS probe stand-down', 'Probe FC', now() + interval '5 days', now() + interval '5 days 1 hour', COACH),
+        (EVL, ACAD_A, U8, 'match', 'RLS probe stand-down late', 'Probe FC', now() + interval '40 days', now() + interval '40 days 1 hour', COACH);
+
+      -- Switch off: a concussion is 0168's — no stand-down, and the free team sheet checks nothing, as before.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_c2 := public.record_concussion(v_p[1], current_date, 'rls probe');
+      perform public.set_lineup(EV, jsonb_build_array(jsonb_build_object('player_id', v_p[1], 'role', 'starting')), null);
+      begin perform public.team_standdowns(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      v_free := not exists (select 1 from public.concussion_standdowns) and exists (select 1 from public.event_lineup_players lp join public.event_lineups l on l.id = lp.lineup_id where l.event_id = EV and lp.player_id = v_p[1]);
+      delete from public.event_lineups where event_id = EV;
+      delete from public.player_concussions where id = v_c2;
+
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'concussion_standdown'), (ACAD_A, 'match_board'), (ACAD_A, 'lineup_planner');
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+
+      -- Leo: a head knock today.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_c := public.record_concussion(LEO, current_date, 'rls probe');
+      select count(*) into v_coach from public.concussion_standdowns where concussion_id = v_c;
+      begin update public.concussion_standdowns set return_on = current_date where concussion_id = v_c; get diagnostics v_n = row_count; if v_n = 0 then v_closed := v_closed + 1; end if; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin delete from public.concussion_standdowns where concussion_id = v_c; get diagnostics v_n = row_count; if v_n = 0 then v_closed := v_closed + 1; end if; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      -- Refused at every table.
+      begin perform public.set_lineup(EV, jsonb_build_array(jsonb_build_object('player_id', LEO, 'role', 'starting')), null); exception when invalid_parameter_value then v_table := v_table + 1; end;
+      begin perform public.set_lineup(EV, jsonb_build_array(jsonb_build_object('player_id', LEO, 'role', 'bench')), null); exception when invalid_parameter_value then v_table := v_table + 1; end;
+      perform public.set_lineup(EV, jsonb_build_array(jsonb_build_object('player_id', LEO, 'role', 'out')), null);
+      begin perform public.board_setup(EV, jsonb_build_object('format', 7, 'formation', '2-3-1', 'lineup', jsonb_build_object('on', jsonb_build_array(jsonb_build_object('p', LEO, 'slot', 0)), 'bench', '[]'::jsonb))); exception when invalid_parameter_value then v_table := v_table + 1; end;
+      begin perform public.board_setup(EV, jsonb_build_object('format', 7, 'formation', '2-3-1', 'lineup', jsonb_build_object('on', '[]'::jsonb, 'bench', jsonb_build_array(LEO)))); exception when invalid_parameter_value then v_table := v_table + 1; end;
+      begin perform public.save_lineup_plan(EV, null, jsonb_build_object('format', 7, 'formation', '2-3-1', 'lineup', jsonb_build_object('on', jsonb_build_array(jsonb_build_object('p', LEO, 'slot', 0)), 'bench', '[]'::jsonb))); exception when invalid_parameter_value then v_table := v_table + 1; end;
+      v_j := public.lineup_planner(EV);
+      v_st := (select x -> 'status' from jsonb_array_elements(v_j -> 'players') x where x ->> 'id' = LEO::text);
+      execute 'reset role';
+      select * into v_row from public.concussion_standdowns where concussion_id = v_c;
+      -- A substitute coming on, at the table.
+      begin
+        insert into public.event_ticker (academy_id, event_id, kind, minute, created_by, detail, source)
+        values (ACAD_A, EV, 'sub', 10, COACH, jsonb_build_object('on', LEO, 'off', v_p[1]), 'board');
+      exception when invalid_parameter_value then v_table := v_table + 1; end;
+
+      -- Who reads it: Leo's parent yes; another family, another club and a stranger no.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_own from public.concussion_standdowns where concussion_id = v_c;
+      v_late := public.player_standdown(LEO);
+      begin perform public.tick_standdown_step(v_c, 'rest', true); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.set_standdown_return(v_c, current_date + 1); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.set_standdown_days(ACAD_A, 7); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.team_standdowns(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',ARJUN_PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_other from public.concussion_standdowns where concussion_id = v_c;
+      begin perform public.player_standdown(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      select count(*) into v_out from public.concussion_standdowns where concussion_id = v_c;
+      begin perform public.player_standdown(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.team_standdowns(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.tick_standdown_step(v_c, 'rest', true); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.concussion_standdowns limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform public.player_standdown(LEO); exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+
+      -- The club ticks the steps in order, and accepts a clearance — and the return date still holds.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.tick_standdown_step(v_c, 'light', true); exception when invalid_parameter_value then v_order := true; end;
+      perform public.tick_standdown_step(v_c, 'rest', true);
+      perform public.tick_standdown_step(v_c, 'light', true);
+      execute 'reset role';
+      update public.player_concussions set status = 'cleared', cleared_at = now(), cleared_by = COACH where id = v_c;
+      v_cleared_early := app_private.standdown_refusal(EV, LEO) is not null and app_private.standdown_refusal(EVL, LEO) is null
+                         and app_private.selection_refusal(EV, LEO) like '%standing down until%' and app_private.selection_refusal(EVL, LEO) is null;
+
+      -- The day before the return date: the family and the coaches are told. No child is named.
+      update public.concussion_standdowns set return_on = (now() at time zone 'Australia/Sydney')::date + 1 where concussion_id = v_c;
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      v_cnt := public.queue_standdown_reminders();
+      select string_agg(n.title || ' ' || coalesce(n.body, ''), ' | ') into v_q
+        from public.notification_queue n where n.payload ->> 'concussion_id' = v_c::text;
+
+      r4650 := case when v_coach = 1 and v_own = 1 and v_other = 0 and v_out = 0 and v_closed = 4 then 'PASS'
+                    else 'FAIL (read by the coach '||v_coach||', its family '||v_own||', another family '||v_other||', another club '||v_out||'; closed doors '||v_closed||' of 4)' end;
+      r4651 := case when v_free and v_table = 6 and v_row.return_on = current_date + 21 and v_row.days = 21
+                         and v_st -> 'head' ->> 'until' = (current_date + 21)::text and v_st ->> 'refusal' like '%standing down until%'
+                         and exists (select 1 from public.event_lineup_players lp join public.event_lineups l on l.id = lp.lineup_id where l.event_id = EV and lp.player_id = LEO and lp.role::text = 'out') then 'PASS'
+                    else 'FAIL (free '||v_free||'; refused at the tables '||v_table||' of 6; the stand-down '||coalesce(v_row.return_on::text,'null')||'; the planner '||left(coalesce(v_st::text,'null'), 200)||')' end;
+      r4652 := case when v_refused = 9 and v_order and v_cleared_early and v_late ->> 'return_on' = (current_date + 21)::text and (v_late ->> 'can_tick')::boolean = false
+                         and jsonb_array_length(v_late -> 'steps') = 5 and v_cnt >= 1
+                         and v_q is not null and v_q not like '%Leo%' and v_q like '%return date is tomorrow%' then 'PASS'
+                    else 'FAIL (refusals '||v_refused||' of 9; order '||v_order||'; cleared early still out, later in '||v_cleared_early||'; the family read '||left(coalesce(v_late::text,'null'), 160)||'; reminders '||coalesce(v_cnt::text,'null')||'; the queue '||left(coalesce(v_q,'null'), 160)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4652 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (4650,'a concussion stand-down is read by the club''s coaches and the child''s own family, not another family, another club or a stranger, and written by no browser (0465)', r4650);
+    insert into rls_results values (4651,'the stand-down needs the club''s switch AND the team''s Coach Pro: without them a concussion is as before; with them it runs the club''s days from the head knock and the player is refused on the team sheet, in the board''s set-up, as a substitute and in the planner — and may still be listed as out (0465)', r4651);
+    insert into rls_results values (4652,'until the return date AND the club''s clearance: cleared early is still out, a game after the date is not; only the club ticks a step (in order), moves a date or sets the days; the family reads its own child''s steps; the reminder names no child (0465)', r4652);
+  end;
+
+  -- 0468: the coaching playbook (hiro item 30). The library is in a table no
+  -- browser reads; it is the squad's coach's behind the club's switch AND the
+  -- team's Coach Pro; a family reads only what the coach shared for one game,
+  -- as the copy made then, and nothing else of the playbook; another club
+  -- reads nothing; only the club's owners and admins add to the shared library.
+  declare
+    r4680 text := 'FAIL (did not finish)'; r4681 text := 'FAIL (did not finish)'; r4682 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    MARCUS constant uuid := '00000000-0000-0000-0000-0000000000a2';
+    EV constant uuid := '00000000-0000-0000-0000-00000b0a6801';
+    TR1 constant uuid := '00000000-0000-0000-0000-00000b0a6802';
+    TR2 constant uuid := '00000000-0000-0000-0000-00000b0a6803';
+    v_closed int := 0; v_refused int := 0; v_j jsonb; v_f uuid; v_s uuid; v_d uuid; v_ses uuid; v_secret uuid;
+    v_before jsonb; v_shared jsonb; v_after jsonb; v_train jsonb; v_prev jsonb; v_club boolean := false; v_q text; v_wrong boolean := false;
+  begin
+    begin
+      delete from public.team_coach_pro where team_id = U8;
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'playbook';
+      insert into public.events (id, academy_id, team_id, type, title, opponent, starts_at, ends_at, created_by) values
+        (EV, ACAD_A, U8, 'match', 'RLS probe playbook', 'Probe FC', now() + interval '5 days', now() + interval '5 days 1 hour', COACH),
+        (TR1, ACAD_A, U8, 'training', 'RLS probe training 1', null, now() + interval '2 days', now() + interval '2 days 1 hour', COACH),
+        (TR2, ACAD_A, U8, 'training', 'RLS probe training 2', null, now() + interval '9 days', now() + interval '9 days 1 hour', COACH);
+
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.playbook(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'playbook');
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.save_playbook_item(U8, null, 'formation', 'x', '{"format": 7, "formation": "2-3-1"}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+
+      -- The squad's coach builds a library.
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_f := (public.save_playbook_item(U8, null, 'formation', 'Probe shape', '{"format": 7, "formation": "2-3-1", "notes": "RLS-SHARED-NOTE"}'::jsonb) ->> 'id')::uuid;
+      v_s := (public.copy_playbook_item(U8, 'setpiece-corner') ->> 'id')::uuid;
+      v_secret := (public.save_playbook_item(U8, null, 'set_piece', 'Probe secret', '{"markers": [], "strokes": [], "notes": "RLS-SECRET-PLAY"}'::jsonb) ->> 'id')::uuid;
+      v_d := (public.copy_playbook_item(U8, 'drill-gates') ->> 'id')::uuid;
+      v_ses := (public.save_playbook_item(U8, null, 'session', 'Probe session', jsonb_build_object('drills', jsonb_build_array(jsonb_build_object('drill', v_d, 'minutes', 12)))) ->> 'id')::uuid;
+      begin perform public.save_playbook_item(U8, null, 'formation', 'Bad', '{"format": 7, "formation": "4-4-2"}'::jsonb); exception when invalid_parameter_value then v_wrong := true; end;
+      -- A coach who is not an owner or admin adds nothing to the club's shared library.
+      begin perform public.save_playbook_item(U8, null, 'formation', 'Club', '{"format": 7, "formation": "2-3-1"}'::jsonb, true); exception when insufficient_privilege then v_club := true; end;
+      -- The coach's own browser reads and writes neither table.
+      begin perform 1 from public.playbook_items limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform 1 from public.event_playbook limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin update public.playbook_items set name = 'x' where id = v_f; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      -- Attached to the game, not shared yet.
+      perform public.attach_playbook(EV, array[v_f, v_s], false);
+      perform public.attach_playbook(TR1, array[v_ses], false);
+      v_prev := public.event_playbook(TR2) -> 'previous';
+      execute 'reset role';
+
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.playbook_items limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform 1 from public.event_playbook limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform public.playbook(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.save_playbook_item(U8, v_f, 'formation', 'x', '{"format": 7, "formation": "2-3-1"}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.delete_playbook_item(U8, v_f); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.copy_playbook_item(U8, 'drill-gates'); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.attach_playbook(EV, array[v_f], true); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      v_before := public.event_playbook(EV);
+      v_train := public.event_playbook(TR1);
+      execute 'reset role';
+
+      -- Shared before the game; then the library item is edited and another deleted.
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.attach_playbook(EV, array[v_f, v_s], true);
+      perform public.save_playbook_item(U8, v_f, 'formation', 'Probe shape', '{"format": 7, "formation": "3-2-1", "notes": "RLS-EDITED-LATER"}'::jsonb);
+      perform public.delete_playbook_item(U8, v_s);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_shared := public.event_playbook(EV);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.event_playbook(EV); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.playbook(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.attach_playbook(EV, array[v_f], true); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.playbook_items limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform public.event_playbook(EV); exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+      select string_agg(n.title || ' ' || coalesce(n.body, ''), ' | ') into v_q
+        from public.notification_queue n where n.payload ->> 'event_id' = EV::text and n.kind = 'game_plan';
+
+      r4680 := case when v_closed = 7 then 'PASS' else 'FAIL (closed doors '||v_closed||' of 7)' end;
+      r4681 := case when v_refused = 10 and v_club and v_wrong then 'PASS'
+                    else 'FAIL (refusals '||v_refused||' of 10; the shared library kept for owners '||v_club||'; a shape that does not fit refused '||v_wrong||')' end;
+      r4682 := case when v_before -> 'items' = '[]'::jsonb and v_train -> 'items' = '[]'::jsonb
+                         and jsonb_array_length(v_shared -> 'items') = 2 and not (v_shared ? 'coach')
+                         and v_shared::text like '%RLS-SHARED-NOTE%' and v_shared::text not like '%RLS-EDITED-LATER%' and v_shared::text not like '%RLS-SECRET-PLAY%'
+                         and v_shared -> 'items' -> 1 ->> 'kind' = 'set_piece'
+                         and v_prev ->> 'event_id' = TR1::text and v_prev -> 'items' -> 0 = to_jsonb(v_ses)
+                         and v_q is not null and v_q not like '%Leo%' and v_q not like '%Zoe%' then 'PASS'
+                    else 'FAIL (a family before sharing '||left(coalesce(v_before::text,'null'), 60)||'; a training''s plan '||left(coalesce(v_train::text,'null'), 60)||'; shared '||left(coalesce(v_shared::text,'null'), 160)||'; last week''s '||left(coalesce(v_prev::text,'null'), 100)||'; the queue '||left(coalesce(v_q,'null'), 100)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4682 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (4680,'the playbook and what is attached to an event are in tables no browser reads or writes: not the coach''s, a parent''s or a stranger''s (0468)', r4680);
+    insert into rls_results values (4681,'the playbook needs the club''s switch AND the team''s Coach Pro and is the squad''s coach''s; a parent and another club read, save, copy, delete and attach nothing; only the club''s owners and admins add to the shared library; a shape that does not fit is refused (0468)', r4681);
+    insert into rls_results values (4682,'a family reads only what the coach shared for one game, as the copy made then — not an unshared plan, a training''s plan, a later edit or anything else in the playbook; last week''s session is there to reuse; the notification names no child (0468)', r4682);
+  end;
+
+  -- 0471: Individual Development Plans (hiro item 31). Plans live in a table
+  -- no browser reads; staff write behind the club's switch AND the team's
+  -- Coach Pro; a family reads its own child's plan once shared — never a
+  -- draft, never another child's — through app_private.family_may_read; an
+  -- agreed version is locked by trigger and a change is the next version.
+  declare
+    r4710 text := 'FAIL (did not finish)'; r4711 text := 'FAIL (did not finish)'; r4712 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    ARJUN_PARENT constant uuid := '00000000-0000-0000-0000-0000000000b2';
+    v_closed int := 0; v_refused int := 0; v_locked int := 0; v_j jsonb; v_p1 uuid; v_p2 uuid; v_draft jsonb; v_shared jsonb; v_asked jsonb; v_redraft jsonb;
+    v_agreed jsonb; v_v2 jsonb; v_fam2 jsonb; v_final jsonb; v_rev jsonb; v_q text; v_helper_off boolean; v_helper_on boolean; v_note_seen int;
+  begin
+    begin
+      delete from public.team_coach_pro where team_id = U8;
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'idp';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.development_plans(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.save_development_plan(LEO, '{"goals": [{"goal": "x"}]}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'idp');
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      v_helper_off := app_private.family_may_read(LEO, 'idp');
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      v_helper_on := app_private.family_may_read(LEO, 'idp') and not app_private.family_may_read('00000000-0000-0000-0000-0000000e0002', 'idp');
+
+      -- A draft: the coach's alone.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_j := public.save_development_plan(LEO, '{"goals": [{"goal": "RLS-GOAL first touch", "measure": "8 of 10", "target_on": "2027-03-01"}], "review_on": "2027-02-01", "coach_comment": "RLS-DRAFT-ONLY"}'::jsonb);
+      v_p1 := (v_j ->> 'id')::uuid;
+      perform public.write_player_report(LEO, 'note', 'RLS-STAFF-NOTE about the plan', null, '{}'::jsonb, false);
+      begin perform 1 from public.development_plans limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin update public.development_plans set status = 'agreed' where id = v_p1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.development_plans limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      v_draft := public.development_plans(LEO);
+      begin perform public.answer_development_plan(v_p1, true, null); exception when invalid_parameter_value then v_refused := v_refused + 1; end;
+      begin perform public.save_development_plan(LEO, '{"goals": [{"goal": "x"}]}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.share_development_plan(v_p1); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.discard_development_plan(v_p1); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+
+      -- Shared: the family reads it, asks for a change; the coach changes it (a draft again), shares, the family agrees.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.share_development_plan(v_p1);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_shared := public.development_plans(LEO);
+      v_asked := public.answer_development_plan(v_p1, false, 'RLS-FAMILY-ASK a later date');
+      select count(*) into v_note_seen from public.player_reports where body like 'RLS-STAFF-NOTE%';
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',ARJUN_PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.development_plans(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.answer_development_plan(v_p1, true, null); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.development_plans(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.review_development_plan(v_p1, 'x'); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.development_plans limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform public.development_plans(LEO); exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_redraft := public.save_development_plan(LEO, '{"goals": [{"goal": "RLS-GOAL first touch", "measure": "8 of 10", "target_on": "2027-04-01"}], "review_on": "2027-02-01"}'::jsonb);
+      perform public.share_development_plan(v_p1);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_agreed := public.answer_development_plan(v_p1, true, 'RLS-FAMILY-YES');
+      begin perform public.answer_development_plan(v_p1, false, 'again'); exception when invalid_parameter_value then v_locked := v_locked + 1; end;
+      execute 'reset role';
+
+      -- Locked: not the coach's function, not the table's owner.
+      begin update public.development_plans set goals = '[]'::jsonb where id = v_p1; exception when invalid_parameter_value then v_locked := v_locked + 1; end;
+      begin update public.development_plans set coach_comment = 'changed' where id = v_p1; exception when invalid_parameter_value then v_locked := v_locked + 1; end;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      begin delete from public.development_plans where id = v_p1; exception when invalid_parameter_value then v_locked := v_locked + 1; end;
+      execute 'set local role authenticated';
+      begin perform public.discard_development_plan(v_p1); exception when invalid_parameter_value then v_locked := v_locked + 1; end;
+      v_rev := public.review_development_plan(v_p1, 'RLS-REVIEW going well', jsonb_build_object(v_agreed -> 'goals' -> 0 ->> 'id', 'under_way'), '2027-03-15');
+      -- A change is the next version; the agreed one stays in force until that is agreed.
+      v_v2 := public.save_development_plan(LEO, '{"goals": [{"goal": "RLS-GOAL-V2 weaker foot"}]}'::jsonb);
+      v_p2 := (v_v2 ->> 'id')::uuid;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_fam2 := public.development_plans(LEO);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.share_development_plan(v_p2);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.answer_development_plan(v_p2, true, null);
+      v_final := public.development_plans(LEO);
+      execute 'reset role';
+      select string_agg(n.title || ' ' || coalesce(n.body, ''), ' | ') into v_q
+        from public.notification_queue n where n.payload ->> 'plan_id' in (v_p1::text, v_p2::text);
+
+      r4710 := case when v_closed = 5 and v_locked = 5 then 'PASS' else 'FAIL (closed doors '||v_closed||' of 5; an agreed version refused '||v_locked||' of 5 changes)' end;
+      r4711 := case when v_refused = 10 and not v_helper_off and v_helper_on then 'PASS'
+                    else 'FAIL (refusals '||v_refused||' of 10; the family helper without Coach Pro '||v_helper_off||', with it for its own child only '||v_helper_on||')' end;
+      r4712 := case when v_draft -> 'waiting' = 'null'::jsonb and v_draft -> 'current' = 'null'::jsonb and not (v_draft ? 'draft' and v_draft -> 'draft' <> 'null'::jsonb) and v_draft::text not like '%RLS-DRAFT-ONLY%'
+                         and v_shared -> 'waiting' ->> 'id' = v_p1::text and v_note_seen = 0
+                         and v_asked ->> 'family_comment' like 'RLS-FAMILY-ASK%' and v_redraft ->> 'status' = 'draft' and (v_redraft ->> 'version')::int = 1
+                         and (v_agreed ->> 'locked')::boolean and v_agreed ->> 'status' = 'agreed'
+                         and (v_v2 ->> 'version')::int = 2 and v_fam2 -> 'current' ->> 'id' = v_p1::text and v_fam2 -> 'waiting' = 'null'::jsonb and v_fam2::text not like '%RLS-GOAL-V2%'
+                         and v_fam2 -> 'current' -> 'progress' ->> (v_agreed -> 'goals' -> 0 ->> 'id') = 'under_way' and v_fam2 -> 'current' ->> 'next_review_on' = '2027-03-15'
+                         and v_final -> 'current' ->> 'id' = v_p2::text and jsonb_array_length(v_final -> 'history') = 1 and v_final -> 'history' -> 0 ->> 'id' = v_p1::text
+                         and v_q is not null and v_q not like '%Leo%' then 'PASS'
+                    else 'FAIL (a family with a draft saved '||left(coalesce(v_draft::text,'null'), 100)||'; shared '||left(coalesce(v_shared -> 'waiting' ->> 'id','null'), 40)||'; staff notes read '||coalesce(v_note_seen::text,'null')||'; agreed '||left(coalesce(v_agreed::text,'null'), 80)||'; with v2 drafted '||left(coalesce(v_fam2::text,'null'), 120)||'; the queue '||left(coalesce(v_q,'null'), 100)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4712 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (4710,'a development plan is in a table no browser reads or writes, and an agreed version is locked by trigger: not its goals, its comments or the row itself can be changed, by the coach''s functions or the table''s owner (0471)', r4710);
+    insert into rls_results values (4711,'development plans need the club''s switch AND the team''s Coach Pro; a parent drafts, shares and discards nothing; another family and another club read and answer nothing; a family''s read is app_private.family_may_read, for its own child only (0471)', r4711);
+    insert into rls_results values (4712,'a family never reads a draft or a staff note; shared, it reads and answers; a change before agreeing is a draft again; agreed, it locks, a change is version 2 and version 1 stays in force until that is agreed, then is kept as history; a review shows progress; no notification names a child (0471)', r4712);
+  end;
+
+  -- 0474: fitness testing (hiro item 32). Sessions and results are in tables
+  -- no browser reads; the squad's coach enters them behind the club's switch
+  -- AND the team's Coach Pro; a family reads its own child's results and
+  -- standing only — never another child's, never a name; a percentile is the
+  -- club's own data and is not given under five players.
+  declare
+    r4740 text := 'FAIL (did not finish)'; r4741 text := 'FAIL (did not finish)'; r4742 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    MARCUS constant uuid := '00000000-0000-0000-0000-0000000000a2';
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    ARJUN constant uuid := '00000000-0000-0000-0000-0000000e0002';
+    ARJUN_PARENT constant uuid := '00000000-0000-0000-0000-0000000000b2';
+    v_p uuid[]; v_closed int := 0; v_refused int := 0; v_s uuid; v_s2 uuid; v_j jsonb; v_small jsonb; v_fam jsonb; v_bad boolean := false; v_sprint jsonb; v_beep jsonb;
+  begin
+    begin
+      select array_agg(id order by full_name) into v_p from public.players where team_id = U8 and id not in (LEO, ARJUN);
+      delete from public.team_coach_pro where team_id = U8;
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'fitness_testing';
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.fitness_team(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'fitness_testing');
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.save_fitness_session(U8, null, current_date, array['beep'], '[]'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      -- Three players only: no percentile is given.
+      v_s := (public.save_fitness_session(U8, null, current_date - 30, array['beep', 'sprint_20'], jsonb_build_array(
+        jsonb_build_object('player', LEO, 'test', 'beep', 'value', 6.5), jsonb_build_object('player', ARJUN, 'test', 'beep', 'value', 7.5),
+        jsonb_build_object('player', v_p[1], 'test', 'beep', 'value', 5.5), jsonb_build_object('player', LEO, 'test', 'sprint_20', 'value', 4.10))) ->> 'session')::uuid;
+      v_small := public.player_fitness(LEO);
+      -- Six players a month later: Leo's beep is 8.0 (second best of six), his sprint the quickest of five.
+      v_s2 := (public.save_fitness_session(U8, null, current_date, array['beep', 'sprint_20'], jsonb_build_array(
+        jsonb_build_object('player', LEO, 'test', 'beep', 'value', 8.0), jsonb_build_object('player', ARJUN, 'test', 'beep', 'value', 9.0),
+        jsonb_build_object('player', v_p[1], 'test', 'beep', 'value', 6.0), jsonb_build_object('player', v_p[2], 'test', 'beep', 'value', 7.0),
+        jsonb_build_object('player', v_p[3], 'test', 'beep', 'value', 5.0), jsonb_build_object('player', v_p[4], 'test', 'beep', 'value', 4.0),
+        jsonb_build_object('player', LEO, 'test', 'sprint_20', 'value', 3.90), jsonb_build_object('player', ARJUN, 'test', 'sprint_20', 'value', 4.20),
+        jsonb_build_object('player', v_p[1], 'test', 'sprint_20', 'value', 4.50), jsonb_build_object('player', v_p[2], 'test', 'sprint_20', 'value', 4.30),
+        jsonb_build_object('player', v_p[3], 'test', 'sprint_20', 'value', 4.80))) ->> 'session')::uuid;
+      begin perform public.save_fitness_session(U8, v_s2, current_date, array['beep', 'sprint_20'], jsonb_build_array(jsonb_build_object('player', LEO, 'test', 'beep', 'value', 99))); exception when invalid_parameter_value then v_bad := true; end;
+      begin perform 1 from public.fitness_sessions limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform 1 from public.fitness_results limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin update public.fitness_results set value = 20 where player_id = LEO; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+
+      -- Leo's parent: Leo's results and standing. Not the squad's screen, not Arjun's.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_fam := public.player_fitness(LEO);
+      begin perform public.player_fitness(ARJUN); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.fitness_team(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.save_fitness_session(U8, v_s2, current_date, array['beep'], '[]'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.delete_fitness_session(v_s2); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform 1 from public.fitness_results limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.player_fitness(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.fitness_team(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.fitness_results limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform public.player_fitness(LEO); exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+
+      select x into v_beep from jsonb_array_elements(v_fam -> 'tests') x where x ->> 'key' = 'beep';
+      select x into v_sprint from jsonb_array_elements(v_fam -> 'tests') x where x ->> 'key' = 'sprint_20';
+      r4740 := case when v_closed = 6 then 'PASS' else 'FAIL (closed doors '||v_closed||' of 6)' end;
+      r4741 := case when v_refused = 8 and v_bad then 'PASS' else 'FAIL (refusals '||v_refused||' of 8; an impossible result refused '||v_bad||')' end;
+      r4742 := case when (select x -> 'squad' ->> 'percentile' is null and (x -> 'squad' ->> 'n')::int = 3 from jsonb_array_elements(v_small -> 'tests') x where x ->> 'key' = 'beep')
+                         and jsonb_array_length(v_beep -> 'results') = 2 and (v_beep -> 'squad' ->> 'n')::int = 6 and (v_beep -> 'squad' ->> 'percentile')::int = 80
+                         and (v_sprint -> 'squad' ->> 'n')::int = 5 and (v_sprint -> 'squad' ->> 'percentile')::int = 100
+                         and (v_beep -> 'age' ->> 'n')::int >= 6
+                         and v_fam::text not like '%'||ARJUN::text||'%' and v_fam::text not like '%Arjun%' and not (v_fam ? 'players') then 'PASS'
+                    else 'FAIL (with three players '||left(coalesce(v_small::text,'null'), 120)||'; beep '||left(coalesce(v_beep::text,'null'), 200)||'; sprint '||left(coalesce((v_sprint -> 'squad')::text,'null'), 80)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4742 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (4740,'fitness sessions and results are in tables no browser reads or writes: not the coach''s, a parent''s or a stranger''s (0474)', r4740);
+    insert into rls_results values (4741,'fitness testing needs the club''s switch AND the team''s Coach Pro and is the squad''s coach''s; a parent enters, changes and deletes nothing and reads no other child''s results; another club reads nothing; a result outside a test''s range is refused (0474)', r4741);
+    insert into rls_results values (4742,'a family reads its own child''s results over time and standing — no other child, no name; a percentile is the club''s own data with its N, lower is better for a sprint, and none is given under five players (0474)', r4742);
+  end;
+
+  -- 0477: training load (hiro item 33). Answers are in a table no browser
+  -- reads; an answer is logged by the player, their parent or their coach,
+  -- behind the club's switch AND the team's Coach Pro; load is RPE × minutes;
+  -- a family reads and logs for its own child only; the flags are worked out
+  -- from the last 7 days against the last 28.
+  declare
+    r4770 text := 'FAIL (did not finish)'; r4771 text := 'FAIL (did not finish)'; r4772 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    MARCUS constant uuid := '00000000-0000-0000-0000-0000000000a2';
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    ARJUN constant uuid := '00000000-0000-0000-0000-0000000e0002';
+    T1 constant uuid := '00000000-0000-0000-0000-00000b0a7701'; T2 constant uuid := '00000000-0000-0000-0000-00000b0a7702';
+    T3 constant uuid := '00000000-0000-0000-0000-00000b0a7703'; T4 constant uuid := '00000000-0000-0000-0000-00000b0a7704';
+    TF constant uuid := '00000000-0000-0000-0000-00000b0a7705';
+    v_closed int := 0; v_refused int := 0; v_bad int := 0; v_j jsonb; v_prompt jsonb; v_prompt_after jsonb; v_fam jsonb; v_ev jsonb; v_team jsonb; v_leo jsonb; v_arjun jsonb; v_row public.training_loads;
+  begin
+    begin
+      delete from public.team_coach_pro where team_id = U8;
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'training_load';
+      insert into public.events (id, academy_id, team_id, type, title, starts_at, ends_at, created_by) values
+        (T1, ACAD_A, U8, 'training', 'RLS probe load 1', now() - interval '20 days', now() - interval '20 days' + interval '60 minutes', COACH),
+        (T2, ACAD_A, U8, 'training', 'RLS probe load 2', now() - interval '13 days', now() - interval '13 days' + interval '60 minutes', COACH),
+        (T3, ACAD_A, U8, 'training', 'RLS probe load 3', now() - interval '2 days', now() - interval '2 days' + interval '90 minutes', COACH),
+        (T4, ACAD_A, U8, 'training', 'RLS probe load 4', now() - interval '1 day', now() - interval '1 day' + interval '60 minutes', COACH),
+        (TF, ACAD_A, U8, 'training', 'RLS probe load to come', now() + interval '2 days', now() + interval '2 days 1 hour', COACH);
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.log_rpe(T3, LEO, 6); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      v_j := public.my_rpe_prompts();
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'training_load');
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.log_rpe(T3, LEO, 6); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+      -- Older weeks, written as the table's owner (they are past the two weeks a person may log for).
+      insert into public.training_loads (event_id, player_id, academy_id, team_id, rpe, minutes, session_at, logged_as) values
+        (T1, LEO, ACAD_A, U8, 3, 60, now() - interval '20 days', 'coach'), (T2, LEO, ACAD_A, U8, 3, 60, now() - interval '13 days', 'coach'),
+        (T1, ARJUN, ACAD_A, U8, 8, 60, now() - interval '20 days', 'coach'), (T2, ARJUN, ACAD_A, U8, 8, 60, now() - interval '13 days', 'coach');
+
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_prompt := public.my_rpe_prompts();
+      perform public.log_rpe(T3, LEO, 9);
+      perform public.log_rpe(T4, LEO, 8);
+      v_prompt_after := public.my_rpe_prompts();
+      begin perform public.log_rpe(T3, LEO, 11); exception when invalid_parameter_value then v_bad := v_bad + 1; end;
+      begin perform public.log_rpe(TF, LEO, 5); exception when invalid_parameter_value then v_bad := v_bad + 1; end;
+      begin perform public.log_rpe(T1, LEO, 5); exception when invalid_parameter_value then v_bad := v_bad + 1; end;
+      begin perform public.log_rpe(T3, ARJUN, 5); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.log_squad_rpe(T3, jsonb_build_array(jsonb_build_object('player', ARJUN, 'rpe', 5))); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.player_load(ARJUN); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.team_load(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform 1 from public.training_loads limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin insert into public.training_loads (event_id, player_id, academy_id, team_id, rpe, minutes, session_at, logged_as) values (T4, ARJUN, ACAD_A, U8, 1, 1, now(), 'family'); exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      v_fam := public.player_load(LEO);
+      v_ev := public.event_rpe(T3);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.log_rpe(T3, LEO, 5); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.player_load(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.event_rpe(T3); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform 1 from public.training_loads limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      begin perform public.log_rpe(T3, LEO, 5); exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform 1 from public.training_loads limit 1; exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      v_team := public.team_load(U8);
+      execute 'reset role';
+      select * into v_row from public.training_loads where event_id = T3 and player_id = LEO;
+      select x into v_leo from jsonb_array_elements(v_team -> 'players') x where x ->> 'id' = LEO::text;
+      select x into v_arjun from jsonb_array_elements(v_team -> 'players') x where x ->> 'id' = ARJUN::text;
+
+      r4770 := case when v_closed = 5 then 'PASS' else 'FAIL (closed doors '||v_closed||' of 5)' end;
+      r4771 := case when v_refused = 9 and v_bad = 3 and v_j = '[]'::jsonb and (select count(*) from jsonb_array_elements(v_prompt) x where x ->> 'player_id' = LEO::text and x ->> 'event_id' in (T3::text, T4::text)) = 2
+                         and not exists (select 1 from jsonb_array_elements(v_prompt_after) x where x ->> 'player_id' = LEO::text and x ->> 'event_id' in (T3::text, T4::text))
+                         and not exists (select 1 from jsonb_array_elements(v_prompt) x where x ->> 'event_id' in (T1::text, TF::text))
+                         and v_prompt::text not like '%'||ARJUN::text||'%' then 'PASS'
+                    else 'FAIL (refusals '||v_refused||' of 9; bad answers refused '||v_bad||' of 3; prompts '||left(coalesce(v_prompt::text,'null'), 160)||' then '||coalesce(v_prompt_after::text,'null')||')' end;
+      r4772 := case when v_row.rpe = 9 and v_row.minutes = 90 and v_row.load = 810 and v_row.logged_as = 'family'
+                         and (v_fam ->> 'acute')::int = 810 + 480 and v_fam ->> 'flag' = 'spike' and jsonb_array_length(v_fam -> 'weeks') = 6
+                         and jsonb_array_length(v_ev -> 'players') = 2 and v_ev::text not like '%Arjun%'
+                         and v_leo ->> 'flag' = 'spike' and v_arjun ->> 'flag' = 'drop'
+                         and exists (select 1 from jsonb_array_elements(v_team -> 'players') x where x ->> 'flag' = 'nothing_logged') then 'PASS'
+                    else 'FAIL (the answer '||coalesce(v_row.rpe::text,'null')||' × '||coalesce(v_row.minutes::text,'null')||' = '||coalesce(v_row.load::text,'null')||' as '||coalesce(v_row.logged_as,'null')||'; the family read '||left(coalesce(v_fam::text,'null'), 160)||'; the session for a family '||left(coalesce(v_ev::text,'null'), 120)||'; Leo '||coalesce(v_leo ->> 'flag','null')||', Arjun '||coalesce(v_arjun ->> 'flag','null')||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4772 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (4770,'training-load answers are in a table no browser reads or writes: not the coach''s, a parent''s or a stranger''s (0477)', r4770);
+    insert into rls_results values (4771,'effort needs the club''s switch AND the team''s Coach Pro; a parent logs and reads for its own child only, is prompted only for its own child''s unanswered sessions, and not after answering; another club logs and reads nothing; 11, a session to come and one over two weeks old are refused (0477)', r4771);
+    insert into rls_results values (4772,'load is RPE × the session''s minutes and says who logged it; a week''s load, the last 7 days against the last 28, and the plain flags: a spike, a big drop, nothing logged; a family''s view of a session holds its own children only (0477)', r4772);
+  end;
+
+  -- 0400: season leaderboards (hiro item 21). The club's switch (free). Staff
+  -- and the squad's coach read a squad's board; its own families only where
+  -- the club chose 'team'; another squad's family, another club and a
+  -- stranger never; the youngest age groups have none unless the club says so.
+  declare
+    r4000 text := 'FAIL (did not finish)'; r4001 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    U12 constant uuid := '00000000-0000-0000-0000-0000000d0012';
+    MARCUS constant uuid := '00000000-0000-0000-0000-0000000000a2';
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    EV constant uuid := '00000000-0000-0000-0000-00000b0a4001';
+    v_refused int := 0; v_young jsonb; v_fam_young jsonb; v_staff jsonb; v_fam_staffonly jsonb; v_fam_team jsonb; v_mine jsonb; v_club jsonb; v_other_squad jsonb; v_set boolean := false;
+  begin
+    begin
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'leaderboards';
+      update public.academies set leaderboards_audience = 'staff', leaderboards_min_age = 10 where id = ACAD_A;
+      insert into public.events (id, academy_id, team_id, type, title, opponent, starts_at, ends_at, created_by)
+      values (EV, ACAD_A, U8, 'match', 'RLS probe leaderboard', 'Probe FC', now() - interval '3 days', now() - interval '3 days' + interval '1 hour', COACH);
+      insert into public.event_player_stats (academy_id, event_id, player_id, goals, assists, minutes) values (ACAD_A, EV, LEO, 3, 1, 40);
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.team_leaderboard(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.club_leaderboards(ACAD_A); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'leaderboards');
+      -- U8 with the default age rule: no board, and staff are told why.
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_young := public.team_leaderboard(U8);
+      begin perform public.set_leaderboards(ACAD_A, 'team', 5); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      update public.academies set leaderboards_audience = 'team' where id = ACAD_A;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_fam_young := public.team_leaderboard(U8);
+      begin perform public.set_leaderboards(ACAD_A, 'team', 5); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.club_leaderboards(ACAD_A); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      -- The owner lets every age have one, staff only.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.set_leaderboards(ACAD_A, 'staff', 5);
+      v_set := true;
+      v_staff := public.team_leaderboard(U8);
+      v_club := public.club_leaderboards(ACAD_A);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_fam_staffonly := public.team_leaderboard(U8);
+      execute 'reset role';
+      update public.academies set leaderboards_audience = 'team' where id = ACAD_A;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_fam_team := public.team_leaderboard(U8);
+      v_mine := public.my_leaderboards(ACAD_A);
+      -- A U8 parent and another squad's board.
+      begin v_other_squad := public.team_leaderboard(U12); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.team_leaderboard(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.club_leaderboards(ACAD_A); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform public.team_leaderboard(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.my_leaderboards(ACAD_A); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+
+      r4000 := case when v_refused = 10 and v_set and v_other_squad is null then 'PASS'
+                    else 'FAIL (refusals '||v_refused||' of 10; another squad''s board for a parent '||coalesce(v_other_squad::text,'refused')||')' end;
+      r4001 := case when (v_young ->> 'shown')::boolean = false and (v_young ->> 'young')::boolean and (v_young ->> 'min_age')::int = 10
+                         and v_fam_young = '{"shown": false}'::jsonb
+                         and (v_staff ->> 'shown')::boolean and v_staff -> 'goals' -> 0 ->> 'player' = LEO::text and (v_staff -> 'goals' -> 0 ->> 'value')::int >= 3
+                         and v_fam_staffonly = '{"shown": false}'::jsonb
+                         and (v_fam_team ->> 'shown')::boolean and (v_fam_team ->> 'staff')::boolean = false and jsonb_array_length(v_fam_team -> 'goals') >= 1
+                         and v_mine @> jsonb_build_array(jsonb_build_object('team_id', U8))
+                         and jsonb_array_length(v_club -> 'age_groups') >= 1 and v_club ->> 'why_young' like '%taking part%' then 'PASS'
+                    else 'FAIL (U8 by default '||coalesce(v_young::text,'null')||'; a family then '||coalesce(v_fam_young::text,'null')||'; staff '||left(coalesce(v_staff::text,'null'), 120)||'; a family, staff only '||coalesce(v_fam_staffonly::text,'null')||'; a family, team '||left(coalesce(v_fam_team::text,'null'), 100)||'; mine '||coalesce(v_mine::text,'null')||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4001 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (4000,'leaderboards need the club''s switch; only owners and admins set who sees them; a parent reads no club-wide board and no other squad''s; another club and a stranger read none (0400)', r4000);
+    insert into rls_results values (4001,'the youngest age groups have no leaderboard by default and staff are told why; a squad''s families see their own squad''s board only where the club chose it; staff always do (0400)', r4001);
+  end;
+
+  -- 0480: the career record (hiro item 34). One read, nothing stored; for the
+  -- player's coach and the child's own family (app_private.family_may_read)
+  -- behind the club's switch AND the team's Coach Pro; it follows the player
+  -- from last season's squad to this one's.
+  declare
+    r4800 text := 'FAIL (did not finish)'; r4801 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    OLD constant uuid := '00000000-0000-0000-0000-00000b0a8000';
+    E1 constant uuid := '00000000-0000-0000-0000-00000b0a8001'; E2 constant uuid := '00000000-0000-0000-0000-00000b0a8002';
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    ARJUN_PARENT constant uuid := '00000000-0000-0000-0000-0000000000b2';
+    v_refused int := 0; v_c jsonb; v_staff jsonb;
+  begin
+    begin
+      delete from public.team_coach_pro where team_id = U8;
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'career_record';
+      delete from public.event_player_stats where player_id = LEO;
+      insert into public.teams (id, academy_id, name, age_group, season, status) values (OLD, ACAD_A, 'RLS U7 last year', 'U7', '2025', 'ended');
+      insert into public.events (id, academy_id, team_id, type, title, opponent, starts_at, ends_at, created_by) values
+        (E1, ACAD_A, OLD, 'match', 'RLS probe career 2025', 'Probe FC', now() - interval '400 days', now() - interval '400 days' + interval '1 hour', COACH),
+        (E2, ACAD_A, U8, 'match', 'RLS probe career 2026', 'Probe FC', now() - interval '5 days', now() - interval '5 days' + interval '1 hour', COACH);
+      insert into public.event_player_stats (academy_id, event_id, player_id, goals, assists, minutes, potm) values
+        (ACAD_A, E1, LEO, 2, 1, 30, true), (ACAD_A, E2, LEO, 1, 0, 40, false);
+      insert into public.event_ticker (academy_id, event_id, kind, minute, player_id, created_by) values (ACAD_A, E2, 'yellow', 12, LEO, COACH);
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.player_career(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'career_record');
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.player_career(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_c := public.player_career(LEO);
+      begin perform public.player_career('00000000-0000-0000-0000-0000000e0002'); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',ARJUN_PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.player_career(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.player_career(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform public.player_career(LEO); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_staff := public.player_career(LEO);
+      execute 'reset role';
+
+      r4800 := case when v_refused = 6 and v_staff -> 'totals' = v_c -> 'totals' then 'PASS' else 'FAIL (refusals '||v_refused||' of 6)' end;
+      r4801 := case when jsonb_array_length(v_c -> 'seasons') = 2 and v_c -> 'seasons' -> 0 ->> 'season' = '2026' and (v_c -> 'seasons' -> 0 ->> 'current')::boolean
+                         and (v_c -> 'seasons' -> 0 ->> 'yellows')::int = 1 and v_c -> 'seasons' -> 1 ->> 'team' = 'RLS U7 last year' and (v_c -> 'seasons' -> 1 ->> 'potm')::int = 1
+                         and (v_c -> 'seasons' -> 1 ->> 'games')::int = 1 and (v_c -> 'totals' ->> 'games')::int = (v_c -> 'seasons' -> 0 ->> 'games')::int + 1 and (v_c -> 'totals' ->> 'goals')::int = 3 and (v_c -> 'totals' ->> 'minutes')::int = 70
+                         and (v_c -> 'totals' ->> 'assists')::int = 1 and (v_c -> 'totals' ->> 'seasons')::int = 2 then 'PASS'
+                    else 'FAIL ('||left(coalesce(v_c::text,'null'), 300)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4801 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (4800,'the career record needs the club''s switch AND the team''s Coach Pro; the child''s own family and the coach read it; another child''s, another family, another club and a stranger read none (0480)', r4800);
+    insert into rls_results values (4801,'a career is a row a season and squad — last year''s squad and this year''s — with games, minutes, goals, assists, Player of the Match and cards, and the totals (0480)', r4801);
+  end;
+
+  -- 0483: the coach development dashboard (hiro item 35). One read for the
+  -- squad's coach behind the club's switch AND the team's Coach Pro; a
+  -- parent, another club and a stranger read nothing; a column exists only
+  -- for a feature the team has.
+  declare
+    r4830 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    MARCUS constant uuid := '00000000-0000-0000-0000-0000000000a2';
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    v_refused int := 0; v_bare jsonb; v_full jsonb; v_leo jsonb;
+  begin
+    begin
+      delete from public.team_coach_pro where team_id = U8;
+      delete from public.academy_extras where academy_id = ACAD_A and feature in ('coach_dashboard', 'idp', 'training_load', 'fitness_testing', 'match_board', 'concussion_standdown', 'safety_gates', 'playbook');
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.coach_dashboard(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'coach_dashboard');
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.coach_dashboard(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_bare := public.coach_dashboard(U8);
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'idp'), (ACAD_A, 'training_load'), (ACAD_A, 'concussion_standdown');
+      insert into public.development_plans (academy_id, player_id, version, status, goals, agreed_at) values (ACAD_A, LEO, 1, 'agreed', '[{"id": "g1", "goal": "x"}]'::jsonb, now());
+      insert into public.player_concussions (academy_id, player_id, occurred_on, note) values (ACAD_A, LEO, current_date, 'rls probe');
+      perform set_config('request.jwt.claims', json_build_object('sub',MARCUS,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_full := public.coach_dashboard(U8);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.coach_dashboard(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.coach_dashboard(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      execute 'set local role anon';
+      begin perform public.coach_dashboard(U8); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      select x into v_leo from jsonb_array_elements(v_full -> 'players') x where x ->> 'id' = LEO::text;
+      r4830 := case when v_refused = 5
+                         and (v_bare -> 'has' ->> 'idp')::boolean = false and not exists (select 1 from jsonb_array_elements(v_bare -> 'players') x where x ? 'plan' or x ? 'load' or x ? 'standdown')
+                         and v_leo -> 'plan' ->> 'status' = 'agreed' and v_leo -> 'load' ->> 'flag' is not null and v_leo -> 'standdown' ->> 'until' = (current_date + 21)::text
+                         and (v_full -> 'squad' ->> 'plans_agreed')::int = 1 and (v_full -> 'squad' ->> 'standing_down')::int >= 1
+                         and jsonb_array_length(v_full -> 'players') = (select count(*) from public.players where team_id = U8) then 'PASS'
+                    else 'FAIL (refusals '||v_refused||' of 5; with nothing else on '||left(coalesce((v_bare -> 'has')::text,'null'), 120)||'; Leo '||left(coalesce(v_leo::text,'null'), 200)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r4830 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (4830,'the coach dashboard needs the club''s switch AND the team''s Coach Pro and is the squad''s coach''s; a parent, another club and a stranger read nothing; a column exists only for a feature the team has, and reads what that feature keeps (0483)', r4830);
   end;
 
   if v_lent_spl then

@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { Sheet } from '@/components/sheet'
 import { ShareCard } from '@/components/share-card'
+import { SafetyCheckSheet } from '@/components/safety-check'
+import { PlaybookShapes } from '@/components/playbook/board-shapes'
 import { FORMATIONS, FORMATS, freeSlot, slotsFor, type Board, type BoardEvent, type Placed, type Setup } from '@/lib/match-board/derive'
 import { Chip, PitchLines } from '@/components/match-board/pitch'
 import { moved, useBoard, type BoardPlayer, type Stamp } from './use-board'
@@ -53,6 +55,7 @@ export function MatchBoard({ eventId, MinutesList, onRefused }: {
   const [picking, setPicking] = useState<Picking | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [checking, setChecking] = useState(false)
   const [saved, setSaved] = useState<'sent' | 'queued' | null>(null)
   const [note, setNote] = useState('')
   const [bar, setBar] = useState<Element | null>(null)
@@ -247,7 +250,8 @@ export function MatchBoard({ eventId, MinutesList, onRefused }: {
     setBusy(true)
     const how = await b.saveResult()
     setBusy(false)
-    if (how !== 'refused') setSaved(how)
+    if (how === 'check') setChecking(true)
+    else if (how !== 'refused') setSaved(how)
   }
 
   const goalStamp = () => b.stamp()
@@ -345,6 +349,7 @@ export function MatchBoard({ eventId, MinutesList, onRefused }: {
                 {server.event.in_competition || !shown ? 'Save the goals and minutes' : `Full time ${board.score.ours}–${board.score.theirs}. Save the result`}
               </button>
             )}
+            {checking && <SafetyCheckSheet eventId={eventId} onDone={() => { setChecking(false); void save() }} onClose={() => setChecking(false)} />}
             <ShareCard endpoint={`/api/share/timeline/${eventId}`} label="Share the timeline (no names on it)" filename="match-timeline" />
             <CopyLink path={`/calendar/${eventId}?tab=sheet`} />
           </section>
@@ -618,6 +623,19 @@ export function MatchBoard({ eventId, MinutesList, onRefused }: {
               ))}
             </div>
             <p className="mt-3 text-xs text-ink-3">Defence first, the keeper not counted. Free lets you put each player anywhere.</p>
+            {/* hiro 30: a formation from the squad's playbook, before kick-off. */}
+            {!started && (
+              <PlaybookShapes teamId={server.event.team_id} orgId={server.event.academy_id} onPick={(shape) => {
+                setPicking(null)
+                const f = shape.data
+                const keep = board.on.filter((o) => o.slot < f.format)
+                const off = board.on.filter((o) => o.slot >= f.format).map((o) => o.p)
+                const placed: Placed[] = keep.map((o) => (f.formation === 'free'
+                  ? { p: o.p, slot: o.slot, x: f.slots?.[o.slot]?.x ?? 50, y: f.slots?.[o.slot]?.y ?? 50 }
+                  : { p: o.p, slot: o.slot }))
+                void b.saveSetup({ ...setup, format: f.format as Setup['format'], formation: f.formation, lineup: { on: placed, bench: [...off, ...board.bench] } })
+              }} />
+            )}
           </div>
         </Sheet>
       )}
@@ -695,7 +713,7 @@ export function MatchBoard({ eventId, MinutesList, onRefused }: {
                 const here = inSquad.has(p.id)
                 return (
                   <li key={p.id}>
-                    <button type="button" aria-pressed={here} className="flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm" style={line} data-squad={p.id}
+                    <button type="button" aria-pressed={here} className="flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm" style={line} data-squad={p.id} disabled={Boolean(p.standdown) && !here}
                       onClick={() => {
                         const on = board.on.filter((o) => o.p !== p.id)
                         const bench = here ? board.bench.filter((x) => x !== p.id) : [...board.bench, p.id]
@@ -703,7 +721,8 @@ export function MatchBoard({ eventId, MinutesList, onRefused }: {
                       }}>
                       <span className="grid h-5 w-5 flex-none place-items-center rounded-md border text-xs font-bold" style={here ? { background: 'var(--brand)', color: 'var(--brand-ink)', borderColor: 'var(--brand)' } : line} aria-hidden>{here ? '✓' : ''}</span>
                       <span className="min-w-0 flex-1 truncate">{p.number != null && <span className="tabular-nums text-ink-3">{p.number} </span>}{p.name}</span>
-                      {p.rsvp === 'no' && <span className="flex-none text-xs text-ink-3">said no</span>}
+                      {p.standdown ? <span className="flex-none text-xs" style={{ color: 'var(--no)' }} data-standdown>{p.standdown}</span>
+                        : p.rsvp === 'no' && <span className="flex-none text-xs text-ink-3">said no</span>}
                     </button>
                   </li>
                 )
@@ -804,7 +823,7 @@ function CopyLink({ path }: { path: string }) {
 function autoFill(setup: Setup, players: BoardPlayer[], sheet: { player_id: string; role: string }[]): Setup {
   const starters = sheet.filter((s) => s.role === 'starting').map((s) => s.player_id)
   const out = new Set(sheet.filter((s) => s.role === 'out').map((s) => s.player_id))
-  const here = players.filter((p) => !out.has(p.id) && p.rsvp !== 'no')
+  const here = players.filter((p) => !out.has(p.id) && p.rsvp !== 'no' && !p.standdown)
   const order = starters.length
     ? [...starters, ...here.map((p) => p.id).filter((id) => !starters.includes(id))]
     : [...here].sort((a, b) => (a.rsvp === 'yes' ? 0 : 1) - (b.rsvp === 'yes' ? 0 : 1) || (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name)).map((p) => p.id)

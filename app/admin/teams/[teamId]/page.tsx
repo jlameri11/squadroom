@@ -6,6 +6,10 @@ import { FormStrip } from './form-strip'
 import { DivisionTable } from './division-table'
 import { TeamStats } from './team-stats'
 import { TeamMinutes } from '@/components/match-board/team-minutes'
+import { TeamStandDowns } from '@/components/standdown'
+import { PlaybookEntry } from '@/components/playbook/event-plan'
+import { ProEntry } from '@/components/pro-team-gate'
+import { TeamLeaderboard } from '@/components/leaderboard'
 import { redirect, notFound } from 'next/navigation'
 import QRCode from 'qrcode'
 import { createClient, getUserId } from '@/lib/supabase/server'
@@ -133,6 +137,21 @@ export default async function TeamPage(props: { params: Promise<{ teamId: string
 
       {/* hiro item 26: a season's minutes per player, from the match board (the club's switch and the team's Coach Pro). */}
       <TeamMinutes teamId={team.id} orgId={team.academy_id} />
+      {/* hiro item 21: the squad's leaderboard, for its staff (the club's switch; none for the youngest by default). */}
+      <TeamLeaderboard teamId={team.id} orgId={team.academy_id} />
+      {/* hiro item 29: who is standing down after a head knock, with the return steps. */}
+      <TeamStandDowns teamId={team.id} orgId={team.academy_id} />
+      {/* hiro item 35: the squad in one view. */}
+      <ProEntry teamId={team.id} orgId={team.academy_id} feature="coach_dashboard" href={`/admin/teams/${team.id}/dashboard`} mark="dashboard"
+        title="Coach dashboard" what="Attendance, testing, load and plans in one view." line="The coach dashboard is part of Coach Pro." />
+      {/* hiro item 30: the squad's playbook. */}
+      <PlaybookEntry teamId={team.id} orgId={team.academy_id} />
+      {/* hiro item 32: the squad's fitness testing. */}
+      <ProEntry teamId={team.id} orgId={team.academy_id} feature="fitness_testing" href={`/admin/teams/${team.id}/fitness`} mark="fitness"
+        title="Fitness testing" what="Beep, sprints and agility for the squad." line="Fitness testing is part of Coach Pro." />
+      {/* hiro item 33: the squad's training load. */}
+      <ProEntry teamId={team.id} orgId={team.academy_id} feature="training_load" href={`/admin/teams/${team.id}/load`} mark="load"
+        title="Training load" what="Effort after sessions, week by week." line="Training load is part of Coach Pro." />
 
       <LeanFold title="Who's coming">
         <AvailabilityGrid teamId={team.id} />
