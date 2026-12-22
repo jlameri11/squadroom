@@ -44,6 +44,8 @@ export type PublicProgram = {
   deposit_non_refundable?: boolean | null
   spots_left: number | null
   waitlist_enabled: boolean
+  /** 0368: the kit this program's families order with the fee — only where the club added Kit ordering. */
+  kit?: import('@/lib/kit').KitItem[]
 }
 
 export function ProgramSummary({ program: p }: { program: PublicProgram }) {

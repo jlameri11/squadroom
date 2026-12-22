@@ -50,13 +50,19 @@ const BRAND = 'var(--brand)'
 const INK = 'var(--brand-text)'
 
 
+/** hiro item 10 (0367): a kit line inside a fee's total. */
+export type KitLine = { request_id: string | null; player_id: string; item: string; size: string; quantity: number; amount_cents: number }
+
 export function PaymentsList({
   owing,
   justPaid,
   cancelled,
   onChanged,
   activeKidsProvider = false,
+  kitLines,
 }: {
+  /** 0367: the family's kit by fee and child — only where the club has Kit ordering. */
+  kitLines?: KitLine[]
   owing: Owing[]
   justPaid: boolean
   cancelled: boolean
@@ -272,6 +278,15 @@ export function PaymentsList({
                   {row.deposit_non_refundable && row.status !== 'deposit_paid' ? ' The club says the deposit is non-refundable.' : ''}
                 </p>
               ) : null}
+              {(() => {
+                const kit = (kitLines ?? []).filter((k) => k.request_id === row.request_id && k.player_id === row.player_id && k.amount_cents > 0)
+                if (kit.length === 0) return null
+                return (
+                  <p className="mt-1 text-xs text-ink-2" data-kit-in-fee>
+                    Includes kit — {kit.map((k) => `${k.quantity > 1 ? `${k.quantity} × ` : ''}${k.item} (${k.size})`).join(', ')}: {money(kit.reduce((n, k) => n + k.amount_cents, 0), row.currency)}
+                  </p>
+                )
+              })()}
               {row.voucher_cents ? (
                 <p className="mt-1 text-xs" style={{ color: 'var(--yes)' }} data-voucher-applied>
                   {row.voucher_label ?? 'Voucher'} — {money(row.voucher_cents, row.currency)} off

@@ -68,6 +68,7 @@ export async function POST(request: Request) {
     childFfa,
     childFifa,
     childGender,
+    kit: kitOrder,
     answers,
     consents,
     forSelf,
@@ -96,6 +97,8 @@ export async function POST(request: Request) {
     childFfa?: string
     childFifa?: string
     childGender?: string
+    /** 0367: [{item_id, size, quantity, print_name, print_number}] — checked by the database. */
+    kit?: unknown
     answers?: Record<string, unknown>
     consents?: { id: string; version: number }[]
     /** 0267: a coach, team manager, volunteer or referee registering themselves. */
@@ -314,6 +317,9 @@ export async function POST(request: Request) {
       official_confirmed_at: claimedRow?.status === 'registered' ? new Date().toISOString() : null,
       shirt_size: kit(shirtSize),
       shorts_size: kit(shortsSize),
+      // 0367: the kit chosen on the form. The database checks every line against the club's own list and
+      // prices (a trigger), keeps nothing where the program offers none, and refuses in plain words.
+      ...(Array.isArray(kitOrder) && kitOrder.length <= 30 ? { kit: kitOrder } : {}),
       ...emergency,
       ...(typeof conductDocumentId === 'string' && /^[0-9a-f-]{36}$/i.test(conductDocumentId)
         ? { conduct_document_id: conductDocumentId, conduct_signed_name: (conductSignedName ?? '').trim().slice(0, 120) || null }
@@ -325,6 +331,8 @@ export async function POST(request: Request) {
   if (error) {
     // 0364: the database refuses a registration without the signed Code of Conduct, in its own words.
     if (/Code of Conduct/.test(error.message)) return NextResponse.json({ error: error.message }, { status: 400 })
+    // 0367: and one whose kit is not what the club offers (or a required item with no size).
+    if (error.code === '22023' && /kit|size|of the /i.test(error.message)) return NextResponse.json({ error: error.message }, { status: 400 })
     return NextResponse.json({ error: 'Could not send your registration.' }, { status: 500 })
   }
   if (claimedRow) {

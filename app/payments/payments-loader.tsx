@@ -5,7 +5,8 @@ import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { useCurrentOrg } from '@/lib/use-current-org'
 import { ScreenSkeleton } from '@/components/screen-skeleton'
-import { PaymentsList, type Owing } from './payments-list'
+import { PaymentsList, type Owing, type KitLine } from './payments-list'
+import { useFeatures } from '@/lib/features'
 
 /**
  * A family's bills at the club the browser is showing. A parent whose
@@ -19,6 +20,19 @@ export function FamilyPaymentsLoader() {
   // 0264: the club takes Active & Creative Kids vouchers (a provider).
   const [activeKids, setActiveKids] = useState(false)
   const [tick, setTick] = useState(0)
+  // hiro item 10 (0367): the kit inside a fee's total, said on its row. Asked only where the club added Kit ordering.
+  const kitOn = useFeatures(org?.id).on('kit_orders')
+  const [kitLines, setKitLines] = useState<KitLine[]>([])
+  useEffect(() => {
+    if (!org || !kitOn) return
+    let live = true
+    void createClient().rpc('my_kit_lines' as never, { p_academy: org.id } as never).then(({ data }) => {
+      if (live) setKitLines((data as unknown as KitLine[] | null) ?? [])
+    })
+    return () => {
+      live = false
+    }
+  }, [org, kitOn, tick])
 
   useEffect(() => {
     if (!org) return
@@ -46,7 +60,7 @@ export function FamilyPaymentsLoader() {
         <h1 className="text-2xl font-semibold" style={{ color: 'var(--brand-text)' }}>Payments</h1>
         <p className="mt-0.5 text-sm text-ink-2">{org.name}</p>
       </header>
-      <PaymentsList owing={owing} justPaid={params.get('paid') === '1'} cancelled={params.get('cancelled') === '1'} onChanged={() => setTick((t) => t + 1)} activeKidsProvider={activeKids} />
+      <PaymentsList owing={owing} justPaid={params.get('paid') === '1'} cancelled={params.get('cancelled') === '1'} onChanged={() => setTick((t) => t + 1)} activeKidsProvider={activeKids} kitLines={kitOn ? kitLines : undefined} />
     </main>
   )
 }

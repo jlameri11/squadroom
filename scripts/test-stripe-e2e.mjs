@@ -25,6 +25,7 @@
 import { createClient } from '@supabase/supabase-js'
 import puppeteer from 'puppeteer-core'
 import { signInBoth } from './_auth.mjs'
+import { createAccount, deleteAccount } from './_account.mjs'
 import { testStripe, testMerchantAccount, closeTestAccount, openAccounts, isHarness } from './_stripe-test-accounts.mjs'
 
 if (process.env.STRIPE_E2E !== '1') {
@@ -66,10 +67,13 @@ const stripeApi = async (path, { method = 'GET', body, account } = {}) => {
   return (await fetch('https://api.stripe.com/v1' + path, { method, headers, body })).json()
 }
 
-const owner = await signInBoth(admin, 'joeylameri@outlook.com')
+// Demo accounts only (the ownership fix of 16 Nov 2026): the demo club's head
+// and the demo league's organiser, never Joey's own account.
+const owner = await signInBoth(admin, 'head@squadroom-demo.test')
+const organiser = await signInBoth(admin, 'organiser@squadroom-demo.test')
 const parent = await signInBoth(admin, 'p61400000011@squadroom.invalid')
 const ravens = await signInBoth(admin, 'p61400000091@squadroom.invalid')
-if (!owner || !parent || !ravens) {
+if (!owner || !organiser || !parent || !ravens) {
   console.log("  could not sign in — the project's auth rate limit, not a failure")
   process.exit(2)
 }
@@ -227,12 +231,47 @@ async function payOnCheckout(url, label, card = '4242424242424242') {
 }
 
 // ------------------------------------------------------------------ tidy
+const FAMILY_EMAIL = 'stripe.deposit@squadroom-demo.test'
+const FAMILY_PHONE = '+61400009957'
+let lentBack = null
 async function tidy() {
   const { data: reqs } = await admin.from('payment_requests').select('id').like('title', `${TAG}%`)
   for (const r of reqs ?? []) {
     await admin.from('refunds').delete().in('payment_id', (await admin.from('payments').select('id').eq('request_id', r.id)).data?.map((p) => p.id) ?? [])
     await admin.from('voucher_redemptions').delete().eq('request_id', r.id)
     await admin.from('payments').delete().eq('request_id', r.id)
+  }
+  // §6–7: the deposit walk's switches, registrations, family, offer and squad.
+  if (lentBack) { await lentBack(); lentBack = null }
+  const { data: dprogs } = await admin.from('programs').select('id').like('name', `${TAG}%`)
+  for (const p of dprogs ?? []) {
+    const { data: rr } = await admin.from('registration_requests').select('id').eq('program_id', p.id)
+    for (const r of rr ?? []) {
+      await admin.from('vouchers').delete().eq('registration_request_id', r.id)
+      await admin.from('payments').delete().eq('registration_request_id', r.id)
+      await admin.from('registration_requests').delete().eq('id', r.id)
+    }
+    await admin.from('offers').delete().eq('squad_program_id', p.id)
+  }
+  await admin.from('payment_requests').delete().like('title', `${TAG}% — %`)
+  const { data: dkids } = await admin.from('players').select('id').eq('academy_id', DEMO_ACADEMY).like('full_name', `${TAG} %`)
+  for (const k of dkids ?? []) {
+    await admin.from('consent_acceptances').delete().eq('player_id', k.id)
+    await admin.from('payments').delete().eq('player_id', k.id)
+    await admin.from('program_registrations').delete().eq('player_id', k.id)
+    await admin.from('team_players').delete().eq('player_id', k.id)
+    await admin.from('player_guardians').delete().eq('player_id', k.id)
+    await admin.from('players').delete().eq('id', k.id)
+  }
+  await admin.from('consent_documents').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
+  await admin.from('teams').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
+  {
+    const { data: fam } = await admin.from('account_emails').select('profile_id').eq('email', FAMILY_EMAIL).maybeSingle()
+    if (fam?.profile_id) {
+      await admin.from('notification_queue').delete().eq('profile_id', fam.profile_id)
+      await admin.from('academy_members').delete().eq('profile_id', fam.profile_id)
+    }
+    await deleteAccount(admin, FAMILY_EMAIL).catch(() => {})
   }
   const { data: progs } = await admin.from('programs').select('id').like('name', `${TAG}%`)
   for (const p of progs ?? []) {
@@ -277,7 +316,7 @@ head('0. Test mode, and the clubs connected')
 const bal = await stripeApi('/balance')
 bal.livemode === false ? ok('Stripe says livemode: false — test money only') : bad(`livemode is ${bal.livemode} — STOP`)
 const nrifaAcct = await ensureConnected(DEMO_ACADEMY, owner, 'Demo Academy', 'Demo Academy')
-const splAcct = await ensureConnected(SPL, owner, 'the SPL', 'Demo Premier League')
+const splAcct = await ensureConnected(SPL, organiser, 'the SPL', 'Demo Premier League')
 if (!nrifaAcct) { console.log('\n  Stopping: Demo Academy is not connected.'); await tidy(); process.exit(process.exitCode ?? 1) }
 
 head('1. A registration fee, paid with the test card')
@@ -367,7 +406,7 @@ if (splAcct) {
   comp = made.data
   if (!comp) bad(`competition: ${made.error?.message}`)
   await admin.from('competition_clubs').insert([{ competition_id: comp.id, academy_id: RAVENS, status: 'active', joined_at: new Date().toISOString() }, { competition_id: comp.id, academy_id: DEMO_ACADEMY, status: 'active', joined_at: new Date().toISOString() }])
-  const { error: feeErr } = await owner.client.rpc('set_competition_fee', { p_competition: comp.id, p_division: 'U8', p_fee_cents: 12000 })
+  const { error: feeErr } = await organiser.client.rpc('set_competition_fee', { p_competition: comp.id, p_division: 'U8', p_fee_cents: 12000 })
   if (feeErr) bad(`set_competition_fee: ${feeErr.message}`)
   const { data: entry } = await admin.from('competition_entries').insert({ competition_id: comp.id, academy_id: RAVENS, team_id: null, display_name: 'Ravens U8', division: 'U8' }).select('id').single()
   const fee = await until(async () => { const { data } = await admin.from('entry_fees').select('id, amount_cents, status').eq('entry_id', entry.id).maybeSingle(); return data }, 5000, 500)
@@ -382,7 +421,7 @@ if (splAcct) {
     await payOnCheckout(ef.url, 'Ravens entry fee', '4000000000000077')
     const paidFee = await until(async () => { const { data } = await admin.from('entry_fees').select('status, method, stripe_payment_intent').eq('id', fee.id).single(); return data?.status === 'paid' ? data : null }, 30000, 1500)
     paidFee?.method === 'stripe' ? ok('the webhook marked the entry fee paid by Stripe') : bad(`entry fee after: ${JSON.stringify(paidFee)}`)
-    const { data: fv } = await owner.client.rpc('competition_fees_view', { p_competition: comp.id })
+    const { data: fv } = await organiser.client.rpc('competition_fees_view', { p_competition: comp.id })
     JSON.stringify(fv ?? '').includes('"paid"') ? ok("the league's fees view shows it paid") : note(`fees view: ${JSON.stringify(fv).slice(0, 160)}`)
     const lb = await stripeApi('/balance', { account: splAcct })
     const avail = lb.available?.find((b) => b.currency === 'aud')?.amount
@@ -395,6 +434,61 @@ if (splAcct) {
 // not transfer between two connected accounts, and the league pays referees
 // by bank transfer and marks the run paid — tracking only, proven by
 // test-referee-payments. Nothing here touches a referee.
+
+head('6. Pay on registration with a deposit: the deposit now, the balance owing')
+// hiro items 8–9 (0365): a pay-now squad whose fee carries a 25% deposit. The
+// family registers from the public form, the screen's figure is the server's
+// (`quote`, which writes nothing), Checkout charges exactly the deposit, and
+// after the club approves the same fee shows the deposit paid and the rest owing.
+{
+  const { data: had } = await admin.from('academy_extras').select('feature').eq('academy_id', DEMO_ACADEMY).in('feature', ['offers', 'conduct_deposits', 'programs'])
+  const lend = ['offers', 'conduct_deposits', 'programs'].filter((f) => !(had ?? []).some((h) => h.feature === f))
+  for (const f of lend) await admin.from('academy_extras').insert({ academy_id: DEMO_ACADEMY, feature: f })
+  lentBack = async () => { if (lend.length) await admin.from('academy_extras').delete().eq('academy_id', DEMO_ACADEMY).in('feature', lend) }
+  await admin.from('registration_attempts').delete().gte('created_at', '1970-01-01')
+  const family = await createAccount(BASE, { first: TAG, last: 'Family', email: FAMILY_EMAIL, mobile: FAMILY_PHONE })
+  const famPost = async (path, body) => {
+    const res = await fetch(`${BASE}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: family.cookie }, body: JSON.stringify(body) })
+    return { status: res.status, ...(await res.json().catch(() => ({}))) }
+  }
+  const { data: dfee } = await admin.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, title: `${TAG} Deposit squad fee`, amount_cents: 30000, per_player: true, currency: 'aud', due_on: new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10), deposit_bps: 2500, created_by: owner.session.user.id }).select('id').single()
+  const { data: dprog, error: dErr } = await admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Deposit squad`, kind: 'squad', status: 'open', season: '2099', created_by: owner.session.user.id, payment_required: true, payment_request_id: dfee?.id, pay_timing: 'now', born_from_year: 2012, born_to_year: 2019 }).select('id').single()
+  if (dErr || !dfee) bad(`the deposit squad: ${dErr?.message ?? 'no fee'}`)
+  const { data: pub } = await admin.rpc('public_programs', { p_slug: 'demo-academy' })
+  const consents = (pub?.consents ?? []).map((c) => ({ id: c.id, version: c.version }))
+  const shown = (pub?.programs ?? []).find((x) => x.id === dprog?.id)
+  shown?.deposit_cents === 7500 ? ok('the public page says the deposit: $75.00 of $300.00') : bad(`public_programs deposit: ${JSON.stringify(shown?.deposit_cents)}`)
+  const r = await famPost('/api/register/request', { slug: 'demo-academy', programId: dprog?.id, guardianName: `${TAG} Family`, guardianPhone: FAMILY_PHONE, guardianEmail: FAMILY_EMAIL, childName: `${TAG} Robin`, childDob: '2015-05-05', consents })
+  if (r.status !== 200) bad(`the registration: ${r.status} ${r.error ?? ''}`)
+  else {
+    const q = await famPost('/api/register/pay', { requestId: r.requestId, secret: r.secret, quote: true })
+    q.status === 200 && q.quote === true && q.amount_cents === 7500 && q.parts?.[0]?.deposit === true ? ok(`the figure before the tap is the server's: ${q.amount_cents} cents now of ${q.parts[0].net_cents}`) : bad(`quote: ${JSON.stringify(q).slice(0, 200)}`)
+    const { count: none } = await admin.from('payments').select('*', { count: 'exact', head: true }).eq('registration_request_id', r.requestId)
+    none === 0 ? ok('asking the figure wrote nothing') : bad(`${none} payment rows after a quote`)
+    const pay = await famPost('/api/register/pay', { requestId: r.requestId, secret: r.secret })
+    pay.status === 200 && pay.url && pay.amount_cents === q.amount_cents && pay.total_cents === q.total_cents ? ok(`the Checkout charges what the screen said: ${pay.total_cents} cents`) : bad(`pay: ${pay.status} ${pay.error ?? JSON.stringify(pay).slice(0, 160)}`)
+    if (pay.url) {
+      await payOnCheckout(pay.url, 'the deposit on registration')
+      const paid = await until(async () => { const { data } = await admin.from('payments').select('id, status, amount_cents, part, stripe_payment_intent').eq('registration_request_id', r.requestId).maybeSingle(); return data?.status === 'paid' ? data : null }, 45000, 1500)
+      paid?.amount_cents === 7500 ? ok(`the webhook marked the deposit paid: ${paid.amount_cents} cents (part: ${paid.part ?? 'set on approval'})`) : bad('the deposit never became paid — is a webhook reaching this database?')
+      const pi = paid?.stripe_payment_intent ? await stripeApi(`/payment_intents/${paid.stripe_payment_intent}`, { account: nrifaAcct }) : null
+      pi?.amount === pay.total_cents && !pi.application_fee_amount ? ok(`Stripe charged ${pi.amount} cents on the club's own account, no application fee`) : bad(`Stripe intent: ${JSON.stringify(pi).slice(0, 160)}`)
+      if (paid) {
+        const a = await api(owner, '/api/register/approve', { requestId: r.requestId, decision: 'approve' })
+        a.status === 200 ? ok('the club approves the registration') : bad(`approve: ${a.status} ${a.error ?? ''}`)
+        const { data: kid } = await admin.from('players').select('id').eq('academy_id', DEMO_ACADEMY).eq('full_name', `${TAG} Robin`).maybeSingle()
+        const famClient = createClient(URL_, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${family.session?.access_token ?? ''}` } } })
+        const fq = kid && family.session ? await famClient.rpc('quote_payment', { p_request: dfee.id, p_player: kid.id }) : null
+        if (fq?.data) fq.data.deposit_status === 'paid' && fq.data.balance_owing_cents === 22500 ? ok('the family\'s quote: deposit paid, $225.00 owing on the SAME fee') : bad(`quote after approval: ${JSON.stringify({ ...fq.data, schedule: undefined }).slice(0, 220)}`)
+        else {
+          const { data: rows } = await admin.from('payments').select('amount_cents, status, part, request_id').eq('player_id', kid?.id ?? '00000000-0000-0000-0000-000000000000')
+          rows?.length === 1 && rows[0].request_id === dfee.id && rows[0].part === 'deposit' && rows[0].status === 'paid' ? ok('after approval the payment is the child\'s, on the program\'s own fee, marked as its deposit') : bad(`payments after approval: ${JSON.stringify(rows)}`)
+        }
+        findings.push('deposit on registration: 25% of $300 = $75.00 quoted by the server, charged on Checkout, paid by the webhook; the balance $225.00 owing on the same fee after approval')
+      }
+    }
+  }
+}
 
 head('What works')
 for (const f of findings) console.log(`  · ${f}`)

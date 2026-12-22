@@ -6,6 +6,9 @@ import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { money as fullMoney, moneyShort } from '@/lib/money'
 import { ConductSign, depositSplit } from '@/components/conduct-sign'
 import { useConduct } from '@/components/use-conduct'
+import { KitPicker } from '@/components/kit-picker'
+import { useKit } from '@/components/use-kit'
+import { kitMissing, type KitChoice } from '@/lib/kit'
 
 export type Offer = {
   id: string
@@ -32,7 +35,7 @@ export type Offer = {
   requires_playfootball?: boolean
   fee_request_id?: string | null
   can_pay?: boolean
-  fee?: { net_cents: number; deposit_cents?: number; deposit_status?: string; balance_cents?: number; balance_due_on?: string | null; deposit_non_refundable?: boolean; currency?: string } | null
+  fee?: { net_cents: number; kit_cents?: number; deposit_cents?: number; deposit_status?: string; balance_cents?: number; balance_due_on?: string | null; deposit_non_refundable?: boolean; currency?: string } | null
 }
 
 const money = moneyShort
@@ -66,6 +69,27 @@ export function OfferScreen({ offerId }: { offerId: string }) {
   const [linkNote, setLinkNote] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [note, setNote] = useState<string | null>(null)
+  // hiro item 10 (0367): the kit, chosen before the yes so its price is on the one total the deposit is worked from.
+  const kitOpen = offer?.state === 'open'
+  const { kit, save: saveKit } = useKit(offer?.academy_id, offer?.squad_program_id, offer?.player_id, Boolean(offer))
+  const [kitChoice, setKitChoice] = useState<KitChoice[] | null>(null)
+  const kitItems = kit?.items ?? []
+  const kitValue = kitChoice ?? (kit?.lines ?? []).map((l) => ({ item_id: l.item_id, size: l.size, quantity: l.quantity, print_name: l.print_name, print_number: l.print_number }))
+  const kitShort = kitOpen && kitItems.length > 0 && !kit?.locked && kitMissing(kitItems, kitValue) !== null
+  const [kitBusy, setKitBusy] = useState(false)
+  /** Keep the choice and read the fee again: the total on the page is the server's. */
+  async function chooseKit(next: KitChoice[]) {
+    setKitChoice(next)
+    if (!offer || kitMissing(kitItems, next) !== null) return
+    setKitBusy(true)
+    const refused = await saveKit(offer.player_id, next)
+    if (refused) setError(refused)
+    else {
+      setError(null)
+      await load()
+    }
+    setKitBusy(false)
+  }
 
   async function load() {
     const { data, error } = await createClient().rpc('my_offers')
@@ -114,6 +138,13 @@ export function OfferScreen({ offerId }: { offerId: string }) {
     if (!offer) return
     setBusy('accept')
     setError(null)
+    if (kitItems.length > 0 && !kit?.locked) {
+      const refused = await saveKit(offer.player_id, kitValue)
+      if (refused) {
+        setBusy(null)
+        return setError(refused)
+      }
+    }
     if (conduct.needs(offer.player_id)) {
       const refused = await conduct.sign([offer.player_id], signedName.trim())
       if (refused) {
@@ -228,6 +259,11 @@ export function OfferScreen({ offerId }: { offerId: string }) {
                 {offer.fee.deposit_non_refundable ? ' The club says the deposit is non-refundable.' : ''}
               </span>
             ) : null}
+            {lean && offer.fee?.kit_cents ? (
+              <span className="block text-ink-2" data-offer-kit>
+                Includes {fullMoney(offer.fee.kit_cents)} of kit — one total.
+              </span>
+            ) : null}
           </dd>
           <dt className="text-ink-3">{offer.state === 'open' ? 'Accept by' : 'Was open until'}</dt>
           <dd>{when(offer.expires_at)}</dd>
@@ -326,6 +362,11 @@ export function OfferScreen({ offerId }: { offerId: string }) {
                     <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} className="mt-0.5 w-full rounded-lg border p-2 text-sm" style={{ borderColor: 'var(--line)', color: 'var(--ink)' }} data-decline-reason />
                   </label>
                 )}
+                {kitItems.length > 0 && (
+                  <div className="mb-1 w-full" data-offer-kit-picker>
+                    <KitPicker items={kitItems} value={kitValue} onChange={(next) => void chooseKit(next)} disabled={busy !== null || kit?.locked} childName={first} hasFee={kit?.has_fee !== false} />
+                  </div>
+                )}
                 {conductDoc && (
                   <div className="mb-1 w-full">
                     <ConductSign doc={conductDoc} name={signedName} onName={setSignedName} disabled={busy !== null} />
@@ -333,7 +374,7 @@ export function OfferScreen({ offerId }: { offerId: string }) {
                 )}
                 <button
                   onClick={accept}
-                  disabled={busy !== null || (Boolean(conductDoc) && signedName.trim().length < 2)}
+                  disabled={busy !== null || kitBusy || kitShort || (Boolean(conductDoc) && signedName.trim().length < 2)}
                   className="min-w-fit flex-1 rounded-xl px-4 py-3 font-semibold text-yes-ink disabled:opacity-50"
                   style={{ background: 'var(--yes)' }}
                 >
