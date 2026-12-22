@@ -8,6 +8,9 @@ import { decide, landingFacts, loose } from '@/lib/sign-in/server'
 
 export const runtime = 'nodejs'
 
+/** Where somebody new finishes their account. */
+const FINISH = '/auth/finish'
+
 /**
  * Where a Google or Apple sign-in lands, after /auth/callback has made its
  * session (0530). One job: NOBODY ENDS UP WITH TWO ACCOUNTS.
@@ -67,6 +70,6 @@ export async function GET(request: Request) {
     if (error) return NextResponse.redirect(`${site}${next}`)
     return into(what.into)
   }
-  if (what.do === 'finish') return NextResponse.redirect(`${site}/auth/finish?next=${encodeURIComponent(next)}`)
+  if (what.do === 'finish') return NextResponse.redirect(`${site}${FINISH}?next=${encodeURIComponent(next)}`)
   return NextResponse.redirect(`${site}${next}`)
 }
