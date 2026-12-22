@@ -32,6 +32,8 @@ export type FeatureKey =
   // the team's Coach Pro (lib/coach-pro.ts, components/coach-pro-lock.tsx). Listed in PRO_FEATURES below.
   | 'match_board' | 'lineup_planner' | 'safety_gates' | 'concussion_standdown' | 'playbook' | 'idp'
   | 'fitness_testing' | 'training_load' | 'career_record' | 'coach_dashboard'
+  // hiro item 21 (0400): season leaderboards. A club's switch, free (not Coach Pro).
+  | 'leaderboards'
 
 export const FEATURES: { key: FeatureKey; label: string; what: string; builtYet?: false }[] = [
   { key: 'registrations_csv', label: 'Registrations spreadsheet', what: 'Download the registrations as a CSV with a column per question — the whole club or one program. For the staff and the Registrar.' },
@@ -124,6 +126,8 @@ export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club
   { key: 'training_load', label: 'Training load', what: 'Effort after sessions, with warnings.', for: 'club', pro: true },
   { key: 'career_record', label: 'Career record', what: 'Minutes and goals across seasons.', for: 'club', pro: true },
   { key: 'coach_dashboard', label: 'Coach dashboard', what: 'Attendance, testing and plans together.', for: 'club', pro: true },
+  // hiro item 21 (0400): goals, assists and minutes per squad and age group. Staff only unless the club chooses; none for the youngest by default.
+  { key: 'leaderboards', label: 'Leaderboards', what: 'Goals, assists and minutes this season.', for: 'club' },
 ]
 
 /** The features Coach Pro unlocks, in the order the Coach Pro screen lists them (read from EXTRAS' `pro` flag). */
