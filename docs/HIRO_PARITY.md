@@ -65,3 +65,17 @@ Devices (watch, Android Auto): not built, on purpose.
 - **A club's teams are one tap from every league and tournament they play in** (item 1). hiro runs one club; here the league, the tournament and the club are the same system, so the table a parent opens is the league's own, and the organiser messages a club's head from the list of clubs entered.
 - **Every score from every ground, live, for anyone, with no account** (item 2). A league or tournament has one public page of today's games by ground; a grandparent opens the link and watches the scores change. hiro shows a club's own games to its own members.
 - **The coach's sideline board is the league's live score** (item 25). A goal tapped on a coach's match board is the same row the league's public page, a follower with no account and the squad's families read, so nobody types a score twice and nothing is counted twice. hiro's board feeds its own club's members. And it works with no signal: actions are kept on the phone and sent in order when it returns.
+
+## Money and sign-in (master brief, 22 Dec 2026, Agent 3)
+
+Not rows of hiro's feature list, so not counted in the table above.
+
+| hiro has | Squadroom | Status | Where | Suite |
+|---|---|---|---|---|
+| Sign in with Google and Apple | The same, matched to an existing account by verified email so nobody gets a second one; offered only once the providers are set up | **built, switched off, never run against Apple or Google** (needs Joey's clicks, `docs/SIGN_IN.md`) | `/signin`, `/auth/landed`, `/auth/finish` | `test-sign-in-rules` (71), `test-sign-in` |
+| Passkeys; Face ID / Touch ID / fingerprint in the app | Passkeys on the web (Face ID, Touch ID or a fingerprint is how the device unlocks one); in the phone app the same passkey | **level on the web; the phone app is built and unverified** (Associated Domains, a real device) | Settings → Sign-in & security → Passkeys; "Sign in with a passkey" | the same |
+| "Email me a code instead" | On Sign in for every account with an address; on the two-step wall beside a texted code | level | `/signin`, the two-step wall | the same |
+| Parent-paid analysis | Analysis Pro for one child, when the team has no Coach Pro: minutes, goals, assists, cards, a game's timeline, a parent's own game log (typed or live), even at a club not on Squadroom; free where the club bought Coach Pro; no double paying | **built, not on sale; web proven, Apple and Google built server-side and never met a real receipt** (`docs/ANALYSIS_PRO.md`) | More → Analysis Pro (`/analysis`) | `test-analysis-pro-rules` (93), `test-analysis-pro` |
+| (how the club pays) | Per active team, monthly or yearly, card or BECS, a 30-day free start with no card, tax invoices, cancel any time; overdue never touches a family | **built, dormant** (`billing_live` false; `docs/BILLING.md`) | More → Billing; `/platform/billing` | `test-billing-rules` (87), `test-billing-club` |
+
+Ahead of hiro here: a club that falls behind on its bill loses only its own set-up screens, never its families' chat, fixtures, availability, safeguarding reports or payments to the club; and a parent who paid for a child is refunded automatically the day the club buys the same thing for the team.
