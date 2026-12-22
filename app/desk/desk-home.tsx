@@ -61,9 +61,10 @@ function ClubDesk({ data, club }: { data: DeskData; club: DeskClub }) {
     <div className="desk-home" data-desk-home="club" data-org={club.academy_id}>
       <div className="desk-main">
         <Greeting name={home.me?.name} tz={tz} needs={needs} ready />
-        <WeekBoard club={club} />
+        {/* A hat that is not shown the squads' calendar (a Treasurer, a Registrar) is not told "Nothing on". */}
+        {(club.may.staff || club.may.coach || club.week.length > 0) && <WeekBoard club={club} />}
         <Pulse club={club} />
-        <WhereTeamsPlay competitions={club.competitions} tz={tz} />
+        {(club.may.staff || club.may.coach || club.competitions.length > 0) && <WhereTeamsPlay competitions={club.competitions} tz={tz} />}
       </div>
 
       <aside className="desk-aside" aria-label="Needs you">

@@ -94,7 +94,8 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: true,
 const open = async (session, path, waitFor, device = DEVICE, orgId = org.id) => {
   const context = await browser.createBrowserContext()
   const page = await context.newPage()
-  await page.setViewport({ width: 375, height: 812 })
+  // VIEW_W=1440 walks the same wall on the Club desk (Joey's desk check, 22 Dec 2026).
+  await page.setViewport({ width: Number(process.env.VIEW_W ?? 375), height: 812 })
   await page.setCookie(cookieFor(session))
   await page.evaluateOnNewDocument((o, d) => { try { localStorage.setItem('squadroom.org', o); if (d) localStorage.setItem('squadroom.device', d) } catch {} }, orgId, device)
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 60000 })
@@ -132,6 +133,7 @@ try {
   {
     const { page, context } = await open(first.session, '/admin', '[data-two-step-wall]')
     ;(await page.$('[data-two-step-wall]')) ? ok('the wall: "Your six-digit code", naming the club') : bad('no wall for a required owner')
+    if (process.env.VIEW_W) await page.screenshot({ path: `.shots/desk/two-step-wall-${process.env.VIEW_W}.png` }).catch(() => null)
     ;(await page.$('[data-two-step-gate]')) ? bad('the authenticator gate, with no factor to check') : ok('not the authenticator gate — nothing was set up, nothing is needed')
     await page.waitForSelector('[data-two-step-demo-code]', { timeout: 20000 }).catch(() => null)
     shown = await page.$eval('[data-two-step-demo-code]', (e) => e.textContent?.trim() ?? '').catch(() => null)
