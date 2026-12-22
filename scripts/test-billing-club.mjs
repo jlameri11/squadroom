@@ -144,6 +144,9 @@ async function tidy() {
   await admin.from('conduct_reports').delete().like('description', `${TAG}%`)
   await admin.from('event_rsvps').delete().eq('note', TAG)
   await purgeTestMessages(admin, [TAG])
+  // The club's activity log: the suite's own teams and its Treasurer, and nothing older than this run.
+  await admin.from('activity_log').delete().eq('academy_id', DEMO_ACADEMY).gte('at', START).like('subject_name', `${TAG}%`)
+  await admin.from('activity_log').delete().eq('academy_id', DEMO_ACADEMY).gte('at', START).eq('subject_id', idOf('coach')).or('action.like.role.%,action.like.club_role.%')
   if (endPilot) await endPilot()
   // The settings exactly as found (the pilot's key is the helper's).
   for (const row of settingsWas ?? []) {

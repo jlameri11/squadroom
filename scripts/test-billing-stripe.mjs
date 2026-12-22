@@ -273,6 +273,7 @@ try {
   if (clock) await stripe.testHelpers.testClocks.del(clock.id).catch(() => null)
   await admin.from('venues').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
   await admin.from('teams').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
+  await admin.from('activity_log').delete().eq('academy_id', DEMO_ACADEMY).like('subject_name', `${TAG}%`)
   await restoreCoachPro(admin, U8, cpWas)
   if (endPilot) await endPilot()
   await admin.from('billing_jobs').delete().contains('payload', { academy_id: DEMO_ACADEMY })
