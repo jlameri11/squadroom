@@ -1075,6 +1075,15 @@ select cron.schedule(
 
 -- ============================================================ Joey's page
 
+-- Analysis Pro bought by parents, and what the stores keep: nothing yet.
+-- 0523 (a child's entitlement) replaces this stand-in with the real sums.
+create or replace function app_private.analysis_pro_split()
+returns jsonb
+language sql stable security definer set search_path = public as $fn$
+  select jsonb_build_object('parents', null, 'store_fees', null);
+$fn$;
+revoke execute on function app_private.analysis_pro_split() from public, anon, authenticated;
+
 -- Every organisation and where its billing stands, with the totals. Joey
 -- only: null for anyone else, a platform admin included.
 -- Money is integer cents, GST included. MRR is what the subscriptions that
@@ -1139,8 +1148,8 @@ begin
         'on_bill_mrr_cents', coalesce((select sum((o ->> 'coach_pro_mrr_cents')::int) from jsonb_array_elements(v_orgs) o), 0),
         'alone', v_cp_alone,
         'comped_teams', (select count(*)::int from public.team_coach_pro c where c.status = 'comped')),
-      'parents', null,
-      'store_fees', null));
+      'parents', app_private.analysis_pro_split() -> 'parents',
+      'store_fees', app_private.analysis_pro_split() -> 'store_fees'));
 end;
 $fn$;
 revoke execute on function public.platform_billing() from public, anon;

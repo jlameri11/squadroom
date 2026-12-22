@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { eventSubscriptionId, type EventLike } from '@/lib/coach-pro-rules'
 import { coachProStripe, syncSubscription } from '@/lib/coach-pro-server'
+import { drainBillingJobs } from '@/lib/billing/jobs'
+import type { Db } from '@/lib/billing/server'
+import '@/lib/analysis-pro/jobs'
 
 /**
  * Stripe's word on a Coach Pro subscription after the day it was bought
@@ -41,7 +44,10 @@ export async function POST(request: Request) {
 
   const session = event.type === 'checkout.session.completed' ? (event.data.object as { id?: string }).id ?? null : null
   try {
-    const { action } = await syncSubscription(s.stripe, createAdminClient(), subscription, session)
+    const admin = createAdminClient()
+    const { action } = await syncSubscription(s.stripe, admin, subscription, session)
+    // No double paying (0523), and a deleted team's cancellation (0521): the queue is done while we are here.
+    if (action !== 'same' && action !== 'ignored') await drainBillingJobs(s.stripe, admin as unknown as Db, 20).catch(() => null)
     return NextResponse.json({ received: true, action })
   } catch (err) {
     // A 500 asks Stripe to try again, which is right for a database that did not answer.

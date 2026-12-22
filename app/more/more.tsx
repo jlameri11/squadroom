@@ -157,6 +157,8 @@ export function MoreBody() {
   const added = runs ? [...extraRows(on, isLeague, competition), ...(isStaff ? proRow : [])] : []
   // 0520: the club's Squadroom bill. A row only where billing is live for this club (the `billing` marker rides in
   // the list above), for its owner and the money role; nothing while billing is not live.
+  // 0523: Analysis Pro, for a family, once it is on sale to this club's families (the `analysis_pro` marker).
+  if (!isLeague && on('analysis_pro' as FeatureKey)) you.splice(you.length - 1, 0, { key: 'analysis_pro', href: '/analysis', label: 'Analysis Pro' })
   const billed = runs && on('billing' as FeatureKey)
   if (billed && (org.role === 'owner' || areas.includes('money'))) club.push({ key: 'billing', href: '/more/billing', label: 'Billing' })
 

@@ -4,6 +4,7 @@ import { billingEventTarget, type EventLike } from '@/lib/billing/rules'
 import { billingStripe, syncClubBilling, type Db } from '@/lib/billing/server'
 import { drainBillingJobs } from '@/lib/billing/jobs'
 import { syncAnalysisPro } from '@/lib/analysis-pro/server'
+import '@/lib/analysis-pro/jobs'
 
 /**
  * Stripe's word on what Squadroom itself sells by subscription, after the
