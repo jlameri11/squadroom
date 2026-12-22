@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squadroom — Player dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}
+a{color:#fff}a:hover{color:#E6E3DC}
+.bc{font-family:'Barlow Condensed',sans-serif;font-weight:700;text-transform:uppercase;line-height:1}
+.lbl{font-size:11px;letter-spacing:1.3px;font-weight:600;text-transform:uppercase;color:#8F8C86}
+.side a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;text-decoration:none;color:#A8A6A0;font:700 17px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.4px;border-left:4px solid transparent}
+.side a.on{color:#fff;border-left-color:{{club}};background:#18181B}
+.side a b{margin-left:auto;font:600 12px Inter,sans-serif;background:#fff;color:#0B0B0C;border-radius:3px;padding:2px 7px}
+.col{background:#141416;border:1px solid #232327;border-top:4px solid {{club}};border-radius:4px;padding:22px;min-width:0}
+.yes{flex:1;text-align:center;padding:12px 0;border-radius:4px;font:600 14px Inter,sans-serif;background:#fff;color:#0B0B0C}
+.no{flex:1;text-align:center;padding:12px 0;border-radius:4px;font:600 14px Inter,sans-serif;border:1px solid #3A3A3F;color:#fff}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-top:1px solid #232327}
+.bar{height:8px;background:#26262A;border-radius:2px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:#fff}
+.rpe{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:12px}
+.rpe span{text-align:center;padding:9px 0;border:1px solid #3A3A3F;border-radius:3px;font:600 13px Inter,sans-serif}
+.rpe span.on{background:#fff;color:#0B0B0C;border-color:#fff}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: Inter, system-ui, sans-serif; color: #F5F3EE; background: #0B0B0C">
+
+<nav aria-label="Player menu" class="side" style="flex: 0 0 248px; background: #0F0F11; border-right: 1px solid #232327; padding: 20px 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 0 18px 18px; border-bottom: 1px solid #232327; margin-bottom: 10px">
+<div style="width: 42px; height: 42px; border-radius: 6px; background: {{club}}; color: #fff; font: 700 18px 'Barlow Condensed', sans-serif; display: flex; align-items: center; justify-content: center">7</div>
+<div><div class="bc" style="font-size: 20px">Leo Whitfield</div><div style="font-size: 12px; color: #8F8C86">U14 SPL · Winger</div></div>
+</div>
+<a href="#" class="on"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>Home</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Fixtures</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg>Team chat<b>3</b></a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>My stats</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 9l5 3-5 3z"/></svg>Highlights<b>1</b></a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19l5-6 4 3 7-9"/></svg>Development</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Training log</a>
+<div style="flex: 1"></div>
+<div style="margin: 10px 14px 0; padding: 12px; border: 1px solid #232327; border-radius: 4px; font-size: 12px; color: #A8A6A0; line-height: 1.5">Your account was approved by your parent and your club. Your parents see what you see.</div>
+</nav>
+
+<main style="flex: 1 1 760px; min-width: 0; padding: 28px 32px 40px">
+<div class="lbl">Tuesday 12 January</div>
+<h1 class="bc" style="margin: 8px 0 22px; font-size: 56px">Game Sunday, Leo.</h1>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px">
+<section class="col" aria-label="Next game">
+<div class="lbl">Next game · Sunday 10:00 am · Field 1</div>
+<div class="bc" style="font-size: 48px; margin-top: 10px">NRIFA v St Ives</div>
+<div style="font-size: 14px; color: #A8A6A0; margin-top: 8px">Kit: white · arrive 9:30</div>
+<div style="display: flex; gap: 8px; margin-top: 18px"><div class="yes">Going</div><div class="no">Out</div></div>
+<div class="row" style="margin-top: 16px"><span>Vote: Player of the Match v Ravens</span><a href="#" style="font-weight: 600">Vote</a></div>
+</section>
+<section class="col" aria-label="My season">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="bc" style="margin: 0; font-size: 28px">My season</h2><span class="lbl">9 games</span></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 16px; text-align: center">
+<div><div class="bc" style="font-size: 52px">6</div><div class="lbl" style="margin-top: 4px">Goals</div></div>
+<div><div class="bc" style="font-size: 52px">4</div><div class="lbl" style="margin-top: 4px">Assists</div></div>
+<div><div class="bc" style="font-size: 52px">612</div><div class="lbl" style="margin-top: 4px">Minutes</div></div>
+<div><div class="bc" style="font-size: 52px">2</div><div class="lbl" style="margin-top: 4px">PotM</div></div>
+</div>
+<div class="row" style="margin-top: 14px"><span style="color: #A8A6A0">Team golden boot</span><span style="font-weight: 600">2nd · 1 behind</span></div>
+</section>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-top: 20px">
+<section class="col" aria-label="Highlights">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="bc" style="margin: 0; font-size: 28px">Highlights</h2><a href="#" style="font-weight: 600; font-size: 14px">+ Make one</a></div>
+<div class="row" style="margin-top: 10px"><div><div style="font-weight: 600">Goal v Ravens · 23'</div><div style="font-size: 13px; color: #A8A6A0">Coach Marcus: "Great run behind. Next time look up for the cutback."</div></div><span class="lbl">Reviewed</span></div>
+<div class="row"><div><div style="font-weight: 600">Assist v Hawks · 61'</div><div style="font-size: 13px; color: #A8A6A0">Waiting for your coach</div></div><span class="lbl">Sent</span></div>
+</section>
+<section class="col" aria-label="Development plan">
+<h2 class="bc" style="margin: 0; font-size: 28px">My goals</h2>
+<div style="margin-top: 14px; font-size: 14px">Weaker foot crossing<div class="bar"><i style="width: 60%"></i></div></div>
+<div style="margin-top: 14px; font-size: 14px">Tracking back after losing it<div class="bar"><i style="width: 40%"></i></div></div>
+<div style="margin-top: 14px; font-size: 14px">Beep test level 10<div class="bar"><i style="width: 85%"></i></div></div>
+<div style="font-size: 12px; color: #8F8C86; margin-top: 12px">Agreed with your coach · 3 Dec</div>
+</section>
+<section class="col" aria-label="Training log">
+<h2 class="bc" style="margin: 0; font-size: 28px">How hard was training?</h2>
+<div style="font-size: 13px; color: #A8A6A0; margin-top: 8px">Monday · 1 = easy, 10 = flat out</div>
+<div class="rpe"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span class="on">7</span><span>8</span><span>9</span><span>10</span></div>
+<div class="row" style="margin-top: 14px"><span style="color: #A8A6A0">This week's load</span><span style="font-weight: 600">Normal</span></div>
+</section>
+</div>
+<p style="margin: 20px 0 0; font-size: 12px; color: #8F8C86">Sample data · player accounts are for 13+ only, approved by a parent and the club</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"club":{"editor":"color","default":"#13233F"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return { club: this.props.club ?? '#13233F' };
+}
+}
+</script>
+</body>
+</html>

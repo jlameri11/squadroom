@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squadroom — Parent dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAFAF8}
+a{color:#0B0B0C}a:hover{color:#13233F}
+.bc{font-family:'Barlow Condensed',sans-serif;font-weight:700;text-transform:uppercase;line-height:1}
+.lbl{font-size:11px;letter-spacing:1.3px;font-weight:600;text-transform:uppercase;color:#8F8C86}
+.side a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;text-decoration:none;color:#45433F;font:700 17px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.4px;border-left:4px solid transparent}
+.side a.on{color:#0B0B0C;border-left-color:{{club}};background:#F4F2EE}
+.side a b{margin-left:auto;font:600 12px Inter,sans-serif;background:#0B0B0C;color:#fff;border-radius:3px;padding:2px 7px}
+.col{background:#fff;border:1px solid #E6E3DC;border-top:4px solid #0B0B0C;border-radius:4px;padding:22px;min-width:0}
+.yes{flex:1;text-align:center;padding:12px 0;border-radius:4px;font:600 14px Inter,sans-serif;border:1px solid #0B0B0C;background:#0B0B0C;color:#fff}
+.no{flex:1;text-align:center;padding:12px 0;border-radius:4px;font:600 14px Inter,sans-serif;border:1px solid #CFCBC2;background:#fff;color:#0B0B0C}
+.go{border:0;border-radius:4px;padding:10px 16px;font:600 14px Inter,sans-serif;background:#0B0B0C;color:#fff;cursor:pointer;white-space:nowrap}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-top:1px solid #EEEBE5}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: Inter, system-ui, sans-serif; color: #0B0B0C; background: #FAFAF8">
+
+<nav aria-label="Family menu" class="side" style="flex: 0 0 248px; background: #fff; border-right: 1px solid #E6E3DC; padding: 20px 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 0 18px 18px; border-bottom: 1px solid #EEEBE5; margin-bottom: 10px">
+<div style="width: 42px; height: 42px; border-radius: 50%; background: #0B0B0C; color: #fff; font: 600 14px Inter, sans-serif; display: flex; align-items: center; justify-content: center">SW</div>
+<div><div class="bc" style="font-size: 20px">Sam Whitfield</div><div style="font-size: 12px; color: #6B6862">Parent · NRIFA</div></div>
+</div>
+<a href="#" class="on"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>Home</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Fixtures</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg>Chat<b>2</b></a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="10" r="2.5"/><path d="M3 20c.6-3 2.6-5 5-5s4.4 2 5 5M13 20c.4-2.2 1.6-3.6 3-3.6s2.6 1.4 3 3.6"/></svg>My family</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="1"/><path d="M2.5 10.5h19"/></svg>Payments<b>1</b></a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Following</a>
+<div style="flex: 1"></div>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</a>
+<div style="margin: 10px 14px 0; padding: 12px; border: 1px solid #E6E3DC; border-radius: 4px; font-size: 13px; line-height: 1.5"><div class="lbl" style="margin-bottom: 4px">Your clubs</div><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: {{club}}"></span> NRIFA · <a href="#" style="font-weight: 600">Find another</a></div>
+</nav>
+
+<main style="flex: 1 1 760px; min-width: 0; padding: 28px 32px 40px">
+<div class="lbl">Tuesday 12 January</div>
+<h1 class="bc" style="margin: 8px 0 22px; font-size: 56px">Leo and Zoe this week</h1>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px">
+<section class="col" style="border-top-color: {{club}}" aria-label="Leo">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="bc" style="margin: 0; font-size: 32px">Leo</h2><span class="lbl">U14 · SPL</span></div>
+<div style="margin-top: 14px; font-size: 13px; color: #6B6862">Sunday · 10:00 am · Field 1</div>
+<div class="bc" style="font-size: 40px; margin-top: 6px">v St Ives</div>
+<div style="display: flex; gap: 8px; margin-top: 16px"><div class="yes">Going</div><div class="no">Out</div></div>
+<div style="font-size: 13px; color: #6B6862; margin-top: 12px">Leo answered himself · you can change it</div>
+<div class="row" style="margin-top: 14px"><span>Training Thu 5:30 pm</span><span style="font-weight: 600">Going</span></div>
+<div class="row"><span>New highlight: goal v Ravens</span><a href="#" style="font-weight: 600">Watch</a></div>
+</section>
+<section class="col" style="border-top-color: {{club}}" aria-label="Zoe">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="bc" style="margin: 0; font-size: 32px">Zoe</h2><span class="lbl">U9 · Girls</span></div>
+<div style="margin-top: 14px; font-size: 13px; color: #6B6862">Tomorrow · 5:00 pm · Hawthorne Park</div>
+<div class="bc" style="font-size: 40px; margin-top: 6px">Training</div>
+<div style="display: flex; gap: 8px; margin-top: 16px"><div class="no">Going</div><div class="no">Out</div></div>
+<div style="font-size: 13px; color: #C2410C; margin-top: 12px; font-weight: 600">Not answered yet</div>
+<div class="row" style="margin-top: 14px"><span>Sunday v Joga Bonito · 9:00 am</span><span style="color: #6B6862">Answer by Fri</span></div>
+<div class="row"><span>Going to all training this term</span><a href="#" style="font-weight: 600">Turn on</a></div>
+</section>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-top: 20px">
+<section class="col" aria-label="To do">
+<h2 class="bc" style="margin: 0; font-size: 28px">To do</h2>
+<div class="row" style="margin-top: 10px"><div><div style="font-weight: 600">Summer fee · Zoe</div><div style="font-size: 13px; color: #6B6862">$180.00 · or 3 × $60.00</div></div><button class="go">Pay</button></div>
+<div class="row"><div><div style="font-weight: 600">Photo consent · Leo</div><div style="font-size: 13px; color: #6B6862">For the club website</div></div><button class="go">Sign</button></div>
+</section>
+<section class="col" aria-label="Chat">
+<h2 class="bc" style="margin: 0; font-size: 28px">Latest chat</h2>
+<div class="row" style="margin-top: 10px"><div><div style="font-weight: 600">U14 SPL · Coach Marcus</div><div style="font-size: 13px; color: #6B6862">Full kit Sunday, we're in white.</div></div><span class="lbl">1 h</span></div>
+<div class="row"><div><div style="font-weight: 600">U9 Girls · Pinned</div><div style="font-size: 13px; color: #6B6862">Presentation day is Sat 6 Feb.</div></div><span class="lbl">Mon</span></div>
+</section>
+<section class="col" aria-label="Following">
+<h2 class="bc" style="margin: 0; font-size: 28px">Following</h2>
+<div class="row" style="margin-top: 10px"><div><div style="font-weight: 600">Ravens U10 · Summer Cup</div><div style="font-size: 13px; color: #6B6862">Your nephew's team</div></div><span class="bc" style="font-size: 26px">2–1</span></div>
+<div class="row"><div style="font-size: 13px; color: #6B6862">Want Leo's minutes, stats and full highlights reel?</div><a href="#" style="font-weight: 600; white-space: nowrap">Analysis Pro</a></div>
+</section>
+</div>
+<p style="margin: 20px 0 0; font-size: 12px; color: #8F8C86">Sample data</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"club":{"editor":"color","default":"#13233F"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return { club: this.props.club ?? '#13233F' };
+}
+}
+</script>
+</body>
+</html>
