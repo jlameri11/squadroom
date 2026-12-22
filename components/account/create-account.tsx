@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { AccountCard, AccountField, AccountFrame, PRIMARY_BUTTON, primaryStyle, TermsLine } from './frame'
 import { PasswordField, MIN_PASSWORD } from './password-field'
 import { CodeStep } from './code-step'
+import { OtherWaysIn } from './other-ways'
 
 /**
  * Create account — one plain screen (the sign-up brief, 12 Nov 2026):
@@ -114,6 +115,8 @@ export function CreateAccount({ next, why }: { next: string; why?: string | null
           </button>
           <TermsLine />
         </form>
+        {/* 0530: Apple or Google where they are set up (their terms line is on the next screen). Nothing is drawn where none is. */}
+        <OtherWaysIn next={next} verb="Continue" />
       </AccountCard>
       <p className="mt-4 text-center text-sm" style={{ color: 'var(--bar-ink)', opacity: 0.85 }}>
         I already have an account →{' '}

@@ -24,7 +24,10 @@ const SENDS_AN_HOUR = 5
  * (getClaims); the row is written with the service role because the codes
  * table has no policies at all — a browser must never read a code.
  */
-export async function POST() {
+export async function POST(request: Request) {
+  // "Email me a code instead" (0530): for somebody whose mobile is flat, abroad or changed. The code goes to the
+  // address on their account in place of the text; everything else about it (ten minutes, five an hour) is the same.
+  const byEmail = ((await request.json().catch(() => null)) as { via?: string } | null)?.via === 'email'
   const supabase = await createClient()
   const { data: claims } = await supabase.auth.getClaims()
   const sub = claims?.claims?.sub
@@ -39,10 +42,15 @@ export async function POST() {
   ])
 
   const now = Date.now()
+  // Can a code be emailed to this person at all? (A real address on the account, and a mail key here.)
+  const readable = [account?.email, user?.user?.email].find((e) => typeof e === 'string' && !e.endsWith('@squadroom.invalid') && !e.endsWith('@squadroom-demo.test'))
+  const emailInstead = Boolean(readable) && mailConfigured()
   // A code already on its way: say so, send nothing. A browser that reloads
   // (or React mounting twice in development) must not cost a second text.
   // A demo account's code is shown again (0233): it was never sent anywhere.
-  if (existing && new Date(existing.expires_at).getTime() > now && now - new Date(existing.created_at).getTime() < RESEND_AFTER_MS) {
+  // (Asking for the email in place of a text that has just gone is a different send: it is not held back.)
+  const switching = byEmail && existing?.channel === 'sms'
+  if (!switching && existing && new Date(existing.expires_at).getTime() > now && now - new Date(existing.created_at).getTime() < RESEND_AFTER_MS) {
     return NextResponse.json({
       sent: true,
       resent: false,
@@ -50,6 +58,7 @@ export async function POST() {
       to: existing.sent_to,
       wait: Math.ceil((RESEND_AFTER_MS - (now - new Date(existing.created_at).getTime())) / 1000),
       dev_code: existing.channel === 'demo' ? (existing.demo_code ?? undefined) : undefined,
+      email_instead: existing.channel === 'sms' && emailInstead,
     })
   }
   let sends = 1
@@ -86,6 +95,13 @@ export async function POST() {
     const code = makeCode()
     ;({ hash: codeHash, salt } = hashCode(code))
     devCode = code
+  } else if (byEmail && dest.email && mailConfigured()) {
+    channel = 'email'
+    destination = dest.email
+    const code = makeCode()
+    ;({ hash: codeHash, salt } = hashCode(code))
+    const sent = await sendCodeEmail(dest.email, code)
+    if (!sent) return NextResponse.json({ error: 'email-failed' }, { status: 502 })
   } else if (dest.phone && smsConfigured()) {
     const started = await startSmsVerification(dest.phone)
     if (!started) {
@@ -136,5 +152,5 @@ export async function POST() {
   )
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  return NextResponse.json({ sent: true, resent: Boolean(existing), channel, to, wait: RESEND_AFTER_MS / 1000, dev_code: devCode })
+  return NextResponse.json({ sent: true, resent: Boolean(existing), channel, to, wait: RESEND_AFTER_MS / 1000, dev_code: devCode, email_instead: channel === 'sms' && emailInstead })
 }

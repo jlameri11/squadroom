@@ -7584,6 +7584,58 @@ begin
     insert into rls_results values (5233,'a family''s own game log is that family''s alone: it needs Analysis Pro to add to, and a coach and another club read, write and remove nothing of it (0523)', r5233);
   end;
 
+  -- 0530: passkeys and signing in with Google or Apple (the master brief of
+  -- 22 Dec, AGENT 3 c). The three tables are the server's; a person reads
+  -- their own ways in and removes their own passkey, nobody else's.
+  declare
+    r5300 text := 'FAIL (did not finish)'; r5301 text := 'FAIL (did not finish)';
+    v_t text; v_n int; v_closed int := 0; v_wrote int := 0; v_key uuid; v_ok boolean; v_j jsonb;
+  begin
+    begin
+      insert into public.passkeys (profile_id, credential_id, public_key, algorithm, device_name)
+      values (PARENT, 'rls-probe-credential-0001', repeat('A', 60), -7, 'RLS probe') returning id into v_key;
+      insert into public.passkey_challenges (challenge, purpose) values ('rls-probe-challenge', 'sign_in');
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      foreach v_t in array array['passkeys', 'passkey_challenges', 'sign_in_aliases'] loop
+        begin
+          execute format('select count(*) from public.%I', v_t) into v_n;
+          if v_n = 0 then v_closed := v_closed + 1; end if;
+        exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      end loop;
+      begin insert into public.passkeys (profile_id, credential_id, public_key, algorithm) values (PARENT, 'rls-probe-credential-0002', repeat('B', 60), -7); v_wrote := v_wrote + 1; exception when others then null; end;
+      begin insert into public.sign_in_aliases (alias_id, profile_id, provider) values (PARENT, COACH, 'google'); v_wrote := v_wrote + 1; exception when others then null; end;
+      begin update public.passkeys set sign_count = 99 where id = v_key; get diagnostics v_n = row_count; v_wrote := v_wrote + v_n; exception when others then null; end;
+      v_j := public.my_sign_in();
+      execute 'reset role';
+      r5300 := case when v_closed = 3 and v_wrote = 0 and jsonb_array_length(v_j -> 'passkeys') = 1 and v_j -> 'passkeys' -> 0 ->> 'device_name' = 'RLS probe'
+                         and not (v_j::text like '%rls-probe-credential%') and not (v_j::text like '%AAAA%') then 'PASS'
+                    else 'FAIL (tables closed '||v_closed||' of 3; browser writes '||v_wrote||'; own passkeys '||coalesce(v_j::text,'null')||')' end;
+
+      v_ok := true;
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_ok := v_ok and jsonb_array_length(public.my_sign_in() -> 'passkeys') = 0;
+      begin perform public.remove_passkey(v_key); v_ok := false; exception when insufficient_privilege then null; end;
+      execute 'reset role';
+      v_ok := v_ok and exists (select 1 from public.passkeys where id = v_key);
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_ok := v_ok and public.remove_passkey(v_key);
+      execute 'reset role';
+      r5301 := case when v_ok and not exists (select 1 from public.passkeys where id = v_key) then 'PASS' else 'FAIL (somebody else read or removed a passkey, or its owner could not)' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r5301 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (5300,'passkeys, their challenges and the sign-in aliases are closed to every browser: a person reads their own passkeys as a name and dates through my_sign_in, never a key or a credential id, and writes none (0530)', r5300);
+    insert into rls_results values (5301,'a passkey is removed by the person it signs in and by nobody else (0530)', r5301);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

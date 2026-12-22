@@ -1351,3 +1351,50 @@ one and is meant to reach hundreds of academies.
   `app_private.allow_notification_kind('x')` (0520), never by re-typing the
   list. `scripts/test-analysis-pro-rules.mjs`, `test-analysis-pro.mjs`; by
   hand `test-analysis-pro-stripe.mjs`.
+- **Sign-in: passkeys, Apple and Google, and a code for everyone (master
+  brief, 22 Dec 2026, AGENT 3 c; 0530; `docs/SIGN_IN.md`).** Four ways in
+  beside the password, and ONE rule over all of them: **they are the first
+  step — nothing here mints a two-step pass, trusts a device or raises a
+  session**, so an owner, admin or league staff member meets the six-digit
+  code afterwards exactly as before (`test-sign-in-rules` fails if a file of
+  this path names one). **A passkey** (WebAuthn; Face ID, Touch ID or a
+  fingerprint is how the device agrees to use it) is verified by our own
+  code, `lib/sign-in/webauthn.ts` (no library, no app imports: the suite
+  plays the authenticator): our challenge (spent BEFORE anything is checked,
+  five minutes), our origin and name, the person VERIFIED by the device
+  (always required), the signature by the public key kept in `passkeys`, a
+  counter that does not go backwards; then a session minted on the server,
+  as the emailed code's is. Added from Settings → Sign-in & security
+  (`app/settings/passkeys.tsx`), used from "Sign in with a passkey"
+  (`components/account/other-ways.tsx`). In the phone app Face ID sign-in IS
+  the passkey (not a saved session unlocked by a face: that proves nothing
+  to the server) and needs the Associated Domains click and
+  `/.well-known/apple-app-site-association`: built, never run on a device.
+  **Apple and Google** are Supabase Auth's, and their buttons are drawn only
+  where the deployment says they are set up (`AUTH_APPLE_ENABLED`,
+  `AUTH_GOOGLE_ENABLED` → `/api/auth/providers`): Google never without
+  Apple, never inside the app's web view; switching a provider on is Joey's
+  clicks, never a script's — nothing changes a Supabase project's auth
+  settings. **Nobody gets a second account**: a provider's sign-in comes
+  back through `/auth/callback` to `/auth/landed`, which (`oauthLanding`,
+  `lib/sign-in/rules.ts`) ADOPTS a mobile-made account whose club-given
+  address (`account_emails`) the provider has just proved (the address
+  becomes its sign-in, as proving it by code does; the empty account the
+  sign-in made is removed), ties the sign-in as an ALIAS (`sign_in_aliases`)
+  to an account that reads and has proved that address, sends a newcomer to
+  `/auth/finish` (names, a mobile, the terms; a mobile on somebody's account
+  is never taken over) — where "I already have a Squadroom account" joins
+  the sign-in to that account by its emailed code (Apple's hidden email
+  matches nothing by itself). Only an account made by that very sign-in,
+  minutes old and holding nothing is ever folded into another, and who made
+  it is read from `app_metadata` (Supabase's), never from anything a person
+  writes. **"Email me a code instead"** is on Sign in for every account with
+  an address and now on the two-step wall beside a code that went by text
+  (`POST /api/two-step/send {via:'email'}`; a demo account's code is still
+  only shown). A person with a passkey or a provider is not asked to make up
+  a password (`PasswordGate` asks `my_sign_in`). Children's rules are
+  unchanged: a provider or a passkey signs an account in and joins nothing.
+  `scripts/test-sign-in-rules.mjs`, `scripts/test-sign-in.mjs` (a passkey in
+  Chrome with a virtual authenticator; provider-made accounts through the
+  admin API — the round trip through Apple and Google themselves has never
+  run).

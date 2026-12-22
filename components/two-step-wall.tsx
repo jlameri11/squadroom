@@ -20,7 +20,7 @@ type Status = {
 let known: { at: number; status: Status | null } | null = null
 let inflight: Promise<Status | null> | null = null
 const KNOWN_FOR_MS = 60_000
-type Sent = { channel: 'sms' | 'email' | 'demo'; to: string; dev_code?: string; wait?: number }
+type Sent = { channel: 'sms' | 'email' | 'demo'; to: string; dev_code?: string; wait?: number; email_instead?: boolean }
 type Enrolling = { factorId: string; qr: string; secret: string }
 type Phase = 'device' | 'sending' | 'code' | 'no-delivery' | 'totp'
 
@@ -102,10 +102,10 @@ export function TwoStepWall() {
 
   const asking = !isPublicPage(pathname) && !!status && status.required && !status.enrolled && !status.ok
 
-  const send = useCallback(async () => {
+  const send = useCallback(async (via?: 'email') => {
     setPhase('sending')
     setError(null)
-    const res = await fetch('/api/two-step/send', { method: 'POST' })
+    const res = await fetch('/api/two-step/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(via ? { via } : {}) })
     const json = (await res.json().catch(() => ({}))) as Sent & { sent?: boolean; error?: string; reason?: string; wait?: number }
     if (res.ok && json.sent) {
       setSent(json)
@@ -283,9 +283,15 @@ export function TwoStepWall() {
               {busy ? 'Checking…' : 'Continue'}
             </button>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-              <button type="button" onClick={send} disabled={busy || wait > 0} className="tap underline underline-offset-2 text-ink-2 disabled:no-underline disabled:opacity-60" data-two-step-resend>
+              <button type="button" onClick={() => send()} disabled={busy || wait > 0} className="tap underline underline-offset-2 text-ink-2 disabled:no-underline disabled:opacity-60" data-two-step-resend>
                 {wait > 0 ? `Send it again in ${wait} s` : sent ? 'Send it again' : 'Send a new code'}
               </button>
+              {/* 0530: for everyone whose code went by text — a flat, lost or overseas phone must not lock an owner out. */}
+              {sent?.channel === 'sms' && sent.email_instead && (
+                <button type="button" onClick={() => send('email')} disabled={busy} className="tap underline underline-offset-2 text-ink-2" data-two-step-email-instead>
+                  Email me a code instead
+                </button>
+              )}
               <button type="button" onClick={() => { setPhase('totp'); setError(null); setCode('') }} className="tap underline underline-offset-2 text-ink-3" data-two-step-prefer-app>
                 Prefer an authenticator app?
               </button>
@@ -300,7 +306,7 @@ export function TwoStepWall() {
             <button onClick={() => { setPhase('totp'); setError(null) }} className="mt-3 w-full rounded-xl px-4 py-3 font-semibold text-brand-ink" style={{ background: 'var(--brand)' }} data-two-step-wall-start>
               Set up an authenticator app
             </button>
-            <button onClick={send} className="tap mt-3 text-sm underline underline-offset-2 text-ink-2" data-two-step-resend>
+            <button onClick={() => send()} className="tap mt-3 text-sm underline underline-offset-2 text-ink-2" data-two-step-resend>
               Try sending the code again
             </button>
           </div>

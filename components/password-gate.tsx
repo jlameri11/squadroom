@@ -45,6 +45,16 @@ export function PasswordGate() {
       if (!live) return
       const me = data as unknown as Me | null
       if (!error && me && me.has_password === false && !me.placeholder) {
+        // 0530: somebody who signs in with a passkey, Apple or Google has chosen not to have a password. Not asked.
+        const { data: ways } = await supabase.rpc('my_sign_in' as never)
+        const w = ways as unknown as { passkeys?: unknown[]; providers?: string[] } | null
+        if (!live) return
+        if ((w?.passkeys?.length ?? 0) > 0 || (w?.providers?.length ?? 0) > 0) {
+          try {
+            sessionStorage.setItem(memo, 'clear')
+          } catch {}
+          return
+        }
         setGate({ email: me.sign_in_email ?? null, canDefer: !me.password_deferred, memo })
         return
       }
