@@ -802,6 +802,49 @@ export type Database = {
           },
         ]
       }
+      club_email_templates: {
+        Row: {
+          academy_id: string
+          body: string
+          kind: string
+          subject: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          academy_id: string
+          body: string
+          kind: string
+          subject: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          academy_id?: string
+          body?: string
+          kind?: string
+          subject?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_email_templates_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_email_templates_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_message_recipients: {
         Row: {
           academy_id: string
@@ -4969,6 +5012,197 @@ export type Database = {
           },
         ]
       }
+      lineup_family_notes: {
+        Row: {
+          academy_id: string
+          body: string
+          event_id: string
+          id: string
+          kind: string
+          player_id: string
+          sent_at: string
+          sent_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          academy_id: string
+          body: string
+          event_id: string
+          id?: string
+          kind: string
+          player_id: string
+          sent_at?: string
+          sent_by?: string | null
+        }
+        Update: {
+          academy_id?: string
+          body?: string
+          event_id?: string
+          id?: string
+          kind?: string
+          player_id?: string
+          sent_at?: string
+          sent_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lineup_family_notes_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineup_family_notes_event_id_academy_id_fkey"
+            columns: ["event_id", "academy_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id", "academy_id"]
+          },
+          {
+            foreignKeyName: "lineup_family_notes_player_id_academy_id_fkey"
+            columns: ["player_id", "academy_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id", "academy_id"]
+          },
+          {
+            foreignKeyName: "lineup_family_notes_sent_by_fkey"
+            columns: ["sent_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lineup_plan_players: {
+        Row: {
+          academy_id: string
+          note: string | null
+          plan_id: string
+          player_id: string
+          reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          academy_id: string
+          note?: string | null
+          plan_id: string
+          player_id: string
+          reason?: string | null
+        }
+        Update: {
+          academy_id?: string
+          note?: string | null
+          plan_id?: string
+          player_id?: string
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lineup_plan_players_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineup_plan_players_plan_id_academy_id_fkey"
+            columns: ["plan_id", "academy_id"]
+            isOneToOne: false
+            referencedRelation: "lineup_plans"
+            referencedColumns: ["id", "academy_id"]
+          },
+          {
+            foreignKeyName: "lineup_plan_players_player_id_academy_id_fkey"
+            columns: ["player_id", "academy_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id", "academy_id"]
+          },
+        ]
+      }
+      lineup_plans: {
+        Row: {
+          academy_id: string
+          created_at: string
+          created_by: string | null
+          event_id: string
+          format: number
+          formation: string
+          id: string
+          lineup: NonNullable<Json>
+          name: string
+          note: string | null
+          published_at: string | null
+          published_by: string | null
+          told: Json | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          academy_id: string
+          created_at?: string
+          created_by?: string | null
+          event_id: string
+          format: number
+          formation: string
+          id?: string
+          lineup?: NonNullable<Json>
+          name?: string
+          note?: string | null
+          published_at?: string | null
+          published_by?: string | null
+          told?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          academy_id?: string
+          created_at?: string
+          created_by?: string | null
+          event_id?: string
+          format?: number
+          formation?: string
+          id?: string
+          lineup?: NonNullable<Json>
+          name?: string
+          note?: string | null
+          published_at?: string | null
+          published_by?: string | null
+          told?: Json | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lineup_plans_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineup_plans_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineup_plans_event_id_academy_id_fkey"
+            columns: ["event_id", "academy_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id", "academy_id"]
+          },
+          {
+            foreignKeyName: "lineup_plans_published_by_fkey"
+            columns: ["published_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       link_previews: {
         Row: {
           description: string | null
@@ -5896,17 +6130,77 @@ export type Database = {
           },
         ]
       }
-      offers: {
+      offer_links: {
         Row: {
           academy_id: string
           created_at: string
+          expires_at: string
+          id: string
+          offer_id: string
+          profile_id: string
+          token_hash: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          academy_id: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          offer_id: string
+          profile_id: string
+          token_hash: string
+          used_at?: string | null
+        }
+        Update: {
+          academy_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          offer_id?: string
+          profile_id?: string
+          token_hash?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offer_links_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offer_links_offer_fkey"
+            columns: ["offer_id", "academy_id"]
+            isOneToOne: false
+            referencedRelation: "offers"
+            referencedColumns: ["id", "academy_id"]
+          },
+          {
+            foreignKeyName: "offer_links_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      offers: {
+        Row: {
+          academy_id: string
+          accept_started_at: string | null
+          accepted_mailed_at: string | null
+          created_at: string
           created_by: string | null
           decided_at: string | null
+          decline_reason: string | null
           expires_at: string
           id: string
           kind: string
           player_id: string
           registration_id: string | null
+          reminded_at: string | null
           squad_program_id: string
           status: Database["public"]["Enums"]["offer_status"]
           trial_registration_id: string | null
@@ -5914,28 +6208,36 @@ export type Database = {
         ComputedFields: never
         Insert: {
           academy_id: string
+          accept_started_at?: string | null
+          accepted_mailed_at?: string | null
           created_at?: string
           created_by?: string | null
           decided_at?: string | null
+          decline_reason?: string | null
           expires_at: string
           id?: string
           kind?: string
           player_id: string
           registration_id?: string | null
+          reminded_at?: string | null
           squad_program_id: string
           status?: Database["public"]["Enums"]["offer_status"]
           trial_registration_id?: string | null
         }
         Update: {
           academy_id?: string
+          accept_started_at?: string | null
+          accepted_mailed_at?: string | null
           created_at?: string
           created_by?: string | null
           decided_at?: string | null
+          decline_reason?: string | null
           expires_at?: string
           id?: string
           kind?: string
           player_id?: string
           registration_id?: string | null
+          reminded_at?: string | null
           squad_program_id?: string
           status?: Database["public"]["Enums"]["offer_status"]
           trial_registration_id?: string | null
@@ -9709,6 +10011,69 @@ export type Database = {
           },
         ]
       }
+      trialist_steps: {
+        Row: {
+          academy_id: string
+          confirmed_at: string | null
+          declined_at: string | null
+          invited_at: string | null
+          invited_event_id: string | null
+          registration_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          academy_id: string
+          confirmed_at?: string | null
+          declined_at?: string | null
+          invited_at?: string | null
+          invited_event_id?: string | null
+          registration_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          academy_id?: string
+          confirmed_at?: string | null
+          declined_at?: string | null
+          invited_at?: string | null
+          invited_event_id?: string | null
+          registration_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trialist_steps_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trialist_steps_invited_event_id_fkey"
+            columns: ["invited_event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trialist_steps_registration_fkey"
+            columns: ["registration_id", "academy_id"]
+            isOneToOne: false
+            referencedRelation: "program_registrations"
+            referencedColumns: ["id", "academy_id"]
+          },
+          {
+            foreignKeyName: "trialist_steps_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trusted_devices: {
         Row: {
           created_at: string
@@ -10205,7 +10570,10 @@ export type Database = {
         }[]
       }
       academy_results: { Args: { p_academy: string }; Returns: Json }
-      accept_offer: { Args: { p_offer: string }; Returns: Json }
+      accept_offer: {
+        Args: { p_offer: string; p_token?: string }
+        Returns: Json
+      }
       account_lookup: {
         Args: { p_email: string; p_phone: string }
         Returns: Json
@@ -10932,8 +11300,12 @@ export type Database = {
         Args: { p_approve: boolean; p_note?: string; p_request: string }
         Returns: Json
       }
-      decline_offer: { Args: { p_offer: string }; Returns: undefined }
+      decline_offer: {
+        Args: { p_offer: string; p_reason?: string }
+        Returns: undefined
+      }
       defer_password: { Args: Record<PropertyKey, never>; Returns: boolean }
+      delete_lineup_plan: { Args: { p_plan: string }; Returns: Json }
       deposit_cents_for: {
         Args: { p_net: number; p_request: string }
         Returns: number
@@ -10950,6 +11322,7 @@ export type Database = {
         Args: { p_email: string; p_ip_hash: string; p_purpose: string }
         Returns: Json
       }
+      email_templates: { Args: { p_academy: string }; Returns: Json }
       enable_club_mode: { Args: { p_academy: string }; Returns: boolean }
       end_event_series: {
         Args: {
@@ -11324,6 +11697,7 @@ export type Database = {
       league_officials: { Args: { p_competition: string }; Returns: Json }
       levy_statement: { Args: { p_competition: string }; Returns: Json }
       lift_ban: { Args: { p_ban: string; p_note?: string }; Returns: boolean }
+      lineup_planner: { Args: { p_event: string }; Returns: Json }
       live_tick: {
         Args: {
           p_assist?: string
@@ -11494,6 +11868,7 @@ export type Database = {
       my_entry_fees: { Args: { p_competition: string }; Returns: Json }
       my_family: { Args: Record<PropertyKey, never>; Returns: Json }
       my_levy_statement: { Args: { p_competition: string }; Returns: Json }
+      my_lineup_notes: { Args: { p_event: string }; Returns: Json }
       my_matchdays: {
         Args: { p_academy: string; p_limit?: number }
         Returns: Json
@@ -11677,6 +12052,10 @@ export type Database = {
         Returns: string
       }
       open_games_for_me: { Args: Record<PropertyKey, never>; Returns: Json }
+      open_offer_link: {
+        Args: { p_offer: string; p_token: string }
+        Returns: Json
+      }
       open_potm_vote: {
         Args: { p_event: string; p_open?: boolean }
         Returns: Json
@@ -11909,6 +12288,10 @@ export type Database = {
       publish_lineup: {
         Args: { p_event: string; p_published?: boolean; p_tell_out?: boolean }
         Returns: undefined
+      }
+      publish_lineup_plan: {
+        Args: { p_options?: Json; p_plan: string }
+        Returns: Json
       }
       publish_scheduled_messages: {
         Args: Record<PropertyKey, never>
@@ -12253,6 +12636,10 @@ export type Database = {
         Args: { p_at: string; p_body?: string; p_message: string }
         Returns: undefined
       }
+      reset_email_template: {
+        Args: { p_academy: string; p_kind: string }
+        Returns: undefined
+      }
       resolve_finals: {
         Args: { p_competition: string; p_division: string }
         Returns: number
@@ -12352,6 +12739,19 @@ export type Database = {
       }
       saturday_view: {
         Args: { p_academy: string; p_date?: string }
+        Returns: Json
+      }
+      save_email_template: {
+        Args: {
+          p_academy: string
+          p_body: string
+          p_kind: string
+          p_subject: string
+        }
+        Returns: undefined
+      }
+      save_lineup_plan: {
+        Args: { p_data: Json; p_event: string; p_plan: string }
         Returns: Json
       }
       scans_due_for_purge: {
@@ -12590,6 +12990,7 @@ export type Database = {
         Args: { p_pitch: string; p_series: string }
         Returns: Json
       }
+      set_trial_form: { Args: { p_program: string }; Returns: Json }
       setup_progress: { Args: { p_academy?: string }; Returns: Json }
       share_player_report: {
         Args: { p_report: string; p_share: boolean }
@@ -12700,7 +13101,19 @@ export type Database = {
         Returns: Json
       }
       trial_board: { Args: { p_program: string }; Returns: Json }
+      trial_bulk: {
+        Args: {
+          p_accept_by?: string
+          p_action: string
+          p_event?: string
+          p_program: string
+          p_registrations?: string[]
+          p_squad_program?: string
+        }
+        Returns: Json
+      }
       trial_offers: { Args: { p_program: string }; Returns: Json }
+      trialists: { Args: { p_program: string }; Returns: Json }
       two_step_forget_devices: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -12732,6 +13145,7 @@ export type Database = {
         Args: { p_endpoint: string; p_entry: string }
         Returns: Json
       }
+      unpublish_lineup_plan: { Args: { p_event: string }; Returns: Json }
       unrecord_payment_by_hand: {
         Args: { p_payment: string }
         Returns: undefined
