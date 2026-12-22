@@ -14,7 +14,8 @@ export const metadata: Metadata = {
  * Linked under every Create account button with the privacy notice.
  * Every sentence describes what the app does today. NOT YET READ BY A
  * LAWYER: it names no legal entity and no governing law, on purpose, until
- * one has (docs/APP_STORE.md).
+ * one has (docs/APP_STORE.md). The two sections on paying Squadroom (22 Dec
+ * 2026) are drafts marked FOR LAWYER REVIEW on the page itself.
  */
 export default function TermsPage() {
   const b = 'text-ink'
@@ -29,7 +30,7 @@ export default function TermsPage() {
       <section className="card mt-6 p-4 text-sm leading-relaxed text-ink-2">
         <h2 className="eyebrow pb-1.5">You and your account</h2>
         <ul className="list-disc space-y-2 pl-5">
-          <li><b className={b}>Your account is yours.</b> One person, one account, your own name. You keep your password to yourself, and tell us if someone else has got in.</li>
+          <li><b className={b}>Your account is yours.</b> One person, one account, your own name. You keep your password to yourself, and tell us if someone else has got in. You may also sign in with a passkey (your device&apos;s Face ID, Touch ID or fingerprint), an emailed code or, where offered, Apple or Google; whichever you use, it is still your one account.</li>
           <li><b className={b}>Accounts are for adults.</b> Children don&apos;t have accounts. A parent or carer joins and registers on their behalf. From 13 a teenager may have their own login with a parent&apos;s approval.</li>
           <li><b className={b}>What you tell a club is true.</b> Your name, your children, and the medical and contact details a coach may rely on.</li>
         </ul>
@@ -50,7 +51,7 @@ export default function TermsPage() {
         <h2 className="eyebrow pb-1.5">Your club, and money</h2>
         <ul className="list-disc space-y-2 pl-5">
           <li><b className={b}>Your club runs your club.</b> Fees, programs, squads, consents, fixtures and decisions are the club&apos;s or the league&apos;s. Squadroom is the tool they use.</li>
-          <li><b className={b}>Fees are paid to your club.</b> Card payments are taken by Stripe. Squadroom does not take a cut of what a family pays, and is free for families. A refund or a dispute about a fee is between you and your club.</li>
+          <li><b className={b}>Fees are paid to your club.</b> Card payments are taken by Stripe. Squadroom does not take a cut of what a family pays, and is free for families (the one optional extra a parent may choose to buy is described below). A refund or a dispute about a fee is between you and your club.</li>
           <li><b className={b}>Squadroom is not official registration.</b> Registering with a governing body is done wherever that body says, not here.</li>
         </ul>
       </section>
@@ -66,8 +67,41 @@ export default function TermsPage() {
         </ul>
       </section>
 
+      {/* Club subscriptions and a parent's own purchase (22 Dec 2026; 0520, 0523). FOR LAWYER REVIEW: written to
+          describe what the app does; billing is not switched on and Analysis Pro is not on sale; no legal entity,
+          ABN or governing law is named until a lawyer has read it (docs/BILLING.md, docs/ANALYSIS_PRO.md). */}
+      <section className="card mt-4 p-4 text-sm leading-relaxed text-ink-2" data-terms-club-billing data-for-lawyer-review>
+        <h2 className="eyebrow pb-1.5">Clubs and academies: paying Squadroom</h2>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--accent)' }}>Draft: for lawyer review</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li><b className={b}>Who pays.</b> A club or academy pays Squadroom for using it. Families never pay Squadroom for anything their club uses it for. Leagues and tournament organisers use it free unless we have agreed otherwise with them.</li>
+          <li><b className={b}>The price</b> is per active team, monthly or yearly, and is shown on the club&apos;s billing page before anything is charged, with GST included. A club may have its own agreed price. Adding or ending a team changes the next invoice in proportion.</li>
+          <li><b className={b}>A free start.</b> A club uses Squadroom free for a set number of days first, with no card asked. Nothing is charged until the club chooses how to pay.</li>
+          <li><b className={b}>How it is paid.</b> By card or bank direct debit (BECS) through Stripe, in advance for each month or year. Each charge has a tax invoice the club can open and print.</li>
+          <li><b className={b}>Cancel any time.</b> There is no lock-in and no notice period. A club&apos;s owner or Treasurer cancels from the billing page; it stops at the end of the time already paid for. Time already paid for is not refunded, except where the law says it must be.</li>
+          <li><b className={b}>If a bill is not paid.</b> The club&apos;s owner and Treasurer are reminded 1, 7 and 14 days after it fell due. After 30 days, and never with less than 7 days&apos; notice, the club&apos;s set-up (adding teams, programs, grounds, features, committee roles and settings) becomes read-only until it is paid.</li>
+          <li><b className={b}>Families are never cut off.</b> Whatever a club owes Squadroom, its families&apos; chat, fixtures, availability, safeguarding reports and payments to the club keep working, and so does a coach running a team.</li>
+          <li><b className={b}>Coach Pro</b> is an optional add-on a club or a coach may buy for a team, monthly, on the same terms. If its payment fails it keeps working for 7 days and then stops until paid. If a team is ended or deleted its Coach Pro stops being charged.</li>
+        </ul>
+      </section>
+
+      <section className="card mt-4 p-4 text-sm leading-relaxed text-ink-2" data-terms-analysis-pro data-for-lawyer-review>
+        <h2 className="eyebrow pb-1.5">Analysis Pro: an optional extra a parent may buy</h2>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--accent)' }}>Draft: for lawyer review</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li><b className={b}>Optional, and nothing else is.</b> Analysis Pro is the only thing a parent can buy from Squadroom. It adds one child&apos;s match numbers, game timelines and the parent&apos;s own game log. Everything a family already uses stays free and nothing is taken away from a family that does not buy it.</li>
+          <li><b className={b}>Free where the club has bought it.</b> If the child&apos;s team has Coach Pro, Analysis Pro is included for that team&apos;s families and cannot be bought twice.</li>
+          <li><b className={b}>For one child.</b> A subscription is for one child, bought by that child&apos;s own parent or guardian (an adult). It works wherever that family signs in: the website, the iPhone app and the Android app.</li>
+          <li><b className={b}>Price and renewal.</b> Monthly, or per season (twelve months), at the price shown before you pay. It renews automatically until cancelled.</li>
+          <li><b className={b}>Where you bought it is where it is billed and cancelled.</b> On the website: by card through Stripe; cancel on the child&apos;s Analysis Pro screen. In the iPhone app: by Apple, under Apple&apos;s terms; cancel in Settings, your name, Subscriptions. In the Android app: by Google Play, under Google&apos;s terms; cancel in Google Play, Payments &amp; subscriptions. Cancelling stops the next renewal; it stays on until the time paid for runs out.</li>
+          <li><b className={b}>If your child&apos;s team gets Coach Pro</b> while you are paying: a website subscription is ended for you and the unused part of your last payment is refunded to your card. We cannot cancel or refund a subscription bought from Apple or Google; we tell you at once how to cancel it, and refunds there are the store&apos;s to give.</li>
+          <li><b className={b}>Your own game log</b> is your own record. It is not the club&apos;s, is not official, and is seen only by your account.</li>
+          <li><b className={b}>Refunds otherwise.</b> As the law requires. Nothing here limits your rights under Australian consumer law.</li>
+        </ul>
+      </section>
+
       <p className="mt-6 text-xs text-ink-3">
-        Questions: the <Link href="/support" className="underline underline-offset-4">support page</Link> reaches a person. Last updated 7 December 2026.
+        Questions: the <Link href="/support" className="underline underline-offset-4">support page</Link> reaches a person. Last updated 22 December 2026.
       </p>
       <LegalLinks current="/terms" className="mt-4 text-ink-3" />
     </main>
