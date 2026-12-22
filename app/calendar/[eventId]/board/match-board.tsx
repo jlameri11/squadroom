@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { Sheet } from '@/components/sheet'
 import { ShareCard } from '@/components/share-card'
+import { CardIcon } from '@/components/icons'
 import { FORMATIONS, FORMATS, freeSlot, slotsFor, type Board, type BoardEvent, type Placed, type Setup } from '@/lib/match-board/derive'
 import { moved, useBoard, type BoardPlayer, type Stamp } from './use-board'
 
@@ -505,7 +506,7 @@ export function MatchBoard({ eventId, MinutesList, onRefused }: {
                             void b.act(card, { stamp: picking.stamp, detail: { side: 'them' } })
                             setPicking(null)
                           }}>
-                          <span aria-hidden>{card === 'yellow' ? '🟨' : card === 'red' ? '🟥' : '🟦'}</span> {card[0].toUpperCase() + card.slice(1)}
+                          <span aria-hidden><CardIcon colour={card} /></span> {card[0].toUpperCase() + card.slice(1)}
                         </button>
                       ))}
                     </div>
@@ -803,7 +804,7 @@ function Chip({ id, name, number, where, selected, hot, badge, under, yellow, di
           <span className="absolute -right-2 -top-1.5 rounded-full px-1 text-[0.625rem] font-bold leading-4 tabular-nums"
             style={hot ? { background: 'var(--accent)', color: 'var(--accent-ink)' } : { background: 'var(--ink)', color: 'var(--surface)' }} data-chip-minutes>{badge}</span>
         )}
-        {yellow && <span className="absolute -bottom-0.5 -left-1 h-3.5 w-2.5 rounded-[2px] border" style={{ background: '#F5C518', borderColor: 'var(--surface)' }} aria-hidden />}
+        {yellow && <span className="absolute -bottom-0.5 -left-1 h-3.5 w-2.5 rounded-[2px] border" style={{ background: 'var(--card-yellow)', borderColor: 'var(--surface)' }} aria-hidden />}
       </span>
       <span className="mt-0.5 block w-full truncate text-center text-[0.6875rem] font-semibold leading-tight" style={where === 'on' ? { color: 'var(--pitch-ink)' } : undefined}>{name}</span>
       {under && <span className="block w-full truncate text-center text-[0.625rem] leading-tight text-ink-3">{under}</span>}

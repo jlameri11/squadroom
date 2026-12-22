@@ -87,11 +87,11 @@ export async function POST(req: Request) {
       subject,
       text: `${staffLine}${body}${attachLine}\n\nOpen in Squadroom: ${link}\n\n—\n${footer}`,
       html:
-        `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;color:#101012">` +
+        `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;color:#0B0B0C">` +
         (msg.audience === 'club_staff' ? `<p style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#4d4d55">For club staff only</p>` : '') +
         `<p style="font-size:16px;line-height:1.5;white-space:pre-wrap">${escapeHtml(body)}</p>` +
         (files > 0 ? `<p style="font-size:14px;color:#4d4d55">${files} ${files === 1 ? 'attachment' : 'attachments'} — open the notice in Squadroom to see ${files === 1 ? 'it' : 'them'}.</p>` : '') +
-        `<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#101012;color:#ffffff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:600">Open in Squadroom</a></p>` +
+        `<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#0B0B0C;color:#ffffff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:600">Open in Squadroom</a></p>` +
         `<p style="font-size:12px;line-height:1.5;color:#6b6b73;border-top:1px solid #e4e4e7;padding-top:12px">${escapeHtml(footer)}</p>` +
         `</div>`,
     }

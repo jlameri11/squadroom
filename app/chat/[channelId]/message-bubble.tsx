@@ -12,6 +12,7 @@ import { ContactSheet } from './contact-sheet'
 import { BlockPerson } from '@/components/block-person'
 import { LinkPreview } from './link-preview'
 import { PollCard, type CardPoll } from './poll-card'
+import { AppMark, appLine } from '@/components/icons'
 
 const QUICK = ['👍', '❤️', '✅', '❌', '❓', '😂']
 
@@ -41,6 +42,12 @@ function withLinks(body: string, mine: boolean) {
       </span>
     )
   })
+}
+
+/** A line the app wrote (the sideline ticker, a fixture or poll preview): its mark is drawn, not typed. */
+function withMark(body: string, mine: boolean) {
+  const { mark, text } = appLine(body)
+  return mark ? <><AppMark mark={mark} />{withLinks(text, mine)}</> : withLinks(body, mine)
 }
 
 type Receipt = { read: number; total: number }
@@ -371,7 +378,7 @@ export function MessageBubble({
               </span>
             ) : (
               <span className="whitespace-pre-wrap break-words text-[0.9375rem] leading-snug">
-                {withLinks((translation && !showOriginal ? translation : message.body) ?? '', mine && !message.is_announcement)}
+                {withMark((translation && !showOriginal ? translation : message.body) ?? '', mine && !message.is_announcement)}
                 {translation && translation !== message.body && (
                   <button onClick={() => setShowOriginal((v) => !v)} className="ml-1.5 text-[0.6875rem] underline underline-offset-2 opacity-70">
                     {showOriginal ? 'translation' : 'original'}

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { money } from '@/lib/money'
 import { useDo } from '@/lib/desk/do'
+import { Icon } from '@/components/icons'
 
 type Row = {
   request_id: string
@@ -150,7 +151,7 @@ export function Outstanding({ academyId }: { academyId: string }) {
                       className="grid h-9 w-9 place-items-center rounded-lg border border-[var(--line)]"
                       aria-label={`Call ${r.guardian_name}`}
                     >
-                      📞
+                      <Icon name="phone" />
                     </a>
                   )}
                 </span>

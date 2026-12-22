@@ -9,6 +9,7 @@ import { canRecord, startRecording, formatDuration, MAX_VOICE_SECONDS, type Reco
 import { PhotoConsent } from './photo-consent'
 import type { ChatMessage } from '@/lib/hooks/use-channel-messages'
 import { DEFAULT_TZ, zonedToUtc } from '@/lib/time'
+import { Icon } from '@/components/icons'
 
 const QUICK = ['👍', '❤️', '✅', '❌', '❓', '😂']
 
@@ -457,7 +458,7 @@ export function Composer({
                   className="flex h-16 max-w-[11.25rem] items-center gap-2 rounded-lg border px-3 text-sm"
                   style={{ borderColor: 'var(--line)', background: 'var(--surface-2)' }}
                 >
-                  <span className="text-lg" aria-hidden>{p.kind === 'audio' ? '🎙' : p.kind === 'video' ? '🎬' : '📄'}</span>
+                  <span className="text-lg" aria-hidden><Icon name={p.kind === 'audio' ? 'mic' : p.kind === 'video' ? 'video' : 'file'} /></span>
                   <span className="min-w-0">
                     <span className="block truncate font-medium">
                       {p.kind === 'audio' ? 'Voice note' : p.kind === 'video' ? 'Video' : p.file.name}
@@ -620,7 +621,7 @@ export function Composer({
               className="grid h-10 w-9 flex-none place-items-center rounded-full text-lg text-ink-2"
               aria-label="Create a poll"
             >
-              📊
+              <Icon name="poll" />
             </button>
           </WhenOn>
         )}
@@ -630,7 +631,7 @@ export function Composer({
             className="grid h-10 w-9 flex-none place-items-center rounded-full text-lg text-ink-2"
             aria-label="Share a fixture"
           >
-            📅
+            <Icon name="calendar" />
           </button>
         )}
         <textarea
@@ -659,7 +660,7 @@ export function Composer({
             style={{ background: 'var(--brand)' }}
             aria-label="Record a voice note"
           >
-            🎙
+            <Icon name="mic" />
           </button>
         ) : (
           <button

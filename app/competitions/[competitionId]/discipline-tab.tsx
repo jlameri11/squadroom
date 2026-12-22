@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { RespectDashboard } from '@/components/respect-marks'
 import { Bans } from '@/components/bans'
 import { WhenOn } from '@/components/when-on'
+import { CardIcon } from '@/components/icons'
 
 type Suspension = {
   id: string
@@ -167,15 +168,15 @@ export function DisciplineTab({
                     <span className="block truncate text-xs text-ink-3">{[p.entry, p.club].filter(Boolean).join(' · ')}</span>
                   </span>
                   <span className="flex-none text-xs tabular-nums">
-                    {p.yellows > 0 && <span>🟨 {p.yellows} </span>}
-                    {p.reds > 0 && <span>🟥 {p.reds} </span>}
-                    {p.blues > 0 && <span>🟦 {p.blues}</span>}
+                    {p.yellows > 0 && <span><CardIcon colour="yellow" label="Yellow cards" /> {p.yellows} </span>}
+                    {p.reds > 0 && <span><CardIcon colour="red" label="Red cards" /> {p.reds} </span>}
+                    {p.blues > 0 && <span><CardIcon colour="blue" label="Blue cards" /> {p.blues}</span>}
                   </span>
                 </div>
                 {(p.cards ?? []).some((c) => c.code) && (
                   <p className="mt-0.5 text-xs text-ink-3">
                     {(p.cards ?? []).map((c, i) => (
-                      <span key={i} className="mr-1.5">{c.kind === 'yellow' ? '🟨' : c.kind === 'red' ? '🟥' : '🟦'}{c.code ? ` ${c.code}` : ''}{c.minute != null ? ` ${c.minute}'` : ''}</span>
+                      <span key={i} className="mr-1.5">{c.kind === 'yellow' ? <CardIcon colour="yellow" label="Yellow card" /> : c.kind === 'red' ? <CardIcon colour="red" label="Red card" /> : <CardIcon colour="blue" label="Blue card" />}{c.code ? ` ${c.code}` : ''}{c.minute != null ? ` ${c.minute}'` : ''}</span>
                     ))}
                   </p>
                 )}

@@ -1,5 +1,6 @@
 'use client'
 
+import { Icon } from '@/components/icons'
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { DEFAULT_TZ } from '@/lib/time'
@@ -244,7 +245,7 @@ export function TrialGrading({ programId, academyId }: { programId: string; acad
                     ) : (
                       <details>
                         <summary className="tap cursor-pointer tabular-nums">
-                          ★ {p.avg} <span className="text-xs text-ink-3">· {p.count} {p.count === 1 ? 'coach' : 'coaches'}</span>
+                          <Icon name="star" /> {p.avg} <span className="text-xs text-ink-3">· {p.count} {p.count === 1 ? 'coach' : 'coaches'}</span>
                         </summary>
                         <ul className="mt-1 flex flex-col gap-0.5 text-xs text-ink-2">
                           {p.ratings.map((r, i) => (

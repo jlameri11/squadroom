@@ -13,6 +13,7 @@ import { ChannelSettings } from './channel-settings'
 import { NoticeComposer } from './notice-composer'
 import { GroupPeople } from './group-people'
 import { count } from '@/lib/plural'
+import { Icon } from '@/components/icons'
 
 /** A competition's Notices (0213): whose they are, for the header and the footer. */
 export type NoticesInfo = { competitionId: string; competition: string; league: string }
@@ -210,7 +211,7 @@ export function ChannelView({
             aria-label="Who is in this chat"
             data-group-people-button
           >
-            <span aria-hidden>👥</span>
+            <span aria-hidden><Icon name="people" /></span>
           </button>
         )}
         {!notices && !group && (
@@ -246,7 +247,7 @@ export function ChannelView({
           className="flex items-start gap-2.5 border-b px-4 py-2.5"
           style={{ background: 'var(--maybe-bg)', borderColor: 'var(--line)' }}
         >
-          <span className="mt-0.5 flex-none text-sm" aria-hidden>📌</span>
+          <span className="mt-0.5 flex-none text-sm" aria-hidden><Icon name="pin" /></span>
           <span className="min-w-0">
             <span className="eyebrow block" style={{ color: 'var(--maybe)' }}>Pinned</span>
             <span className="block truncate text-sm text-ink">{pinned.body}</span>

@@ -50,9 +50,9 @@ export async function POST() {
     subject: 'Confirm your email for Squadroom',
     text: `Tap to confirm this is your email:\n\n${link}\n\nThe link works for seven days. If you didn't add this address to Squadroom, ignore this email.`,
     html:
-      `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;color:#101012">` +
+      `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;color:#0B0B0C">` +
       `<p style="font-size:16px">Tap to confirm this is your email.</p>` +
-      `<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#101012;color:#ffffff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:600">Confirm my email</a></p>` +
+      `<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#0B0B0C;color:#ffffff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:600">Confirm my email</a></p>` +
       `<p style="font-size:12px;color:#6b6b73">The link works for seven days. If you didn't add this address to Squadroom, ignore this email.</p></div>`,
   }])
   return NextResponse.json({ sent: id !== null })

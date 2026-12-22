@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { signedLink } from '@/lib/signed-links'
 import { kindOf, type Attachment } from '@/lib/adapters/images'
 import { formatDuration } from '@/lib/adapters/recorder'
+import { Icon } from '@/components/icons'
 
 /**
  * The bucket is private, so every image needs a signed URL. They are minted
@@ -54,7 +55,7 @@ export function MessageAttachments({ attachments }: { attachments: unknown }) {
               className="col-span-full flex items-center gap-2 rounded-lg border p-2"
               style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}
             >
-              <span className="text-lg" aria-hidden>🎙</span>
+              <span className="text-lg" aria-hidden><Icon name="mic" /></span>
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-semibold">
                   Voice note{a.duration ? ` · ${formatDuration(a.duration)}` : ''}
@@ -101,7 +102,7 @@ export function MessageAttachments({ attachments }: { attachments: unknown }) {
               rel="noopener noreferrer"
               className="col-span-full flex items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 text-sm"
             >
-              <span className="text-lg">📄</span>
+              <span className="text-lg"><Icon name="file" /></span>
               <span className="min-w-0 flex-1 truncate">{a.name}</span>
             </a>
           )

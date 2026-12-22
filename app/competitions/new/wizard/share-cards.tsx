@@ -49,7 +49,7 @@ export function ShareCards({ name, when, slug, divisions }: { name: string; when
   }
 
   async function showQr(title: string, link: string) {
-    const svg = await QRCode.toString(link, { type: 'svg', margin: 1, width: 240, color: { dark: '#101012', light: '#ffffff' } })
+    const svg = await QRCode.toString(link, { type: 'svg', margin: 1, width: 240, color: { dark: '#0B0B0C', light: '#ffffff' } })
     setQr({ title, svg })
   }
 

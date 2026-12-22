@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { DEFAULT_TZ } from '@/lib/time'
+import { Icon } from '@/components/icons'
 
 type Scorer = { name: string; goals: number }
 type Game = { id: string; title: string; starts_at: string; opponent: string | null; venue: string | null; team_id: string; team: string | null; ours: number | null; theirs: number | null; scorers: Scorer[]; videos: number; photos?: number }
@@ -55,8 +56,8 @@ export function Matchdays({ academyId }: { academyId: string }) {
                 </span>
               </span>
               <span className="flex flex-none flex-col items-end gap-1 text-xs text-ink-3">
-                {g.videos > 0 && <span className="pill" style={{ background: 'var(--brand-soft)', color: 'var(--brand-text)' }} data-has-video>🎬 video</span>}
-                {(g.photos ?? 0) > 0 && <span className="pill" style={{ background: 'var(--brand-soft)', color: 'var(--brand-text)' }} data-has-photos>📷 {g.photos}</span>}
+                {g.videos > 0 && <span className="pill" style={{ background: 'var(--brand-soft)', color: 'var(--brand-text)' }} data-has-video><Icon name="video" /> video</span>}
+                {(g.photos ?? 0) > 0 && <span className="pill" style={{ background: 'var(--brand-soft)', color: 'var(--brand-text)' }} data-has-photos><Icon name="camera" /> {g.photos}</span>}
                 {g.videos === 0 && !g.photos && '›'}
               </span>
             </Link>

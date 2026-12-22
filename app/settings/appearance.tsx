@@ -49,7 +49,7 @@ export function AppearanceSettings() {
       hint: club ? `${club.name}'s colours on the bar, the buttons and the tabs.` : 'Your club’s colours on the bar, the buttons and the tabs.',
       bar: club?.primary ?? 'var(--ink-3)',
     },
-    { value: 'mono', label: 'Black & white', hint: 'Squadroom’s own look: white on black, colour only where it means something.', bar: '#101012' },
+    { value: 'mono', label: 'Black & white', hint: 'Squadroom’s own look: white on black, colour only where it means something.', bar: '#0B0B0C' },
   ]
   const MODES: { value: ColourMode; label: string }[] = [
     { value: 'system', label: 'Match my phone' },

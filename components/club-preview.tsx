@@ -12,12 +12,12 @@ import { GROUNDS, clubTheme, type Mode } from '@/lib/brand/colour'
  * you), green (going), red (out).
  */
 const INK: Record<Mode, { ink: string; ink2: string; ink3: string; line: string }> = {
-  light: { ink: '#101012', ink2: '#4D4D55', ink3: '#62626B', line: '#DCDCE0' },
-  dark: { ink: '#F4F4F5', ink2: '#B4B4BC', ink3: '#94949D', line: '#313136' },
+  light: { ink: '#0B0B0C', ink2: '#45433F', ink3: '#65625C', line: '#E3E0D9' },
+  dark: { ink: '#F5F3EE', ink2: '#B8B5AE', ink3: '#99968F', line: '#2A2A2E' },
 }
 const MEANING: Record<Mode, { accent: string; accentInk: string; yes: string; no: string }> = {
   light: { accent: '#C2410C', accentInk: '#ffffff', yes: '#1C7A4C', no: '#8E3020' },
-  dark: { accent: '#FF7A45', accentInk: '#101012', yes: '#4FB587', no: '#E0826D' },
+  dark: { accent: '#FF7A45', accentInk: '#0B0B0C', yes: '#4FB587', no: '#E0826D' },
 }
 
 export function ClubPreview({
@@ -40,7 +40,7 @@ export function ClubPreview({
   const m = MEANING[mode]
   return (
     <figure className="m-0 flex flex-col gap-1.5" data-club-preview={mode}>
-      <div className="overflow-hidden rounded-[1.1rem] border-4" style={{ borderColor: '#101012', background: g.paper, color: i.ink }}>
+      <div className="overflow-hidden rounded-[1.1rem] border-4" style={{ borderColor: '#0B0B0C', background: g.paper, color: i.ink }}>
         <div className="flex items-center gap-2 px-2.5 pb-2 pt-2.5" style={{ background: t['--bar'], color: t['--bar-ink'], borderBottom: `1px solid ${t['--bar-line']}` }}>
           {logo ? (
             // eslint-disable-next-line @next/next/no-img-element -- the club's own file

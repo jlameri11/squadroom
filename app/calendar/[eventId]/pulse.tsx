@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { Icon, type IconName } from '@/components/icons'
 
 type View = {
   can_answer: boolean
@@ -9,7 +10,7 @@ type View = {
   mine: { mood: number; note: string | null } | null
   summary: { happy: number; so_so: number; not_great: number; answers: { name: string; mood: number; note: string | null; at: string }[] } | null
 }
-const FACES: [number, string, string][] = [[3, '😀', 'Good'], [2, '😐', 'So-so'], [1, '🙁', 'Not great']]
+const FACES: [number, IconName, string][] = [[3, 'face-good', 'Good'], [2, 'face-ok', 'So-so'], [1, 'face-bad', 'Not great']]
 
 /**
  * X-11: after the game, one tap from each family — how was today? Only the
@@ -55,12 +56,12 @@ export function ParentPulse({ eventId }: { eventId: string }) {
         </div>
         <div className="card p-3">
           <p className="text-sm">
-            😀 {s.happy} · 😐 {s.so_so} · 🙁 {s.not_great}
+            <Icon name="face-good" label="Good" /> {s.happy} · <Icon name="face-ok" label="So-so" /> {s.so_so} · <Icon name="face-bad" label="Not great" /> {s.not_great}
           </p>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
             {s.answers.map((a, i) => (
               <li key={i} className="flex items-start gap-2">
-                <span aria-hidden>{a.mood === 3 ? '😀' : a.mood === 2 ? '😐' : '🙁'}</span>
+                <span aria-hidden><Icon name={a.mood === 3 ? 'face-good' : a.mood === 2 ? 'face-ok' : 'face-bad'} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{a.name}</span>
                   {a.note && <span className="block text-ink-2">“{a.note}”</span>}
@@ -89,7 +90,7 @@ export function ParentPulse({ eventId }: { eventId: string }) {
               aria-label={word}
               data-mood={mood}
             >
-              <span>{face}</span>
+              <span><Icon name={face} /></span>
               <span className="text-[0.6875rem] text-ink-2">{word}</span>
             </button>
           ))}

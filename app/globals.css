@@ -1,113 +1,121 @@
 @import "tailwindcss";
 
 /*
- * The design system, taken from design/prototype.html rather than invented
- * again here. Every screen used to carry its own inline #202842 and its own
- * idea of what a card looked like, which is how eleven slightly different
- * greys ended up in one app.
+ * THE SQUADROOM LOOK (Joey, 22 Dec 2026; docs/DESIGN.md is the manual).
  *
- * Two typefaces, both doing a job:
- *   Barlow Condensed — headings, tabs, chips. It is a team-sheet face; it
- *     holds a long team name in a narrow column without shrinking.
- *   IBM Plex Sans — everything read as prose. Open, tall x-height, and it
- *     survives being read one-handed in a car park.
+ * Squadroom has no colour of its own: black #0B0B0C, white, paper #FAFAF8
+ * and warm greys. The club's colour is the ONLY accent — the app bar and the
+ * matchday band, the bar on the current item, a ring, a match time — with
+ * its text worked out by contrast (lib/brand/colour.ts). Orange is only a
+ * "needs you" count; green and red are only Going and Out.
+ *
+ * Type: Barlow Condensed 700 in capitals for headings, scores, times and big
+ * numbers; Inter for everything read as prose. Shape: 4–6px corners, thin
+ * 1px rules instead of shadows, a 4px rule along the top of a key panel,
+ * square-ish solid buttons. Motion: 150ms, off under reduce-motion. Dark is
+ * true black.
+ *
+ * Every pair of text and ground below is measured by scripts/test-brand.mjs
+ * (4.5:1) and every club colour by scripts/look-contrast.mjs.
  */
 
 :root {
-  /*
-   * Squadroom's own look (Joey, 4 Nov 2026; brand/README.md): white on
-   * near-black #101012, greys for everything secondary, and colour ONLY
-   * where it means something — orange: needs you; green: going; red: out
-   * or called off. No navy, no gold, no blue-tinted greys.
-   *
-   * Two jobs that used to share `--brand` are now two tokens:
-   *   --bar   the app bar, sign-in and join: the brand's own surface,
-   *           near-black in light AND dark;
-   *   --brand the primary action (buttons, the selected chip, the active
-   *           tab): near-black on a light page, WHITE on a dark one, so it
-   *           stands out on either ground.
-   * Each has an ink. Text on a --brand surface is --brand-ink, never
-   * `text-white` or #fff — in dark mode the button is white.
-   *
-   * Every pair below was measured for WCAG AA (4.5:1) in both themes;
-   * scripts/test-brand.mjs re-measures them from this file.
-   */
-  --bar: #101012;
+  --bar: #0B0B0C;
   --bar-ink: #ffffff;
-  /* The bar is the page colour in dark mode, so it needs an edge there. */
+  /* The bar is nearly the page colour in dark mode, so it needs an edge there. */
   --bar-line: transparent;
+  /* A day tile on the matchday band, and a chip on a tile (lib/brand/colour.ts shadeOn). */
+  --bar-tile: #232325;
+  --bar-chip: #3A3A3C;
 
-  --brand: #101012;
+  /* The primary action: black on a light page, white on a dark one. A club's
+     colour never repaints it (the look, 22 Dec 2026): buttons are Squadroom's. */
+  --brand: #0B0B0C;
   --brand-ink: #ffffff;
-  /* The primary colour as TEXT (a match time, a link-like label). */
-  --brand-text: #101012;
-  --brand-soft: #1010121a;
-  /* The faintest wash, for a selected row or a card header. */
-  --brand-faint: #1010120d;
-  /* The second colour's job: the active tab's underline and other small
-     highlights. Squadroom's is the primary again; a club's is its second
-     colour (lib/brand/colour.ts). */
-  --highlight: #101012;
+  /* The accent as words (a match time, a link-like label): the club's colour
+     where the reader wears one (lib/brand/colour.ts), ink where not. */
+  --brand-text: #0B0B0C;
+  --brand-soft: #0B0B0C1a;
+  --brand-faint: #0B0B0C0d;
+  /* The club's colour as a FILL (the match chip, a crest tile, a ring) with
+     its readable ink, and as words. Squadroom has no colour of its own, so
+     without a club these are ink. */
+  --club: #0B0B0C;
+  --club-ink: #ffffff;
+  --club-text: #0B0B0C;
+  /* The second colour's job: the active tab's underline, the bar on the
+     current menu item, the 4px rule on a key panel. */
+  --highlight: #0B0B0C;
   --highlight-ink: #ffffff;
-  --paper-blur: #F4F4F5F2;
+  --paper-blur: #FAFAF8F2;
 
-  --paper: #F4F4F5;
+  --paper: #FAFAF8;
   --surface: #ffffff;
-  --surface-2: #EBEBEE;
-  --surface-3: #F8F8F9;
+  --surface-2: #EFEDE8;
+  --surface-3: #F5F4F0;
 
-  --ink: #101012;
-  --ink-2: #4D4D55;
-  /* Tertiary: every eyebrow, hint and secondary label. 5.1:1 on the
-     darkest light surface — CLAUDE.md: "a small screen in sunlight". */
-  --ink-3: #62626B;
+  --ink: #0B0B0C;
+  --ink-2: #45433F;
+  /* Tertiary: every eyebrow, hint and secondary label. 4.9:1 on the
+     darkest light surface. */
+  --ink-3: #65625C;
 
-  --line: #DCDCE0;
-  --line-2: #EAEAED;
+  /* Thin rules, not shadows. --edge is the one that must be seen (3:1). */
+  --line: #E3E0D9;
+  --line-2: #EEEBE5;
+  --edge: #8A8780;
+  /* The 4px rule along the top of a key panel. */
+  --rule: #0B0B0C;
 
   /* Orange: needs you. The only colour that asks for something. */
-  --accent: #C2410C; /* 5.2:1 with white (4 Nov 2026) */
+  --accent: #C2410C;
   --accent-ink: #ffffff;
 
-  /* RSVP states, and the tints behind them. Semantic, not decorative —
-     these never double as accents. Maybe is an answer, not a warning, so
-     it is grey: no yellow anywhere (4 Nov 2026). */
+  /* RSVP states, and the tints behind them. Semantic, never accents. */
   --yes: #1C7A4C;    --yes-bg: #1C7A4C18;  --yes-ink: #ffffff;
-  --maybe: #4D4D55;  --maybe-bg: #10101212;  --maybe-ink: #ffffff;
+  --maybe: #45433F;  --maybe-bg: #0B0B0C12;  --maybe-ink: #ffffff;
   --no: #8E3020;     --no-bg: #8E302018;   --no-ink: #ffffff;
 
-  /* One shade per child. Greys since the brand went monochrome: a child's
-     name is always printed beside the dot, and a colour per child read as
-     decoration next to the three colours that mean something. */
-  --kid-1: #101012;  --kid-2: #55555D;  --kid-3: #8E8E96;
-  --kid-4: #2E2E33;  --kid-5: #6E6E77;  --kid-6: #A1A1AA;
+  /* One shade per child: greys; the name is always printed beside the dot. */
+  --kid-1: #0B0B0C;  --kid-2: #56534E;  --kid-3: #8A8780;
+  --kid-4: #2E2D2A;  --kid-5: #6E6B65;  --kid-6: #A3A099;
 
   --bubble-in: #ffffff;
-  --bubble-out: #E4E4E8;
-  /* The timestamp and the "message deleted" line inside your OWN bubble:
-     its own muted ink, because --ink-3 fails on the other theme's bubble. */
-  --bubble-out-ink-2: #55555D;
-  /* Read receipts: strong ink when read, --ink-3 when only delivered. */
-  --tick-read: #101012;
-  /* L-29: the ground, drawn — in greys; the family's pitch is --brand. */
-  --pitch-ground: #E7E7EA;
-  --pitch: #CFCFD4;
-  --pitch-sub: #DCDCE0;
-  --pitch-line: #6B6B73;
-  --pitch-ink: #101012;
+  --bubble-out: #E9E6DF;
+  --bubble-out-ink-2: #56534E;
+  --tick-read: #0B0B0C;
+  /* L-29: the ground, drawn in greys. */
+  --pitch-ground: #EAE8E2;
+  --pitch: #D3D0C8;
+  --pitch-sub: #E0DDD5;
+  --pitch-line: #6E6B65;
+  --pitch-ink: #0B0B0C;
 
   /* A sheet's backdrop. */
-  --scrim: #10101299;
+  --scrim: #0B0B0C99;
 
-  --shadow: 0 1px 2px #1010120f, 0 8px 24px #10101214;
-  --radius: 14px;
+  /* Shape: 4–6px corners, rules not shadows. --shadow is kept as a name
+     (menus and sheets use it) and is now a hairline, not a blur. */
+  --shadow: 0 0 0 1px var(--line);
+  --radius: 5px;
+  --radius-s: 4px;
+  --radius-l: 6px;
+
+  /* Motion: one speed. Off under prefers-reduced-motion (below). */
+  --motion: 150ms;
+
+  /* The cards of the game (components/icons.tsx CardIcon): a yellow card is
+     yellow because that is what it is. Never used for anything else. */
+  --card-yellow: #F2C200;
+  --card-red: #C8102E;
+  --card-blue: #1D5FD1;
 
   color-scheme: light;
 }
 
 
 /*
- * Dark: the brand's own ground, #101012.
+ * Dark: true black.
  *
  * Three states, not two. An explicit choice stamps data-theme on the root;
  * the default stamps nothing, and then only prefers-color-scheme separates
@@ -118,107 +126,121 @@
  */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bar: #101012;
+    --bar: #0B0B0C;
     --bar-ink: #ffffff;
-    --bar-line: #ffffff1f;
+    --bar-line: #ffffff24;
+    --bar-tile: #232325;
+    --bar-chip: #3A3A3C;
 
     --brand: #ffffff;
-    --brand-ink: #101012;
+    --brand-ink: #0B0B0C;
     --brand-text: #ffffff;
     --brand-soft: #ffffff14;
     --brand-faint: #ffffff0a;
+    --club: #ffffff;
+    --club-ink: #0B0B0C;
+    --club-text: #ffffff;
     --highlight: #ffffff;
-    --highlight-ink: #101012;
-    --paper-blur: #101012F2;
+    --highlight-ink: #0B0B0C;
+    --paper-blur: #000000F2;
 
-    --paper: #101012;
-    --surface: #1B1B1E;
-    --surface-2: #27272B;
-    --surface-3: #151517;
+    --paper: #000000;
+    --surface: #0E0E10;
+    --surface-2: #1C1C1F;
+    --surface-3: #070708;
 
-    --ink: #F4F4F5;
-    --ink-2: #B4B4BC;
-    --ink-3: #94949D;
+    --ink: #F5F3EE;
+    --ink-2: #B8B5AE;
+    --ink-3: #99968F;
 
-    --line: #313136;
-    --line-2: #232327;
+    --line: #2A2A2E;
+    --line-2: #1C1C1F;
+    --edge: #6E6C67;
+    --rule: #F5F3EE;
 
     --accent: #FF7A45;
-    --accent-ink: #101012;
+    --accent-ink: #0B0B0C;
 
-    --yes: #4FB587;    --yes-bg: #4FB58722;  --yes-ink: #101012;
-    --maybe: #C4C4CA;  --maybe-bg: #ffffff14;  --maybe-ink: #101012;
-    --no: #E0826D;     --no-bg: #E0826D22;   --no-ink: #101012;
+    --yes: #4FB587;    --yes-bg: #4FB58722;  --yes-ink: #0B0B0C;
+    --maybe: #C6C3BC;  --maybe-bg: #ffffff14;  --maybe-ink: #0B0B0C;
+    --no: #E0826D;     --no-bg: #E0826D22;   --no-ink: #0B0B0C;
 
-    --kid-1: #ffffff;  --kid-2: #C4C4CA;  --kid-3: #8E8E96;
-    --kid-4: #E4E4E7;  --kid-5: #A1A1AA;  --kid-6: #6E6E77;
+    --kid-1: #ffffff;  --kid-2: #C6C3BC;  --kid-3: #8A8780;
+    --kid-4: #E6E3DC;  --kid-5: #A3A099;  --kid-6: #6E6B65;
 
-    --bubble-in: #1B1B1E;
-    --bubble-out: #2E2E34;
-    --bubble-out-ink-2: #B8B8C0;
+    --bubble-in: #0E0E10;
+    --bubble-out: #26262A;
+    --bubble-out-ink-2: #B8B5AE;
     --tick-read: #ffffff;
-    --pitch-ground: #18181B;
-    --pitch: #3A3A40;
-    --pitch-sub: #2E2E33;
-    --pitch-line: #A1A1AA;
-    --pitch-ink: #F4F4F5;
+    --pitch-ground: #0E0E10;
+    --pitch: #333336;
+    --pitch-sub: #26262A;
+    --pitch-line: #A3A099;
+    --pitch-ink: #F5F3EE;
 
-    --scrim: #000000b3;
+    --scrim: #000000cc;
 
-    --shadow: 0 1px 2px #0006, 0 10px 30px #0008;
+    --shadow: 0 0 0 1px var(--line);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bar: #101012;
+  --bar: #0B0B0C;
   --bar-ink: #ffffff;
-  --bar-line: #ffffff1f;
+  --bar-line: #ffffff24;
+  --bar-tile: #232325;
+  --bar-chip: #3A3A3C;
 
   --brand: #ffffff;
-  --brand-ink: #101012;
+  --brand-ink: #0B0B0C;
   --brand-text: #ffffff;
   --brand-soft: #ffffff14;
   --brand-faint: #ffffff0a;
+  --club: #ffffff;
+  --club-ink: #0B0B0C;
+  --club-text: #ffffff;
   --highlight: #ffffff;
-  --highlight-ink: #101012;
-  --paper-blur: #101012F2;
+  --highlight-ink: #0B0B0C;
+  --paper-blur: #000000F2;
 
-  --paper: #101012;
-  --surface: #1B1B1E;
-  --surface-2: #27272B;
-  --surface-3: #151517;
+  --paper: #000000;
+  --surface: #0E0E10;
+  --surface-2: #1C1C1F;
+  --surface-3: #070708;
 
-  --ink: #F4F4F5;
-  --ink-2: #B4B4BC;
-  --ink-3: #94949D;
+  --ink: #F5F3EE;
+  --ink-2: #B8B5AE;
+  --ink-3: #99968F;
 
-  --line: #313136;
-  --line-2: #232327;
+  --line: #2A2A2E;
+  --line-2: #1C1C1F;
+  --edge: #6E6C67;
+  --rule: #F5F3EE;
 
   --accent: #FF7A45;
-  --accent-ink: #101012;
+  --accent-ink: #0B0B0C;
 
-  --yes: #4FB587;    --yes-bg: #4FB58722;  --yes-ink: #101012;
-  --maybe: #C4C4CA;  --maybe-bg: #ffffff14;  --maybe-ink: #101012;
-  --no: #E0826D;     --no-bg: #E0826D22;   --no-ink: #101012;
+  --yes: #4FB587;    --yes-bg: #4FB58722;  --yes-ink: #0B0B0C;
+  --maybe: #C6C3BC;  --maybe-bg: #ffffff14;  --maybe-ink: #0B0B0C;
+  --no: #E0826D;     --no-bg: #E0826D22;   --no-ink: #0B0B0C;
 
-  --kid-1: #ffffff;  --kid-2: #C4C4CA;  --kid-3: #8E8E96;
-  --kid-4: #E4E4E7;  --kid-5: #A1A1AA;  --kid-6: #6E6E77;
+  --kid-1: #ffffff;  --kid-2: #C6C3BC;  --kid-3: #8A8780;
+  --kid-4: #E6E3DC;  --kid-5: #A3A099;  --kid-6: #6E6B65;
 
-  --bubble-in: #1B1B1E;
-  --bubble-out: #2E2E34;
-  --bubble-out-ink-2: #B8B8C0;
+  --bubble-in: #0E0E10;
+  --bubble-out: #26262A;
+  --bubble-out-ink-2: #B8B5AE;
   --tick-read: #ffffff;
-  --pitch-ground: #18181B;
-  --pitch: #3A3A40;
-  --pitch-sub: #2E2E33;
-  --pitch-line: #A1A1AA;
-  --pitch-ink: #F4F4F5;
+  --pitch-ground: #0E0E10;
+  --pitch: #333336;
+  --pitch-sub: #26262A;
+  --pitch-line: #A3A099;
+  --pitch-ink: #F5F3EE;
 
-  --scrim: #000000b3;
+  --scrim: #000000cc;
 
-  --shadow: 0 1px 2px #0006, 0 10px 30px #0008;
+  --shadow: 0 0 0 1px var(--line);
   color-scheme: dark;
 }
 
@@ -227,6 +249,8 @@
   --color-brand-ink: var(--brand-ink);
   --color-bar: var(--bar);
   --color-bar-ink: var(--bar-ink);
+  --color-club: var(--club);
+  --color-club-ink: var(--club-ink);
   --color-highlight: var(--highlight);
   --color-highlight-ink: var(--highlight-ink);
   --color-brand-soft: var(--brand-soft);
@@ -248,47 +272,111 @@
   --color-maybe-ink: var(--maybe-ink);
   --color-no: var(--no);
   --color-no-ink: var(--no-ink);
-  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-barlow), "Arial Narrow", sans-serif;
   --radius-card: var(--radius);
+}
+
+/*
+ * Shape and motion, as Tailwind's own tokens: every `rounded-lg`,
+ * `rounded-xl`, `shadow` and `transition` already on a screen follows the
+ * look without that screen being touched. 4–6px corners; a shadow is a
+ * hairline; a transition is 150ms.
+ */
+@theme {
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 5px;
+  --radius-2xl: 6px;
+  --radius-3xl: 6px;
+  --radius-4xl: 6px;
+  --shadow-2xs: 0 0 0 1px var(--line);
+  --shadow-xs: 0 0 0 1px var(--line);
+  --shadow-sm: 0 0 0 1px var(--line);
+  --shadow-md: 0 0 0 1px var(--line);
+  --shadow-lg: 0 0 0 1px var(--line);
+  --shadow-xl: 0 0 0 1px var(--line);
+  --shadow-2xl: 0 0 0 1px var(--line);
+  --default-transition-duration: 150ms;
+  /* The big end of the type scale, in rem (test-text-size: never px). */
+  --text-score: 2.75rem;
+  --text-score--line-height: 1;
+  --text-hero: 3.5rem;
+  --text-hero--line-height: 1;
 }
 
 body {
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+@layer base {
+  /* Headings are the scoreboard's face. A heading that is a label (an
+     eyebrow) or anything a utility sizes still wins: this is the base. */
+  h1, h2 {
+    font-family: var(--font-barlow), "Arial Narrow", sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.015em;
+    line-height: 1.05;
+  }
 }
 
 /*
  * The handful of things every screen needs. Deliberately small: these are the
- * shapes the prototype actually uses, not a component library nobody asked
- * for.
+ * shapes the screens actually use, not a component library nobody asked for.
  */
 @layer components {
+  /* Headings, scores, times and big numbers: Barlow Condensed 700, capitals. */
   .display {
     font-family: var(--font-barlow), "Arial Narrow", sans-serif;
-    font-weight: 600;
-    letter-spacing: 0.01em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.015em;
+    font-variant-numeric: tabular-nums;
+  }
+  /* The same face for a number that is the point of its row (a score, a
+     ladder place, a count on a tile). */
+  .score {
+    font-family: var(--font-barlow), "Arial Narrow", sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
 
-  /* The label above a group. Small, wide-tracked, never bold enough to
-     compete with the thing it introduces. */
+  /* The label above a group. Small, wide-tracked, Inter: it never competes
+     with the condensed heading it introduces. */
   .eyebrow {
-    font-family: var(--font-barlow), sans-serif;
-    font-size: 0.75rem;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0.12em;
+    line-height: 1.4;
     text-transform: uppercase;
     color: var(--ink-3);
   }
 
+  /* A card is a ruled box: 1px line, 5px corners, no shadow. */
   .card {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    box-shadow: 0 1px 2px #0e17260d;
   }
+  /* A key panel carries a 4px rule along its top: ink by default, the
+     club's colour with `data-club-rule` (or .panel-club). */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--rule);
+    border-radius: var(--radius-s);
+    min-width: 0;
+  }
+  .panel-club, .panel[data-club-rule] { border-top-color: var(--highlight); }
 
   /* A tappable line in a list. 52px minimum because a thumb is not a mouse. */
   .row {
@@ -304,18 +392,19 @@ body {
 
   .tag {
     display: inline-block;
-    font-family: var(--font-barlow), sans-serif;
-    font-size: 0.6875rem;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.625rem;
     font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    padding: 2px 7px;
-    border-radius: 6px;
+    padding: 2px 6px;
+    border-radius: 3px;
     background: var(--surface-2);
     color: var(--ink-2);
     white-space: nowrap;
   }
 
+  /* Square-ish and solid. */
   .btn {
     display: inline-flex;
     align-items: center;
@@ -323,7 +412,7 @@ body {
     gap: 8px;
     min-height: 46px;
     padding: 0 18px;
-    border-radius: 12px;
+    border-radius: var(--radius-s);
     font-weight: 600;
     background: var(--brand);
     color: var(--brand-ink);
@@ -336,22 +425,21 @@ body {
     border: 1px solid var(--line);
   }
 
-  /* ---- the upcoming card, straight from the prototype ---- */
+  /* ---- the upcoming card ---- */
 
   .ev { padding: 11px 12px; display: grid; gap: 9px; }
   .ev-top { display: flex; gap: 11px; align-items: flex-start; }
   .ev-ttl { font-weight: 600; font-size: 0.90625rem; line-height: 1.25; }
   .ev-sub { font-size: 0.78125rem; color: var(--ink-2); margin-top: 2px; }
 
-  /* Day number large, weekday small. A column of these scans as a calendar
-     rather than as a list of times. */
+  /* Day number large, weekday small: the stub of a ticket. */
   .datechip {
     flex: none; width: 2.875rem; text-align: center;
-    border-radius: 9px; background: var(--surface-2); padding: 5px 0;
+    border-radius: var(--radius-s); background: var(--surface-2); padding: 5px 0;
   }
   .datechip .d {
     font-family: var(--font-barlow), sans-serif;
-    font-size: 1.3125rem; font-weight: 700; line-height: 1;
+    font-size: 1.375rem; font-weight: 700; line-height: 1;
     font-variant-numeric: tabular-nums;
   }
   .datechip .m {
@@ -360,19 +448,19 @@ body {
   }
 
   .typechip {
-    font-family: var(--font-barlow), sans-serif;
-    text-transform: uppercase; letter-spacing: .07em;
-    font-size: 0.6875rem; font-weight: 600; padding: 2px 6px; border-radius: 5px;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    text-transform: uppercase; letter-spacing: .08em;
+    font-size: 0.625rem; font-weight: 700; padding: 3px 6px; border-radius: 3px;
     background: var(--surface-2); color: var(--ink-2);
   }
-  /* A match is the thing people are actually organising around, so it is the
-     only event type that gets the brand colour. */
-  .typechip.match { background: var(--brand); color: var(--brand-ink); }
+  /* A match is the thing people are organising around: the only event type
+     that wears the club's colour. */
+  .typechip.match { background: var(--club); color: var(--club-ink); }
 
   .badge {
-    font-family: var(--font-barlow), sans-serif;
-    font-size: 0.71875rem; font-weight: 600; text-transform: uppercase;
-    letter-spacing: .06em; padding: 2px 6px; border-radius: 5px;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.625rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .08em; padding: 3px 6px; border-radius: 3px;
     background: var(--surface-2); color: var(--ink-3);
   }
 
@@ -384,21 +472,24 @@ body {
   }
   .rsvp { display: flex; gap: 6px; flex: 1; }
   .rsvp button {
-    flex: 1; padding: 7px 4px; border-radius: 9px;
-    border: 1px solid var(--line); font-size: 0.78125rem; font-weight: 600;
-    color: var(--ink-2); background: var(--surface);
+    flex: 1; padding: 7px 4px; border-radius: var(--radius-s);
+    border: 1px solid var(--line); font-size: 0.8125rem; font-weight: 600;
+    color: var(--ink); background: var(--surface);
+    transition: background-color var(--motion), border-color var(--motion), color var(--motion);
   }
-  .rsvp button[aria-pressed="true"][data-v="yes"]   { background: var(--yes-bg);   border-color: var(--yes);   color: var(--yes); }
-  .rsvp button[aria-pressed="true"][data-v="maybe"] { background: var(--maybe-bg); border-color: var(--maybe); color: var(--maybe); }
-  .rsvp button[aria-pressed="true"][data-v="no"]    { background: var(--no-bg);    border-color: var(--no);    color: var(--no); }
+  /* An answer given is a solid button, in the colour that means it. */
+  .rsvp button[aria-pressed="true"][data-v="yes"]   { background: var(--yes);   border-color: var(--yes);   color: var(--yes-ink); }
+  .rsvp button[aria-pressed="true"][data-v="maybe"] { background: var(--maybe); border-color: var(--maybe); color: var(--maybe-ink); }
+  .rsvp button[aria-pressed="true"][data-v="no"]    { background: var(--no);    border-color: var(--no);    color: var(--no-ink); }
 
   .chan { display: flex; gap: 11px; align-items: center; padding: 11px 12px; width: 100%; text-align: left; }
   .chan + .chan { border-top: 1px solid var(--line-2); }
   .av {
-    width: 40px; height: 40px; border-radius: 11px; flex: none;
+    width: 40px; height: 40px; border-radius: var(--radius-s); flex: none;
     display: grid; place-items: center;
-    font-family: var(--font-barlow), sans-serif; font-weight: 700; font-size: 0.9375rem;
-    background: var(--brand); color: var(--brand-ink);
+    font-family: var(--font-barlow), sans-serif; font-weight: 700; font-size: 1rem;
+    text-transform: uppercase;
+    background: var(--club); color: var(--club-ink);
   }
   .av.alt { background: var(--surface-2); color: var(--ink-2); }
 
@@ -406,24 +497,106 @@ body {
   .stack { display: grid; gap: 9px; }
   .pad { padding: 14px; }
 
-  /* The unread / to-answer pill. Orange because it is the only thing on the
-     screen asking you to do something. */
+  /* The unread / to-answer count. Orange because it is the only thing on the
+     screen asking you to do something; --accent-ink is white in light and
+     near-black in dark so the number reads in both. */
   .pill {
     display: inline-block;
     min-width: 22px;
     padding: 2px 7px;
-    border-radius: 999px;
+    border-radius: 3px;
     background: var(--accent);
-    /* Not #fff. In dark the accent is a light orange so that it reads on a
-       dark ground, which leaves white-on-it at 2.59:1 — the count on the
-       badge was the least readable text in the product. --accent-ink is
-       white in light and near-black in dark, so the pill is legible in
-       both rather than in the one somebody was looking at. */
     color: var(--accent-ink);
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
     font-size: 0.6875rem;
     font-weight: 700;
+    letter-spacing: 0;
     text-align: center;
+    text-transform: none;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* One thin-stroke icon set (components/icons.tsx). Sized by the text
+     beside it unless the icon says otherwise. */
+  .icon { display: inline-block; width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  /* The cards of the game: a card is a card-shaped mark in its own colour. */
+  .icon-card { stroke: none; }
+
+  /*
+   * SIGNATURES (docs/DESIGN.md).
+   *
+   * 1. The fixture card is a match ticket: a ruled box with the club's rule
+   *    along the top, and the answer torn off along a perforation. The Home
+   *    cards are the phone's (`data-home-event`, `data-home-next`); `.ticket`
+   *    is the class for a new one.
+   */
+  .ticket, article.card[data-home-event], article.card[data-home-next] {
+    position: relative;
+    overflow: hidden;
+    border-top: 4px solid var(--highlight);
+    border-radius: var(--radius-s);
+  }
+  .ticket > :first-child, article.card[data-home-event] > a:first-child, article.card[data-home-next] > a:first-child {
+    position: relative;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px dashed var(--edge);
+  }
+  .ticket > :first-child::before, .ticket > :first-child::after,
+  article.card[data-home-event] > a:first-child::before, article.card[data-home-event] > a:first-child::after,
+  article.card[data-home-next] > a:first-child::before, article.card[data-home-next] > a:first-child::after {
+    content: '';
+    position: absolute;
+    bottom: -0.4375rem;
+    width: 0.875rem; height: 0.875rem;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 1px solid var(--line);
+  }
+  .ticket > :first-child::before, article.card[data-home-event] > a:first-child::before, article.card[data-home-next] > a:first-child::before { left: -1.3125rem; }
+  .ticket > :first-child::after, article.card[data-home-event] > a:first-child::after, article.card[data-home-next] > a:first-child::after { right: -1.3125rem; }
+
+  /*
+   * 2. A scoreboard row: one game on one line — the time or the score in the
+   *    condensed face at the left, the two sides, the state at the right.
+   */
+  .scorerow {
+    display: flex; align-items: center; gap: 0.875rem;
+    padding: 0.875rem 0; border-top: 1px solid var(--line-2);
+  }
+  .scorerow > .score { flex: none; min-width: 3.5rem; font-size: 1.75rem; }
+
+  /*
+   * 3. The matchday strip: the week as day tiles on a band of the club's
+   *    colour (--bar with --bar-ink). Today's tile is paper.
+   */
+  .matchday { background: var(--bar); color: var(--bar-ink); }
+  .matchday-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.75rem, 1fr)); gap: 0.5rem; }
+  .matchday-day { min-width: 0; padding: 0.625rem; border-radius: var(--radius-s); background: var(--bar-tile); }
+  .matchday-day[data-today] { background: var(--surface); color: var(--ink); }
+  .matchday-ev { display: block; margin-top: 0.375rem; padding: 0.375rem 0.5rem; border-radius: 3px; font-size: 0.75rem; line-height: 1.35; overflow-wrap: anywhere; background: var(--bar-chip); color: var(--bar-ink); }
+  .matchday-ev[data-kind="game"] { background: var(--bar-ink); color: var(--bar); }
+  .matchday-day[data-today] .matchday-ev { background: var(--surface-2); color: var(--ink); }
+  .matchday-day[data-today] .matchday-ev[data-kind="game"] { background: var(--ink); color: var(--surface); }
+  .matchday-ev[data-off] { text-decoration: line-through; opacity: 0.7; }
+  .matchday-ev:focus-visible { outline: 2px solid var(--bar-ink); outline-offset: 1px; }
+}
+
+/*
+ * Shapes a screen wrote by hand, brought to the look without touching the
+ * screen (unlayered on purpose: it wins over the utility). A hand-written
+ * 9–14px corner is the card's; a pill-shaped BUTTON or link is square-ish
+ * (a status chip is a span and stays a pill; a switch keeps its track).
+ */
+[class*="rounded-[9px]"], [class*="rounded-[10px]"], [class*="rounded-[11px]"], [class*="rounded-[14px]"], [class*="rounded-[1.1rem]"] { border-radius: var(--radius); }
+:is(button, a):where(.rounded-full):not([role="switch"], [data-round]) { border-radius: var(--radius-s); }
+
+/* Motion is 150ms, and off for anyone who asked for less of it. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

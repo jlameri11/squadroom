@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { IBM_Plex_Sans, Barlow_Condensed } from 'next/font/google'
+import { Inter, Barlow_Condensed } from 'next/font/google'
 import './globals.css'
 import { HashSession } from '@/components/hash-session'
 import { NativePushTaps } from '@/components/native-push-taps'
@@ -15,19 +15,22 @@ import { ThemeController } from '@/components/theme-controller'
 import { SimpleSwitch } from '@/components/simple-switch'
 import { DeskMount } from '@/components/desk/desk-mount'
 
-const plex = IBM_Plex_Sans({
-  variable: '--font-plex',
+// The look (22 Dec 2026): Inter for everything read as prose, self-hosted by
+// next/font (no request to Google from a phone, and a fallback sized to match
+// so nothing shifts when it arrives).
+const inter = Inter({
+  variable: '--font-inter',
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
   display: 'swap',
 })
 
-// Headings, tabs and chips. A condensed face holds "U8s NRIFA SPL Team" in a
-// phone-width column without having to shrink it.
+// Headings, scores, times and big numbers: Barlow Condensed 700, in capitals.
+// A condensed face holds "U8s NRIFA SPL Team" in a phone-width column
+// without having to shrink it.
 const barlow = Barlow_Condensed({
   variable: '--font-barlow',
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
+  weight: ['600', '700'],
   display: 'swap',
 })
 
@@ -47,8 +50,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#101012' },
-    { media: '(prefers-color-scheme: dark)', color: '#101012' },
+    { media: '(prefers-color-scheme: light)', color: '#0B0B0C' },
+    { media: '(prefers-color-scheme: dark)', color: '#0B0B0C' },
   ],
   // The app is a phone app. Letting it be pinch-zoomed is fine; letting iOS
   // zoom it on every input focus is not, and that is handled by the 16px
@@ -65,7 +68,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   // React hydrates, so the attributes differ from the server's on purpose. It covers this one
   // element only, not its children.
   return (
-    <html lang="en-AU" className={`${plex.variable} ${barlow.variable} h-full`} suppressHydrationWarning>
+    <html lang="en-AU" className={`${inter.variable} ${barlow.variable} h-full`} suppressHydrationWarning>
       {/*
         Applied before the first paint. Reading the choice in an effect would
         show a light screen for a frame and then swap, which on a phone at

@@ -1,9 +1,11 @@
 // Run: node --env-file=.env.local scripts/test-brand.mjs
 //   (the page checks need the app running — npm run dev, or serve:test)
 //
-// The Squadroom brand (Joey, 4 Nov 2026; brand/README.md): white on
-// near-black #101012, monochrome greys, colour only where it means
-// something — orange: needs you; green: going; red: out or called off.
+// The Squadroom brand (Joey, 4 Nov 2026; brand/README.md; the look of 22 Dec
+// 2026 made the black #0B0B0C and dark mode true black): white on black,
+// warm greys, colour only where it means something — orange: needs you;
+// green: going; red: out or called off. (The icon files in brand/ are still
+// drawn on #101012, five levels away: section 4 allows for it.)
 //
 // What would quietly undo it, each checked:
 //   1. A token pair below AA, or the two dark blocks drifting apart (the
@@ -68,8 +70,8 @@ else {
     }
     fails.length === 0 ? ok(`${name}: ${PAIRS.length} text/ground pairs all AA (lowest ${worst[0].toFixed(2)}:1, ${worst[1]})`) : bad(`${name}: below AA — ${fails.join('; ')}`)
   }
-  light.bar === '#101012' && darkMedia.bar === '#101012' ? ok('the bar is the brand\'s #101012 in light and dark') : bad(`the bar is ${light.bar} / ${darkMedia.bar}, not #101012`)
-  darkMedia.paper === '#101012' ? ok('dark mode stands on #101012') : bad(`dark paper is ${darkMedia.paper}`)
+  light.bar === '#0B0B0C' && darkMedia.bar === '#0B0B0C' ? ok('the bar is the brand\'s #0B0B0C in light and dark') : bad(`the bar is ${light.bar} / ${darkMedia.bar}, not #0B0B0C`)
+  darkMedia.paper === '#000000' ? ok('dark mode stands on true black') : bad(`dark paper is ${darkMedia.paper}`)
   css.includes('--gold') ? bad('globals.css still defines --gold') : ok('no gold token')
 }
 
@@ -139,12 +141,12 @@ for (const f of ['squadroom-icon-white.svg', 'squadroom-icon-white-small.svg', '
 
 head('5. Served: the manifest, the head, the logo where it belongs')
 const manifest = await fetch(`${BASE}/manifest.webmanifest`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-manifest?.theme_color === '#101012' && manifest?.icons?.length === 3 && manifest.icons.some((i) => i.purpose === 'maskable')
-  ? ok(`the manifest: ${manifest.name}, theme #101012, ${manifest.icons.length} icons incl. maskable`)
+manifest?.theme_color === '#0B0B0C' && manifest?.icons?.length === 3 && manifest.icons.some((i) => i.purpose === 'maskable')
+  ? ok(`the manifest: ${manifest.name}, theme #0B0B0C, ${manifest.icons.length} icons incl. maskable`)
   : bad(`the manifest is missing or wrong: ${JSON.stringify(manifest)?.slice(0, 200)}`)
 const signin = await fetch(`${BASE}/signin`).then((r) => r.text())
-const HEAD_LINKS = [/<link rel="manifest"/, /<link rel="apple-touch-icon"[^>]*sizes="180x180"/, /<link rel="icon"[^>]*favicon/, /<meta name="theme-color" content="#101012"/]
-HEAD_LINKS.every((re) => re.test(signin)) ? ok('every page head: manifest, apple-touch-icon, favicon, theme colour #101012') : bad(`head links missing: ${HEAD_LINKS.filter((re) => !re.test(signin)).map(String).join(' ')}`)
+const HEAD_LINKS = [/<link rel="manifest"/, /<link rel="apple-touch-icon"[^>]*sizes="180x180"/, /<link rel="icon"[^>]*favicon/, /<meta name="theme-color" content="#0B0B0C"/]
+HEAD_LINKS.every((re) => re.test(signin)) ? ok('every page head: manifest, apple-touch-icon, favicon, theme colour #0B0B0C') : bad(`head links missing: ${HEAD_LINKS.filter((re) => !re.test(signin)).map(String).join(' ')}`)
 signin.includes('src="/brand/squadroom-logo-white.svg"') ? ok('sign-in carries the Squadroom logo') : bad('no logo on sign-in')
 const forClubs = await fetch(`${BASE}/for-clubs`).then((r) => r.text())
 forClubs.includes('src="/brand/squadroom-logo-white.svg"') ? ok('/for-clubs carries the logo') : bad('no logo on /for-clubs')
@@ -177,7 +179,7 @@ try {
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle2', timeout: 60000 })
     await page.waitForSelector('header', { timeout: 30000 })
     const bar = await page.evaluate(() => { const h = document.querySelector('header'); const s = getComputedStyle(h); return { bg: s.backgroundColor, fg: s.color } })
-    toHex(bar.bg) === '#101012' && toHex(bar.fg) === '#ffffff' ? ok(`${theme}, Black & white: the app bar is #101012 with white`) : bad(`${theme}, Black & white: the app bar is ${toHex(bar.bg)} with ${toHex(bar.fg)}`)
+    toHex(bar.bg) === '#0b0b0c' && toHex(bar.fg) === '#ffffff' ? ok(`${theme}, Black & white: the app bar is #0B0B0C with white`) : bad(`${theme}, Black & white: the app bar is ${toHex(bar.bg)} with ${toHex(bar.fg)}`)
     await context.close()
     // Signed out: a signed-in visit to /signin goes straight home.
     const out = await browser.createBrowserContext()
@@ -196,9 +198,9 @@ try {
     // The sign-up brief (12 Nov 2026): the form is a card in the page's own
     // paper on the #101012 ground, so its one button is `--brand`, which
     // flips with the theme — near-black on the light card, white on the dark.
-    const want = theme === 'light' ? ['#101012', '#ffffff'] : ['#ffffff', '#101012']
-    toHex(s.main) === '#101012' && toHex(s.bg) === want[0] && toHex(s.fg) === want[1] && s.logo >= 28
-      ? ok(`${theme}: sign-in is the logo (${Math.round(s.logo)}px tall) on #101012, the card's button ${want[0]} on ${want[1]}`)
+    const want = theme === 'light' ? ['#0b0b0c', '#ffffff'] : ['#ffffff', '#0b0b0c']
+    toHex(s.main) === '#0b0b0c' && toHex(s.bg) === want[0] && toHex(s.fg) === want[1] && s.logo >= 28
+      ? ok(`${theme}: sign-in is the logo (${Math.round(s.logo)}px tall) on #0B0B0C, the card's button ${want[0]} on ${want[1]}`)
       : bad(`${theme}: sign-in ground ${toHex(s.main)}, button ${toHex(s.bg)}/${toHex(s.fg)}, logo ${s.logo}`)
     await out.close()
   }
@@ -206,4 +208,4 @@ try {
   await browser.close()
   if (hasAppearance) await admin.from('profiles').update({ appearance: wasAppearance.appearance, colour_mode: wasAppearance.colour_mode }).eq('id', parent.session.user.id)
 }
-console.log(process.exitCode ? '' : '\n  \x1b[32mthe brand holds: white on #101012, colour only where it means something\x1b[0m\n')
+console.log(process.exitCode ? '' : '\n  \x1b[32mthe brand holds: white on #0B0B0C, colour only where it means something\x1b[0m\n')

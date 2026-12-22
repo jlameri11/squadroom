@@ -7,7 +7,7 @@ export function PrintButton() {
       type="button"
       onClick={() => window.print()}
       className="no-print mt-8 w-full rounded-xl px-4 py-3 font-semibold"
-      style={{ background: '#101012', color: '#ffffff' }}
+      style={{ background: '#0B0B0C', color: '#ffffff' }}
       data-print
     >
       Print

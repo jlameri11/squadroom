@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Sheet } from '@/components/sheet'
+import { Icon, CardIcon } from '@/components/icons'
 import { sendNow, sendOrQueue } from '@/lib/offline/use-outbox'
 import { forgetKickOff, phoneKickOff, rememberKickOff } from '@/lib/offline/kick-off'
 import { useWaitingTaps, withWaiting } from './waiting-taps'
@@ -26,7 +27,7 @@ type Live = {
   taps_have_ids?: boolean
 }
 
-const ICON: Record<string, string> = { kick_off: '🟢', goal_for: '⚽', goal_against: '⚽', half_time: '⏸', full_time: '🏁', yellow: '🟨', red: '🟥', note: '📣' }
+const ICON: Record<string, React.ReactNode> = { kick_off: <Icon name="kickoff" />, goal_for: <Icon name="ball" />, goal_against: <Icon name="ball" />, half_time: <Icon name="pause" />, full_time: <Icon name="flag" />, yellow: <CardIcon colour="yellow" />, red: <CardIcon colour="red" />, note: <Icon name="megaphone" /> }
 const first = (p: { name: string; preferred_name: string | null }) => p.preferred_name || p.name.split(' ')[0]
 
 /**
@@ -221,15 +222,15 @@ export function LiveScore({ eventId }: { eventId: string }) {
         {live.can_tap && on && (
           <div className="mt-3 grid grid-cols-2 gap-2" data-live-controls>
             {!kickedOff ? (
-              <button onClick={() => tap('kick_off')} disabled={busy} className={`${big} col-span-2 text-yes-ink`} style={{ background: 'var(--yes)' }} data-tap="kick_off">🟢 Kick-off</button>
+              <button onClick={() => tap('kick_off')} disabled={busy} className={`${big} col-span-2 text-yes-ink`} style={{ background: 'var(--yes)' }} data-tap="kick_off"><Icon name="kickoff" /> Kick-off</button>
             ) : (
               <>
                 <button onClick={() => setPicking('goal')} disabled={busy} className={`${big} text-brand-ink`} style={{ background: 'var(--brand)' }} data-tap="goal_for">+1 Us</button>
                 <button onClick={() => tap('goal_against')} disabled={busy} className={`${big} border`} style={line} data-tap="goal_against">+1 Them</button>
-                <button onClick={() => tap('half_time')} disabled={busy} className={`${big} border`} style={line} data-tap="half_time">⏸ Half time</button>
-                <button onClick={() => setPicking('full_time')} disabled={busy} className={`${big} border`} style={line} data-tap="full_time">🏁 Full time</button>
-                <button onClick={() => setPicking('yellow')} disabled={busy} className="rounded-lg border px-2 py-1.5 text-xs" style={line}>🟨 Card</button>
-                <button onClick={() => setPicking('note')} disabled={busy} className="rounded-lg border px-2 py-1.5 text-xs" style={line}>📣 A word</button>
+                <button onClick={() => tap('half_time')} disabled={busy} className={`${big} border`} style={line} data-tap="half_time"><Icon name="pause" /> Half time</button>
+                <button onClick={() => setPicking('full_time')} disabled={busy} className={`${big} border`} style={line} data-tap="full_time"><Icon name="flag" /> Full time</button>
+                <button onClick={() => setPicking('yellow')} disabled={busy} className="rounded-lg border px-2 py-1.5 text-xs" style={line}><CardIcon colour="yellow" /> Card</button>
+                <button onClick={() => setPicking('note')} disabled={busy} className="rounded-lg border px-2 py-1.5 text-xs" style={line}><Icon name="megaphone" /> A word</button>
               </>
             )}
           </div>
@@ -277,7 +278,7 @@ export function LiveScore({ eventId }: { eventId: string }) {
                 <h3 className="display text-lg leading-tight">{score ? `${score.ours} – ${score.theirs}` : 'Full time'}{live.opponent ? ` v ${live.opponent}` : ''}</h3>
                 <p className="mt-1 text-sm text-ink-2">{live.in_competition ? 'Posts full time to the chat. The official score goes on the match sheet.' : 'Posts full time to the chat, writes the result on the game and the goals into the stats.'}</p>
                 <div className="mt-4 flex gap-2">
-                  <button onClick={() => tap('full_time')} disabled={busy} className="flex-1 rounded-lg px-3 py-2 text-sm font-semibold text-brand-ink disabled:opacity-50" style={{ background: 'var(--brand)' }} data-confirm-full-time>🏁 Full time</button>
+                  <button onClick={() => tap('full_time')} disabled={busy} className="flex-1 rounded-lg px-3 py-2 text-sm font-semibold text-brand-ink disabled:opacity-50" style={{ background: 'var(--brand)' }} data-confirm-full-time><Icon name="flag" /> Full time</button>
                   <button onClick={() => setPicking(null)} className="rounded-lg border px-3 py-2 text-sm" style={line}>Not yet</button>
                 </div>
               </>
@@ -309,14 +310,14 @@ export function LiveScore({ eventId }: { eventId: string }) {
                 )}
                 {picking === 'yellow' && (
                   <div className="mt-3 flex gap-2 text-xs">
-                    <button onClick={() => tap('yellow', { p_player: scorer || undefined })} disabled={busy} className="flex-1 rounded-lg border px-3 py-2" style={line}>🟨 Yellow</button>
-                    <button onClick={() => tap('red', { p_player: scorer || undefined })} disabled={busy} className="flex-1 rounded-lg border px-3 py-2" style={line}>🟥 Red</button>
+                    <button onClick={() => tap('yellow', { p_player: scorer || undefined })} disabled={busy} className="flex-1 rounded-lg border px-3 py-2" style={line}><CardIcon colour="yellow" /> Yellow</button>
+                    <button onClick={() => tap('red', { p_player: scorer || undefined })} disabled={busy} className="flex-1 rounded-lg border px-3 py-2" style={line}><CardIcon colour="red" /> Red</button>
                   </div>
                 )}
                 {picking === 'goal' && (
                   <div className="mt-4 flex gap-2">
                     <button onClick={() => tap('goal_for', { p_player: scorer || undefined, p_assist: assist || undefined })} disabled={busy} className="flex-1 rounded-lg px-3 py-2 text-sm font-semibold text-brand-ink disabled:opacity-50" style={{ background: 'var(--brand)' }} data-confirm-goal>
-                      ⚽ Goal{scorer ? ` — ${first(live.players.find((p) => p.id === scorer)!)}` : ''}
+                      <Icon name="ball" /> Goal{scorer ? ` — ${first(live.players.find((p) => p.id === scorer)!)}` : ''}
                     </button>
                     <button onClick={() => setPicking(null)} className="rounded-lg border px-3 py-2 text-sm" style={line}>Cancel</button>
                   </div>

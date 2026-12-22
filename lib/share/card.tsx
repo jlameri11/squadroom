@@ -78,7 +78,7 @@ export async function logoDataUri(url: string | null | undefined): Promise<strin
 }
 
 /** A hex that Satori will accept, whatever the club typed. */
-export function safeColour(value: string | null | undefined, fallback = '#202842'): string {
+export function safeColour(value: string | null | undefined, fallback = '#0B0B0C'): string {
   const v = (value ?? '').trim()
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? v : fallback
 }
