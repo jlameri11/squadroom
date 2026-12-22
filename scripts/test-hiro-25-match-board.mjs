@@ -30,7 +30,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { signInBoth } from './_auth.mjs'
 import { resolveBaseUrl } from './_base-url.mjs'
-import { lendCoachPro } from './_coach-pro.mjs'
+import { lendCoachPro, holdOff } from './_coach-pro.mjs'
 import { DEMO_ACADEMY, DEMO_LEAGUE } from './_orgs.mjs'
 import { derive } from '../lib/match-board/derive.ts'
 
@@ -73,6 +73,8 @@ const setSwitch = async (a, f, on) => {
   if (on) await admin.from('academy_extras').upsert({ academy_id: a, feature: f }, { onConflict: 'academy_id,feature', ignoreDuplicates: true })
   else await admin.from('academy_extras').delete().eq('academy_id', a).eq('feature', f)
 }
+// The result's safety check (0462) and the stand-down (0465) are other suites' business: held off here.
+const gatesBack = await holdOff(admin, DEMO_ACADEMY, ['safety_gates', 'concussion_standdown'])
 let takeBackPro = null
 const tidy = async () => {
   const { data: comps } = await admin.from('competitions').select('id').like('name', `${COMP} %`)
@@ -94,6 +96,7 @@ const restore = async () => {
   await tidy()
   if (takeBackPro) await takeBackPro()
   for (const [a, f] of KEYS) await setSwitch(a, f, hadKey[`${a}:${f}`])
+  await gatesBack()
   if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 }
 await tidy()

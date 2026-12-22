@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ShareCard } from '@/components/share-card'
+import { SafetyCheckSheet, needsSafetyCheck } from '@/components/safety-check'
 
 export type EventResult = {
   ours: number
@@ -58,6 +59,16 @@ export function Result({
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // hiro 28: the database refuses a first result until the game's safety check is answered (0462).
+  const [checking, setChecking] = useState(false)
+  const [again, setAgain] = useState(0)
+
+  useEffect(() => {
+    // A score the whistle left waiting becomes the result when the check is answered elsewhere on the page.
+    const on = (e: Event) => { if ((e as CustomEvent).detail === eventId) setAgain((n) => n + 1) }
+    window.addEventListener('squadroom:result', on)
+    return () => window.removeEventListener('squadroom:result', on)
+  }, [eventId])
 
   useEffect(() => {
     let live = true
@@ -76,7 +87,7 @@ export function Result({
     return () => {
       live = false
     }
-  }, [eventId])
+  }, [eventId, again])
 
   async function save(clear = false) {
     setBusy(true)
@@ -97,6 +108,7 @@ export function Result({
           }
     )
     setBusy(false)
+    if (error && needsSafetyCheck(error.message)) return setChecking(true)
     if (error) return setError(error.message)
     const { data } = await createClient().rpc('event_result', { p_event: eventId })
     setResult((data?.[0] ?? null) as EventResult | null)
@@ -106,6 +118,14 @@ export function Result({
       setTheirs('')
       setNote('')
     }
+  }
+
+  const closeCheck = () => setChecking(false)
+  // The check is answered: the result that was waiting on it is saved now.
+  const checked = () => {
+    setChecking(false)
+    window.dispatchEvent(new CustomEvent('squadroom:safety-check', { detail: eventId }))
+    void save()
   }
 
   // Still loading, or a game that has not been played and has no result to
@@ -132,6 +152,7 @@ export function Result({
     return isCoach ? (
       <section className="mt-4">
         <span className="eyebrow">Result</span>
+        {checking && <SafetyCheckSheet eventId={eventId} onDone={checked} onClose={closeCheck} />}
         {editing ? (
           <Form
             {...{ ours, setOurs, theirs, setTheirs, note, setNote, opponent, busy, error }}
@@ -143,6 +164,7 @@ export function Result({
             onClick={() => setEditing(true)}
             className="mt-1 w-full rounded-xl border px-4 py-2.5 text-sm font-semibold"
             style={{ borderColor: 'var(--line)', color: 'var(--brand-text)' }}
+            data-add-score
           >
             Add the score
           </button>
@@ -244,7 +266,7 @@ function Form({
   const ok = ours !== '' && theirs !== ''
 
   return (
-    <div className="mt-1 rounded-xl border p-3" style={{ borderColor: 'var(--line)' }}>
+    <div className="mt-1 rounded-xl border p-3" style={{ borderColor: 'var(--line)' }} data-result-form>
       <div className="flex items-end gap-2">
         <Box label="Us" value={ours} onChange={setOurs} />
         <span className="pb-2.5 text-lg text-ink-3">–</span>
@@ -271,6 +293,7 @@ function Form({
           disabled={!ok || busy}
           className="flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold text-brand-ink disabled:opacity-50"
           style={{ background: 'var(--brand)' }}
+          data-result-save
         >
           {busy ? 'Saving…' : 'Save the result'}
         </button>

@@ -64,6 +64,16 @@ export function describe(e: Entry): string {
     case 'coach_pro.resumed': return `Coach Pro for ${who} kept`
     case 'coach_pro.past_due': return `Coach Pro for ${who}: payment failed`
     case 'coach_pro.cancelled': return `Coach Pro ended for ${who}`
+    // 0462: a game's safety check, as counts.
+    case 'result.safety_check': {
+      const n = (k: string) => (typeof d[k] === 'number' ? (d[k] as number) : 0)
+      const bits = [n('head_knocks') ? `${n('head_knocks')} head ${n('head_knocks') === 1 ? 'knock' : 'knocks'} reported` : 'no head knocks reported',
+        n('cards') ? `${n('cards')} ${n('cards') === 1 ? 'card' : 'cards'}` : null,
+        n('suspensions') ? `${n('suspensions')} ${n('suspensions') === 1 ? 'suspension' : 'suspensions'} recorded` : null,
+        n('served') ? `${n('served')} counted down` : null].filter(Boolean)
+      return `Safety check for ${who}: ${bits.join(', ')}`
+    }
+    case 'result.suspension_lifted': return `A club suspension lifted in ${who}`
     default:
       if (e.action.startsWith('payment.')) return `Payment ${e.action.slice(8)}, ${dollars(d.amount_cents)}`
       if (e.action.startsWith('refund.')) return `Refund ${e.action.slice(7)}, ${dollars(d.amount_cents)}`
