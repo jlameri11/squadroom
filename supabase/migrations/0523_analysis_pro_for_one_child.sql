@@ -141,7 +141,7 @@ create policy child_analysis_pro_server_only on public.child_analysis_pro
 
 create table if not exists public.child_analysis_pro_history (
   id             bigserial primary key,
-  entitlement_id uuid,
+  entitlement_id uuid references public.child_analysis_pro(id) on delete cascade,
   at             timestamptz not null default now(),
   actor_id       uuid references public.profiles(id) on delete set null,
   action         text not null,
@@ -600,24 +600,8 @@ grant execute on function public.analysis_pro_intent(text, uuid, text, text) to 
 
 -- ============================================================ the writers
 
--- 'analysis_pro' joins the kinds a notification may be (additively, as 0520 did).
-do $$
-declare
-  v_def text;
-  v_kinds text[];
-begin
-  select pg_get_constraintdef(c.oid) into v_def from pg_constraint c
-   where c.conrelid = 'public.notification_queue'::regclass and c.conname = 'notification_queue_kind_check';
-  if v_def is null then
-    return;
-  end if;
-  select array_agg(distinct m[1]) into v_kinds from regexp_matches(v_def, '''([a-z0-9_]+)''', 'g') m;
-  if not ('analysis_pro' = any (v_kinds)) then
-    v_kinds := v_kinds || array['analysis_pro'];
-    alter table public.notification_queue drop constraint notification_queue_kind_check;
-    execute format('alter table public.notification_queue add constraint notification_queue_kind_check check (kind = any (%L::text[]))', v_kinds);
-  end if;
-end $$;
+-- 'analysis_pro' joins the kinds a notification may be (additively: 0520's helper).
+select app_private.allow_notification_kind('analysis_pro');
 
 -- A message to the buyer about their subscription. It NEVER names the child:
 -- it is pushed. The organisation it is filed under is one the buyer belongs

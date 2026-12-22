@@ -293,3 +293,124 @@ Up to ten; these six tell it, in this order:
 Use the demo club. **No real child's name or photo in any screenshot**; the
 seeded families are made up, and a share card names no child in any case.
 Dark and light are both fine; pick one and keep to it.
+
+---
+
+## 8. In-app purchases: Analysis Pro (added 22 Dec 2026, Agent 3; 0523)
+
+Analysis Pro for one child is the only thing a parent can buy. In the iPhone
+app it **must** be an Apple In-App Purchase (guideline 3.1.1: no link out to
+the website to pay), in the Android app Google Play Billing; on the web it
+is Stripe. One purchase unlocks that child everywhere the family signs in.
+
+**What is built and what is not.** The server is built and tested with
+made-up receipts: Apple's signatures are verified offline to Apple Root CA -
+G3, App Store Server Notifications V2 and Google's Real-time Developer
+Notifications are heard, "Restore purchases" works. **None of it has met a
+real Apple or Google receipt** — there is no Apple Developer approval, no
+Play Console account and no Android project in the repo. The phone's half
+is a thin adapter (`lib/adapters/purchases.ts`) waiting for a plugin; until
+it is installed the apps say "Buying in the app is not ready yet" and never
+link to the website's checkout.
+
+### 8a. Why there are "child slots"
+
+A shop lets one account hold **one** active subscription to a product, and
+Apple one per *subscription group*. A parent with three children therefore
+needs three products. So the products are numbered slots, not children: the
+server gives each purchase the lowest slot that account is not using and
+remembers which child it was for (the purchase "intent", carried as Apple's
+`appAccountToken` / Google's obfuscated account id). Four slots; a fifth
+child is bought on the website.
+
+**Family Sharing: OFF** for every product. Analysis Pro is per child in
+Squadroom, not per Apple family; the server refuses a family-shared copy.
+
+### 8b. App Store Connect — create these
+
+App → Monetization → **Subscriptions**. Four subscription groups, two
+products each. Type: **auto-renewable subscription**.
+
+| Subscription group | Product ID | Duration | Reference name |
+|---|---|---|---|
+| `Analysis Pro – Child 1` | `analysis_pro.child1.monthly` | 1 month | Analysis Pro child 1 monthly |
+| | `analysis_pro.child1.season` | 1 year | Analysis Pro child 1 season |
+| `Analysis Pro – Child 2` | `analysis_pro.child2.monthly` | 1 month | … child 2 monthly |
+| | `analysis_pro.child2.season` | 1 year | … child 2 season |
+| `Analysis Pro – Child 3` | `analysis_pro.child3.monthly` | 1 month | … child 3 monthly |
+| | `analysis_pro.child3.season` | 1 year | … child 3 season |
+| `Analysis Pro – Child 4` | `analysis_pro.child4.monthly` | 1 month | … child 4 monthly |
+| | `analysis_pro.child4.season` | 1 year | … child 4 season |
+
+For each product:
+- **Price**: the same as `/platform/billing` → Analysis Pro for parents
+  (**PLACEHOLDERS today: A$6 a month, A$48 a season — Joey prices them**).
+  Australia only to begin with.
+- **Family Sharing**: off. **Introductory offer**: none.
+- **Display name**: "Analysis Pro (monthly)" / "Analysis Pro (season)".
+  **Description**: "Minutes, goals, timeline and your own game log for one
+  child." (The child is chosen in the app; do not name slots to customers.)
+- In each group, monthly and season are the two levels (season the higher),
+  so a parent can move between them.
+- A "season" is twelve months. If you want a football season (say nine
+  months), tell the builder: Apple has no nine-month duration, so it would
+  be a non-renewing subscription and a different build.
+
+Then, App Store Connect → the app → App Information → **App Store Server
+Notifications**: Production and Sandbox URL, **Version 2**:
+`https://squadroom-dev.netlify.app/api/analysis-pro/apple/notifications`
+
+Environment (Netlify, and `.env.local`; add the names to `scripts/deploy.mjs`'s
+allow-list, where they already are):
+- `APPLE_IAP_BUNDLE_ID` = the app's bundle id (the same as `APNS_BUNDLE_ID`).
+  **While it is unset every Apple route answers "Apple purchases are not set
+  up yet" and nothing is recorded.**
+- `APPLE_IAP_ALLOW_SANDBOX=1` only while testing with TestFlight or a
+  sandbox tester; remove it for the live site.
+
+No Apple API key is needed: purchases are verified by their own signatures.
+
+### 8c. Google Play Console — create these (when there is an Android app)
+
+Monetise → Products → **Subscriptions**. Four subscriptions, each with two
+**base plans** (auto-renewing):
+
+| Product ID | Base plan ID | Billing period |
+|---|---|---|
+| `analysis_pro_child1` … `analysis_pro_child4` | `monthly` | 1 month |
+| | `season` | 1 year |
+
+Prices as above. No offers. Then:
+1. Google Cloud → a **service account** with a JSON key; Play Console →
+   Users and permissions → invite it with "View financial data" and "Manage
+   orders and subscriptions".
+2. `GOOGLE_PLAY_PACKAGE_NAME` = the app's package name;
+   `GOOGLE_PLAY_SERVICE_ACCOUNT` = that JSON, base64 on one line.
+3. Real-time developer notifications: a Pub/Sub topic with a **push**
+   subscription to
+   `https://squadroom-dev.netlify.app/api/analysis-pro/google/rtdn?token=<a long random string>`
+   and that same string as `GOOGLE_PLAY_RTDN_TOKEN`. Play Console →
+   Monetisation setup → Real-time developer notifications → the topic.
+4. `GOOGLE_PLAY_ALLOW_TEST=1` only while testing with licence testers.
+
+### 8d. The phone's half (a builder's job, the day the Apple account exists)
+
+1. `npm i @capgo/native-purchases && npx cap sync ios` (and add
+   `StoreKit` if Xcode asks). List the hand edit in `native/README.md`.
+2. On a real device with a sandbox tester, check the three field names
+   marked CHECK in `lib/adapters/purchases.ts` against the plugin's README.
+3. Buy each plan for two children, restore on a second device, let one
+   lapse, refund one in App Store Connect: each should arrive on
+   `/analysis` as the server tests describe.
+
+### 8e. Review notes to add (paste under section 5's)
+
+> Analysis Pro is an optional auto-renewable subscription for ONE child,
+> bought by that child's parent. Everything else in the app is free to
+> families. It is offered on a child's own Analysis Pro screen as one line
+> and an Upgrade button, never as a pop-up. A parent with several children
+> subscribes once per child, which is why there are four subscription
+> groups ("child 1" to "child 4"); the app picks the group and remembers
+> which child it is for. If the child's club later buys the same features
+> for the whole team, the parent is told at once and shown how to cancel.
+> Restore purchases is on More → Analysis Pro.

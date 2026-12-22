@@ -76,6 +76,14 @@ export function PlatformBilling() {
     setSaid(error ? error.message : done)
     await load()
   }
+  async function analysisPro(patch: Record<string, unknown>, done: string) {
+    setBusy(true)
+    setSaid(null)
+    const { error } = await createClient().rpc('set_analysis_pro' as never, { p: patch } as never)
+    setBusy(false)
+    setSaid(error ? error.message : done)
+    await load()
+  }
   async function deal(org: Org, patch: Record<string, unknown>, done: string) {
     setBusy(true)
     setSaid(null)
@@ -102,6 +110,8 @@ export function PlatformBilling() {
     : filter === 'trials' ? o.standing.phase === 'trial'
     : ['unpaid', 'notice', 'read_only'].includes(o.standing.phase ?? ''))
   const ap = data.analysis_pro
+  const apLive = data.settings.analysis_pro_live === true
+  const apPilot = Object.keys((data.settings.analysis_pro_pilot as Record<string, unknown> | undefined) ?? {})
   const clubsMrr = ap.clubs.on_bill_mrr_cents + ap.clubs.alone.mrr_cents
 
   return (
@@ -160,6 +170,23 @@ export function PlatformBilling() {
               : 'None yet.'}
           </p>
         </div>
+      </div>
+
+      <h2 className="mt-7 text-xs font-semibold uppercase tracking-wide text-ink-2">Analysis Pro for parents</h2>
+      <div className="card mt-2 grid grid-cols-1 gap-4 p-4 text-sm sm:grid-cols-2 lg:grid-cols-3" data-platform-analysis-pro data-live={apLive ? '1' : '0'}>
+        <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 flex-1 basis-60">
+            <span className="font-semibold">{apLive ? 'On sale to every family.' : 'Not on sale.'}</span>{' '}
+            <span className="text-ink-2">{apLive ? 'A parent can buy it for a child whose team has no Coach Pro.' : `No family sees it${apPilot.length ? `, except in ${apPilot.length} pilot ${apPilot.length === 1 ? 'organisation' : 'organisations'}` : ''}. Pilot it on one club from that club’s Deal.`} Stripe is in TEST mode; the App Store and Google Play are not set up.</span>
+          </p>
+          <button type="button" className={apLive ? 'btn btn-quiet' : 'btn'} disabled={busy} data-analysis-pro-toggle
+            onClick={() => { if (window.confirm(apLive ? 'Take Analysis Pro off sale?' : 'Put Analysis Pro on sale to every family?')) void analysisPro({ live: !apLive }, apLive ? 'Analysis Pro is off sale.' : 'Analysis Pro is on sale.') }}>
+            {apLive ? 'Take off sale' : 'Put on sale'}
+          </button>
+        </div>
+        <Money label="Per child per month" cents={typeof data.settings.analysis_pro_month_cents === 'number' ? data.settings.analysis_pro_month_cents : null} flag={data.settings.analysis_pro_price_placeholder !== false} busy={busy} onSave={(c) => setting('analysis_pro_month_cents', c, 'Saved. New subscriptions use it.')} name="ap-month" />
+        <Money label="Per child per season (12 months)" cents={typeof data.settings.analysis_pro_season_cents === 'number' ? data.settings.analysis_pro_season_cents : null} flag={data.settings.analysis_pro_price_placeholder !== false} busy={busy} onSave={(c) => setting('analysis_pro_season_cents', c, 'Saved.')} name="ap-season" />
+        <p className="text-ink-2">The App Store and Google Play prices are set in their own consoles (docs/APP_STORE.md): keep them the same as these.</p>
       </div>
 
       <h2 className="mt-7 text-xs font-semibold uppercase tracking-wide text-ink-2">The plan</h2>
@@ -224,7 +251,8 @@ export function PlatformBilling() {
                 </span>
                 <button type="button" className="tap justify-self-end text-sm font-semibold underline" onClick={() => setEditing(editing === o.id ? null : o.id)} aria-expanded={editing === o.id} data-org-edit>Deal</button>
               </div>
-              {editing === o.id && <DealEditor org={o} busy={busy} onSave={deal} />}
+              {editing === o.id && <DealEditor org={o} busy={busy} onSave={deal} apPilot={apPilot.includes(o.id)}
+                onAnalysisPilot={(on) => analysisPro({ pilot: { academy: o.id, on } }, on ? `${o.name}: its families can buy Analysis Pro (a pilot).` : `${o.name}: out of the Analysis Pro pilot.`)} />}
             </li>
           )
         })}
@@ -277,7 +305,7 @@ function Text({ label, value, flag, busy, onSave, name, inputMode, shown }: { la
   )
 }
 
-function DealEditor({ org, busy, onSave }: { org: Org; busy: boolean; onSave: (org: Org, patch: Record<string, unknown>, done: string) => void }) {
+function DealEditor({ org, busy, onSave, apPilot, onAnalysisPilot }: { org: Org; busy: boolean; onSave: (org: Org, patch: Record<string, unknown>, done: string) => void; apPilot: boolean; onAnalysisPilot: (on: boolean) => void }) {
   const [price, setPrice] = useState(org.custom_team_price_cents !== null ? (org.custom_team_price_cents / 100).toFixed(2) : '')
   const [until, setUntil] = useState(org.trial_ends_at ? org.trial_ends_at.slice(0, 10) : '')
   const [reason, setReason] = useState(org.free_reason ?? '')
@@ -304,7 +332,10 @@ function DealEditor({ org, busy, onSave }: { org: Org; busy: boolean; onSave: (o
             onClick={() => onSave(org, { custom_team_price_cents: price.trim() === '' ? null : Math.round(Number(price) * 100) }, price.trim() === '' ? 'back on the plan’s price.' : `${money(Math.round(Number(price) * 100))} a team.`)}>Save</button>
         </span>
       </label>
-      <div className="sm:col-span-3" data-deal-pilot>
+      <div className="flex flex-wrap gap-2 sm:col-span-3" data-deal-pilot>
+        <button type="button" className="btn btn-quiet" disabled={busy} data-analysis-pilot={apPilot ? '1' : '0'} onClick={() => onAnalysisPilot(!apPilot)}>
+          {apPilot ? 'End the Analysis Pro pilot here' : 'Pilot Analysis Pro for this organisation’s families'}
+        </button>
         <button type="button" className="btn btn-quiet" disabled={busy} data-pilot={org.pilot ? '1' : '0'}
           onClick={() => onSave(org, { pilot: !org.pilot }, org.pilot ? 'out of the pilot.' : 'in the pilot: billing is on for this organisation alone, its free start from today.')}>
           {org.pilot ? 'Take out of the billing pilot' : 'Pilot billing on this organisation only'}

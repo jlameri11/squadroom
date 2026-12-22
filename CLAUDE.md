@@ -1304,3 +1304,50 @@ one and is meant to reach hundreds of academies.
   (`source = 'bill'`). `scripts/test-billing-rules.mjs`,
   `test-billing-club.mjs`; by hand `test-billing-local.mjs` (Joey's side,
   local database) and `test-billing-stripe.mjs` (Stripe test clocks).
+- **Analysis Pro for one child, and it is NOT ON SALE (Joey, 20 Dec 2026 and
+  the master brief, AGENT 3 b; 0523; `docs/ANALYSIS_PRO.md`).** Two ways to
+  have it: the club's (a team's Coach Pro: free to that team's families) and
+  the parent's (one child, monthly or per season, when the team has none).
+  **Ask ONE helper and nothing else: `app_private.analysis_pro_for(player)`**
+  = the team has Coach Pro OR the child has a live row in
+  `child_analysis_pro`, whichever shop it came from (`source`: stripe, apple,
+  google, comp — never asked by a reader, so web, iPhone and Android are one
+  entitlement). 0455's `board_readable(event, player)` asks it for one child
+  on that team (with no child named it is 0455's answer). What a family
+  reads (`child_analysis`, `child_game_timeline`) checks two things: is this
+  their child (`is_guardian_of`), and the helper — and names no other child.
+  **Nothing core is locked and nothing that was free was narrowed**: every
+  function and screen of it is new, and the paywall is `<AnalysisProLine>`
+  (`components/analysis-pro-line.tsx`): one calm line and Upgrade, in the
+  place the thing would be, never a sheet, dialog or overlay. A parent's
+  purchase is on Squadroom's own account (`app/api/analysis-pro/*`,
+  `lib/analysis-pro/*`; test keys only; cards only; no child's name sent to
+  a shop) and shares nothing with a club's fees. Which child a receipt is
+  for is the **intent** (`analysis_pro_intent` → `analysis_pro_intents`),
+  carried through the shop (Stripe's metadata, Apple's `appAccountToken`,
+  Google's obfuscated account id); an entitlement is written only by
+  `analysis_pro_record` (service role) from a subscription READ BACK from
+  Stripe, a signature verified offline to Apple's root
+  (`lib/analysis-pro/apple-verify.ts`; the message's own root is never
+  trusted) or Google's answer about a purchase token (only its SHA-256 is
+  kept). In the apps Upgrade is the shop's own purchase, never a link to the
+  website's checkout (`lib/adapters/purchases.ts`: an interface to a plugin
+  that is NOT installed — Apple and Google are built server-side and have
+  never met a real receipt). A shop holds one subscription a product, so the
+  store products are "child slots" 1–4 (`docs/APP_STORE.md` §8). **No double
+  paying**: a team getting Coach Pro (a trigger on `team_coach_pro`) queues
+  each paying child's web subscription for a pro-rata refund and
+  cancellation (`billing_jobs` `end_analysis_pro`, `lib/analysis-pro/jobs.ts`,
+  `proRataRefund`: the unused seconds, rounded down) and tells a store buyer
+  how to cancel; the messages say "your child", never a name (they are
+  pushed). A family's own game log (`family_children`, `family_games`,
+  `family_game_events`; typed or live on the match board's `derive()`) is
+  for a child at any club or none, holds no club's data and is read by that
+  account alone. On sale = `analysis_pro_live`, or a club's families in
+  `analysis_pro_pilot` (Joey's, on `/platform/billing`; a suite uses
+  `scripts/_analysis-pro.mjs` and never puts it on sale); More's row rides
+  on the `analysis_pro` MARKER in `academy_extras` (as billing's does). A
+  new kind of notification is added with
+  `app_private.allow_notification_kind('x')` (0520), never by re-typing the
+  list. `scripts/test-analysis-pro-rules.mjs`, `test-analysis-pro.mjs`; by
+  hand `test-analysis-pro-stripe.mjs`.

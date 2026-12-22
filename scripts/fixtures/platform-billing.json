@@ -1,37 +1,260 @@
 {
   "live": false,
   "settings": {
-    "billing_live": false, "billing_team_price_cents": 500, "billing_team_price_year_cents": 5000, "billing_price_placeholder": true,
-    "billing_trial_days": 30, "billing_gst_bps": 1000, "billing_legal_name": "Squadroom (legal name to come)", "billing_abn": "",
-    "billing_identity_placeholder": true, "coach_pro_price_cents": 1000, "coach_pro_price_placeholder": true
+    "billing_live": false,
+    "billing_team_price_cents": 500,
+    "billing_team_price_year_cents": 5000,
+    "billing_price_placeholder": true,
+    "billing_trial_days": 30,
+    "billing_gst_bps": 1000,
+    "billing_legal_name": "Squadroom (legal name to come)",
+    "billing_abn": "",
+    "billing_identity_placeholder": true,
+    "coach_pro_price_cents": 1000,
+    "coach_pro_price_placeholder": true,
+    "analysis_pro_live": false,
+    "analysis_pro_month_cents": 600,
+    "analysis_pro_season_cents": 4800,
+    "analysis_pro_price_placeholder": true,
+    "analysis_pro_pilot": {
+      "f0000000-0000-0000-0000-000000000001": "2026-12-22T00:00:00Z"
+    }
   },
   "organisations": [
-    { "id": "f0000000-0000-0000-0000-000000000001", "name": "Made-up Rovers FC", "slug": "made-up-rovers", "type": "club", "free": false, "free_flag": null, "free_reason": null, "pilot": true,
-      "custom_team_price_cents": null, "custom_note": null, "teams": 12, "team_price_cents": 500, "status": "active", "interval": "month", "period_end": "2027-01-19T00:00:00Z",
-      "cancel_at_period_end": false, "payment_method": "card", "standing": { "applies": true, "phase": "active" }, "trial_ends_at": "2026-12-01T00:00:00Z", "mrr_cents": 8000, "paid_cents": 16000, "owed_cents": 0 },
-    { "id": "f0000000-0000-0000-0000-000000000002", "name": "Made-up Harbour Academy", "slug": "made-up-harbour", "type": "academy", "free": false, "free_flag": null, "free_reason": null, "pilot": false,
-      "custom_team_price_cents": 300, "custom_note": "founding deal", "teams": 30, "team_price_cents": 300, "status": "active", "interval": "year", "period_end": "2027-11-02T00:00:00Z",
-      "cancel_at_period_end": false, "payment_method": "au_becs_debit", "standing": { "applies": true, "phase": "active" }, "trial_ends_at": "2026-11-02T00:00:00Z", "mrr_cents": 7500, "paid_cents": 90000, "owed_cents": 0 },
-    { "id": "f0000000-0000-0000-0000-000000000003", "name": "Made-up Northside Juniors", "slug": "made-up-northside", "type": "club", "free": false, "free_flag": null, "free_reason": null, "pilot": false,
-      "custom_team_price_cents": null, "custom_note": null, "teams": 8, "team_price_cents": 500, "status": "none", "interval": null, "period_end": null,
-      "cancel_at_period_end": false, "payment_method": null, "standing": { "applies": true, "phase": "trial" }, "trial_ends_at": "2027-01-02T00:00:00Z", "mrr_cents": 0, "paid_cents": 0, "owed_cents": 0 },
-    { "id": "f0000000-0000-0000-0000-000000000004", "name": "Made-up Valley United", "slug": "made-up-valley", "type": "club", "free": false, "free_flag": null, "free_reason": null, "pilot": false,
-      "custom_team_price_cents": null, "custom_note": null, "teams": 5, "team_price_cents": 500, "status": "past_due", "interval": "month", "period_end": "2026-12-01T00:00:00Z",
-      "cancel_at_period_end": false, "payment_method": "card", "standing": { "applies": true, "phase": "notice", "days": 25 }, "trial_ends_at": "2026-10-01T00:00:00Z", "mrr_cents": 0, "paid_cents": 5000, "owed_cents": 2500 },
-    { "id": "f0000000-0000-0000-0000-000000000005", "name": "Made-up Lakeside SC", "slug": "made-up-lakeside", "type": "club", "free": false, "free_flag": null, "free_reason": null, "pilot": false,
-      "custom_team_price_cents": null, "custom_note": null, "teams": 3, "team_price_cents": 500, "status": "none", "interval": null, "period_end": null,
-      "cancel_at_period_end": false, "payment_method": null, "standing": { "applies": true, "phase": "read_only", "days": 34 }, "trial_ends_at": "2026-11-18T00:00:00Z", "mrr_cents": 0, "paid_cents": 0, "owed_cents": 0 },
-    { "id": "f0000000-0000-0000-0000-000000000006", "name": "Made-up Premier League", "slug": "made-up-league", "type": "league", "free": true, "free_flag": null, "free_reason": null, "pilot": false,
-      "custom_team_price_cents": null, "custom_note": null, "teams": 0, "team_price_cents": 500, "status": "none", "interval": null, "period_end": null,
-      "cancel_at_period_end": false, "payment_method": null, "standing": { "applies": false, "phase": "free" }, "trial_ends_at": "2026-12-01T00:00:00Z", "mrr_cents": 0, "paid_cents": 0, "owed_cents": 0 },
-    { "id": "f0000000-0000-0000-0000-000000000007", "name": "Made-up Founders FC", "slug": "made-up-founders", "type": "club", "free": true, "free_flag": true, "free_reason": "first club on Squadroom", "pilot": false,
-      "custom_team_price_cents": null, "custom_note": null, "teams": 21, "team_price_cents": 500, "status": "none", "interval": null, "period_end": null,
-      "cancel_at_period_end": false, "payment_method": null, "standing": { "applies": false, "phase": "free" }, "trial_ends_at": "2026-12-01T00:00:00Z", "mrr_cents": 0, "paid_cents": 0, "owed_cents": 0 }
+    {
+      "id": "f0000000-0000-0000-0000-000000000001",
+      "name": "Made-up Rovers FC",
+      "slug": "made-up-rovers",
+      "type": "club",
+      "free": false,
+      "free_flag": null,
+      "free_reason": null,
+      "pilot": true,
+      "custom_team_price_cents": null,
+      "custom_note": null,
+      "teams": 12,
+      "team_price_cents": 500,
+      "status": "active",
+      "interval": "month",
+      "period_end": "2027-01-19T00:00:00Z",
+      "cancel_at_period_end": false,
+      "payment_method": "card",
+      "standing": {
+        "applies": true,
+        "phase": "active"
+      },
+      "trial_ends_at": "2026-12-01T00:00:00Z",
+      "mrr_cents": 8000,
+      "paid_cents": 16000,
+      "owed_cents": 0
+    },
+    {
+      "id": "f0000000-0000-0000-0000-000000000002",
+      "name": "Made-up Harbour Academy",
+      "slug": "made-up-harbour",
+      "type": "academy",
+      "free": false,
+      "free_flag": null,
+      "free_reason": null,
+      "pilot": false,
+      "custom_team_price_cents": 300,
+      "custom_note": "founding deal",
+      "teams": 30,
+      "team_price_cents": 300,
+      "status": "active",
+      "interval": "year",
+      "period_end": "2027-11-02T00:00:00Z",
+      "cancel_at_period_end": false,
+      "payment_method": "au_becs_debit",
+      "standing": {
+        "applies": true,
+        "phase": "active"
+      },
+      "trial_ends_at": "2026-11-02T00:00:00Z",
+      "mrr_cents": 7500,
+      "paid_cents": 90000,
+      "owed_cents": 0
+    },
+    {
+      "id": "f0000000-0000-0000-0000-000000000003",
+      "name": "Made-up Northside Juniors",
+      "slug": "made-up-northside",
+      "type": "club",
+      "free": false,
+      "free_flag": null,
+      "free_reason": null,
+      "pilot": false,
+      "custom_team_price_cents": null,
+      "custom_note": null,
+      "teams": 8,
+      "team_price_cents": 500,
+      "status": "none",
+      "interval": null,
+      "period_end": null,
+      "cancel_at_period_end": false,
+      "payment_method": null,
+      "standing": {
+        "applies": true,
+        "phase": "trial"
+      },
+      "trial_ends_at": "2027-01-02T00:00:00Z",
+      "mrr_cents": 0,
+      "paid_cents": 0,
+      "owed_cents": 0
+    },
+    {
+      "id": "f0000000-0000-0000-0000-000000000004",
+      "name": "Made-up Valley United",
+      "slug": "made-up-valley",
+      "type": "club",
+      "free": false,
+      "free_flag": null,
+      "free_reason": null,
+      "pilot": false,
+      "custom_team_price_cents": null,
+      "custom_note": null,
+      "teams": 5,
+      "team_price_cents": 500,
+      "status": "past_due",
+      "interval": "month",
+      "period_end": "2026-12-01T00:00:00Z",
+      "cancel_at_period_end": false,
+      "payment_method": "card",
+      "standing": {
+        "applies": true,
+        "phase": "notice",
+        "days": 25
+      },
+      "trial_ends_at": "2026-10-01T00:00:00Z",
+      "mrr_cents": 0,
+      "paid_cents": 5000,
+      "owed_cents": 2500
+    },
+    {
+      "id": "f0000000-0000-0000-0000-000000000005",
+      "name": "Made-up Lakeside SC",
+      "slug": "made-up-lakeside",
+      "type": "club",
+      "free": false,
+      "free_flag": null,
+      "free_reason": null,
+      "pilot": false,
+      "custom_team_price_cents": null,
+      "custom_note": null,
+      "teams": 3,
+      "team_price_cents": 500,
+      "status": "none",
+      "interval": null,
+      "period_end": null,
+      "cancel_at_period_end": false,
+      "payment_method": null,
+      "standing": {
+        "applies": true,
+        "phase": "read_only",
+        "days": 34
+      },
+      "trial_ends_at": "2026-11-18T00:00:00Z",
+      "mrr_cents": 0,
+      "paid_cents": 0,
+      "owed_cents": 0
+    },
+    {
+      "id": "f0000000-0000-0000-0000-000000000006",
+      "name": "Made-up Premier League",
+      "slug": "made-up-league",
+      "type": "league",
+      "free": true,
+      "free_flag": null,
+      "free_reason": null,
+      "pilot": false,
+      "custom_team_price_cents": null,
+      "custom_note": null,
+      "teams": 0,
+      "team_price_cents": 500,
+      "status": "none",
+      "interval": null,
+      "period_end": null,
+      "cancel_at_period_end": false,
+      "payment_method": null,
+      "standing": {
+        "applies": false,
+        "phase": "free"
+      },
+      "trial_ends_at": "2026-12-01T00:00:00Z",
+      "mrr_cents": 0,
+      "paid_cents": 0,
+      "owed_cents": 0
+    },
+    {
+      "id": "f0000000-0000-0000-0000-000000000007",
+      "name": "Made-up Founders FC",
+      "slug": "made-up-founders",
+      "type": "club",
+      "free": true,
+      "free_flag": true,
+      "free_reason": "first club on Squadroom",
+      "pilot": false,
+      "custom_team_price_cents": null,
+      "custom_note": null,
+      "teams": 21,
+      "team_price_cents": 500,
+      "status": "none",
+      "interval": null,
+      "period_end": null,
+      "cancel_at_period_end": false,
+      "payment_method": null,
+      "standing": {
+        "applies": false,
+        "phase": "free"
+      },
+      "trial_ends_at": "2026-12-01T00:00:00Z",
+      "mrr_cents": 0,
+      "paid_cents": 0,
+      "owed_cents": 0
+    }
   ],
-  "totals": { "mrr_cents": 17500, "paid_cents": 111000, "paid_30d_cents": 14000, "owed_cents": 2500, "paying": 2, "trials": 1, "trials_ending_14d": 1, "overdue": 2, "read_only": 1 },
+  "totals": {
+    "mrr_cents": 17500,
+    "paid_cents": 111000,
+    "paid_30d_cents": 14000,
+    "owed_cents": 2500,
+    "paying": 2,
+    "trials": 1,
+    "trials_ending_14d": 1,
+    "overdue": 2,
+    "read_only": 1
+  },
   "analysis_pro": {
-    "clubs": { "on_bill_mrr_cents": 2000, "alone": { "teams": 1, "mrr_cents": 1000 }, "comped_teams": 2 },
-    "parents": { "web": { "mrr_cents": 2400, "subscribers": 4 }, "apple": { "mrr_cents": 3000, "subscribers": 5 }, "google": { "mrr_cents": 600, "subscribers": 1 }, "comp": 1, "mrr_cents": 6000 },
-    "store_fees": { "apple_cents": 450, "google_cents": 90, "apple_bps": 1500, "google_bps": 1500, "placeholder": true }
+    "clubs": {
+      "on_bill_mrr_cents": 2000,
+      "alone": {
+        "teams": 1,
+        "mrr_cents": 1000
+      },
+      "comped_teams": 2
+    },
+    "parents": {
+      "web": {
+        "mrr_cents": 2400,
+        "subscribers": 4
+      },
+      "apple": {
+        "mrr_cents": 3000,
+        "subscribers": 5
+      },
+      "google": {
+        "mrr_cents": 600,
+        "subscribers": 1
+      },
+      "comp": 1,
+      "mrr_cents": 6000
+    },
+    "store_fees": {
+      "apple_cents": 450,
+      "google_cents": 90,
+      "apple_bps": 1500,
+      "google_bps": 1500,
+      "placeholder": true
+    }
   }
 }

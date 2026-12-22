@@ -974,26 +974,49 @@ grant execute on function public.billing_invoice_record(uuid, jsonb) to service_
 
 -- ============================================================== reminders
 
--- 'billing' joins the kinds a notification may be, without rewriting the
--- list: whatever kinds are allowed when this runs stay allowed (other
--- builders add theirs in their own migrations, in any order).
-do $$
+-- A new kind of notification, added WITHOUT rewriting the list: whatever
+-- kinds are allowed when this runs stay allowed (other builders add theirs in
+-- their own migrations, in any order). Reads the constraint as Postgres
+-- prints it, in either shape it can take, and refuses to guess if it cannot.
+-- A later migration that needs a kind calls this instead of re-typing the list.
+create or replace function app_private.allow_notification_kind(p_kind text)
+returns void
+language plpgsql volatile set search_path = public as $fn$
 declare
   v_def text;
   v_kinds text[];
+  v_lit text;
 begin
+  if p_kind !~ '^[a-z][a-z0-9_]{1,40}$' then
+    raise exception 'not a kind' using errcode = '22023';
+  end if;
   select pg_get_constraintdef(c.oid) into v_def from pg_constraint c
    where c.conrelid = 'public.notification_queue'::regclass and c.conname = 'notification_queue_kind_check';
   if v_def is null then
     return;
   end if;
-  select array_agg(distinct m[1]) into v_kinds from regexp_matches(v_def, '''([a-z0-9_]+)''', 'g') m;
-  if not ('billing' = any (v_kinds)) then
-    v_kinds := v_kinds || array['billing'];
-    alter table public.notification_queue drop constraint notification_queue_kind_check;
-    execute format('alter table public.notification_queue add constraint notification_queue_kind_check check (kind = any (%L::text[]))', v_kinds);
+  select array_agg(distinct m[1]) into v_kinds from regexp_matches(v_def, '''([a-z0-9_]+)''::text', 'g') m;
+  if v_kinds is null then
+    v_lit := substring(v_def from '''(\{[^}]*\})''');
+    if v_lit is not null then
+      v_kinds := v_lit::text[];
+    end if;
   end if;
-end $$;
+  if v_kinds is null or array_length(v_kinds, 1) < 5 then
+    raise exception 'could not read the kinds a notification may be: %', left(v_def, 120);
+  end if;
+  if p_kind = any (v_kinds) then
+    return;
+  end if;
+  v_kinds := v_kinds || p_kind;
+  alter table public.notification_queue drop constraint notification_queue_kind_check;
+  execute 'alter table public.notification_queue add constraint notification_queue_kind_check check (kind = any (array['
+          || (select string_agg(quote_literal(k), ', ' order by k) from unnest(v_kinds) k) || ']::text[]))';
+end;
+$fn$;
+revoke execute on function app_private.allow_notification_kind(text) from public, anon, authenticated;
+
+select app_private.allow_notification_kind('billing');
 
 -- Daily. For every billed club that owes: the reminder for where it stands
 -- (day 1, 7, 14), the seven days' notice (from day 23), the word that set-up
