@@ -32,6 +32,8 @@ export type FeatureKey =
   // the team's Coach Pro (lib/coach-pro.ts, components/coach-pro-lock.tsx). Listed in PRO_FEATURES below.
   | 'match_board' | 'lineup_planner' | 'safety_gates' | 'concussion_standdown' | 'playbook' | 'idp'
   | 'fitness_testing' | 'training_load' | 'career_record' | 'coach_dashboard'
+  // Agent 1, club admin (hiro items 10–13, 15, 16, 36): each key is added here with its item.
+  | 'kit_orders' | 'xero_export' | 'compliance' | 'rollover_wizard' | 'squad_view' | 'season_analysis' | 'club_site'
 
 export const FEATURES: { key: FeatureKey; label: string; what: string; builtYet?: false }[] = [
   { key: 'registrations_csv', label: 'Registrations spreadsheet', what: 'Download the registrations as a CSV with a column per question — the whole club or one program. For the staff and the Registrar.' },
@@ -124,6 +126,20 @@ export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club
   { key: 'training_load', label: 'Training load', what: 'Effort after sessions, with warnings.', for: 'club', pro: true },
   { key: 'career_record', label: 'Career record', what: 'Minutes and goals across seasons.', for: 'club', pro: true },
   { key: 'coach_dashboard', label: 'Coach dashboard', what: 'Attendance, testing and plans together.', for: 'club', pro: true },
+  // hiro item 10 (0367–0368): kit chosen where a family registers, paid with the fee, and the supplier's file.
+  { key: 'kit_orders', label: 'Kit ordering', what: 'Sizes chosen at registration, paid with the fee.', for: 'club' },
+  // hiro item 11 (0370): the Treasurer's files in Xero's import templates, and the casual-staff pay record.
+  { key: 'xero_export', label: 'Xero export', what: 'Payments, fees and pay as Xero import files.' },
+  // hiro item 12 (0373): the committee's one view of Working With Children Checks and coaching certificates. The Checks screen itself is never behind a switch.
+  { key: 'compliance', label: 'Compliance dashboard', what: 'Every check and certificate, with reminders.', for: 'club' },
+  // hiro item 13 (0376): the new season proposed, the exceptions first, one confirm and an undo.
+  { key: 'rollover_wizard', label: 'Rollover wizard', what: 'Next season’s teams on one screen, one confirm.', for: 'club' },
+  // hiro item 15 (0382): every squad on one screen.
+  { key: 'squad_view', label: 'Squad-wide view', what: 'Every squad’s games, roster and attendance together.', for: 'club' },
+  // hiro item 16 (0385): the season in numbers for the committee, with a summary in words made by rule.
+  { key: 'season_analysis', label: 'Season analysis', what: 'Attendance, results and the finals outlook per squad.', for: 'club' },
+  // hiro item 36 (0486–0487): the club's public website on /{slug} and its own domain.
+  { key: 'club_site', label: 'Club website', what: 'Your site: live scores, fixtures, ladders, news.', for: 'club' },
 ]
 
 /** The features Coach Pro unlocks, in the order the Coach Pro screen lists them (read from EXTRAS' `pro` flag). */

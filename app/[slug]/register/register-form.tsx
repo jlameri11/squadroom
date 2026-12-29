@@ -12,6 +12,8 @@ import { cardFeeCents } from '@/lib/stripe/card-fee'
 import { prepareImage } from '@/lib/adapters/images'
 import { PlayFootballFirst, usePlayfootballDone } from '@/components/playfootball-first'
 import { ConductSign, depositSplit, type ConductDoc } from '@/components/conduct-sign'
+import { KitPicker } from '@/components/kit-picker'
+import { kitCents, kitMissing, type KitChoice } from '@/lib/kit'
 
 type Program = PublicProgram
 
@@ -178,6 +180,32 @@ export function RegisterForm({ slug }: { slug: string }) {
   const [akOpen, setAkOpen] = useState(false)
   const [akNumber, setAkNumber] = useState('')
   const [akName, setAkName] = useState('')
+  // The pay-now figure is the SERVER's (a percentage deposit after a voucher
+  // is its sum, not this screen's): asked with `quote`, which writes nothing.
+  type PayQuote = { kit_cents?: number; parts: { requestId: string; net_cents: number; charge_cents: number; deposit: boolean }[]; amount_cents: number; card_fee_cents: number; total_cents: number }
+  const [quoteOne, setQuoteOne] = useState<PayQuote | null>(null)
+  const [quoteAll, setQuoteAll] = useState<PayQuote | null>(null)
+  const hasVoucher = akNumber.trim().length > 0
+  const sentId = sent?.requestId ?? null
+  const sentSecret = sent?.secret ?? null
+  const sentCovered = sent?.covered === true
+  const othersKey = familyList.filter((e) => e.requestId !== sentId && !e.covered).map((e) => `${e.requestId}:${e.secret}`).join(',')
+  useEffect(() => {
+    if (!sentId || !sentSecret || sentCovered || paid) return
+    let live = true
+    const ask = async (payload: object) => {
+      const res = await fetch('/api/register/pay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload, quote: true }) }).catch(() => null)
+      const body = res && res.ok ? await res.json().catch(() => null) : null
+      return body?.quote ? (body as PayQuote) : null
+    }
+    void ask({ requestId: sentId, secret: sentSecret, voucher: hasVoucher ? { number: '0000000000' } : undefined }).then((q) => live && setQuoteOne(q))
+    const rest = othersKey ? othersKey.split(',').map((k) => ({ requestId: k.split(':')[0], secret: k.split(':')[1] })) : []
+    if (rest.length > 0) void ask({ requests: [{ requestId: sentId, secret: sentSecret }, ...rest] }).then((q) => live && setQuoteAll(q))
+    else queueMicrotask(() => live && setQuoteAll(null))
+    return () => {
+      live = false
+    }
+  }, [sentId, sentSecret, sentCovered, paid, hasVoucher, othersKey])
   useEffect(() => {
     try {
       if (new URLSearchParams(window.location.search).get('paid') === '1') queueMicrotask(() => setPaid(true))
@@ -213,6 +241,8 @@ export function RegisterForm({ slug }: { slug: string }) {
   const [emergencyRelation, setEmergencyRelation] = useState('')
   const [shirtSize, setShirtSize] = useState('')
   const [shortsSize, setShortsSize] = useState('')
+  // 0367: the kit chosen for this child, where the program's families order it with the fee.
+  const [kitChoice, setKitChoice] = useState<KitChoice[]>([])
   const [childFifa, setChildFifa] = useState('')
   const [childGender, setChildGender] = useState('')
   const [answers, setAnswers] = useState<Record<string, string>>({})
@@ -443,15 +473,18 @@ export function RegisterForm({ slug }: { slug: string }) {
     // 0270: what the tap will charge — the fee less a voucher, plus the card
     // fee where the club passes it on (the route works the real figure out).
     // 0365: where the fee carries a deposit, the tap charges the deposit — part of the one total.
-    const payNowNet = Math.max(0, (sentProgram?.amount_cents ?? 0) - (akNumber.trim() ? 5000 : 0))
-    const payNowDeposit = sentProgram?.deposit_cents && sentProgram.deposit_cents < payNowNet ? sentProgram.deposit_cents : 0
-    const payNowCharge = payNowDeposit || payNowNet
-    const payNowFee = data.academy.card_fee_passthrough ? cardFeeCents(payNowCharge) : 0
+    // The server's figure once it has answered (`quote`); this screen's own sum only until then.
+    const q1 = quoteOne?.parts.length === 1 && quoteOne.parts[0].requestId === sent.requestId ? quoteOne : null
+    const payNowNet = q1 ? q1.parts[0].net_cents : Math.max(0, (sentProgram?.amount_cents ?? 0) - (akNumber.trim() ? 5000 : 0))
+    const payNowDeposit = q1 ? (q1.parts[0].deposit ? q1.parts[0].charge_cents : 0) : sentProgram?.deposit_cents && sentProgram.deposit_cents < payNowNet ? sentProgram.deposit_cents : 0
+    const payNowCharge = q1 ? q1.amount_cents : payNowDeposit || payNowNet
+    const payNowFee = q1 ? q1.card_fee_cents : data.academy.card_fee_passthrough ? cardFeeCents(payNowCharge) : 0
     // The brief's "all into one checkout": the other pay-now registrations
     // sent from this phone, paid together with this one.
     const others = familyList.filter((e) => e.requestId !== sent.requestId && !e.covered && data.programs.find((p) => p.id === e.programId)?.pay_timing === 'now')
-    const allCharge = payNowCharge + others.reduce((n, e) => n + (data.programs.find((p) => p.id === e.programId)?.amount_cents ?? 0), 0)
-    const allFee = data.academy.card_fee_passthrough ? cardFeeCents(allCharge) : 0
+    const qAll = quoteAll && quoteAll.parts.length === others.length + 1 ? quoteAll : null
+    const allCharge = qAll ? qAll.amount_cents : payNowCharge + others.reduce((n, e) => n + (data.programs.find((p) => p.id === e.programId)?.amount_cents ?? 0), 0)
+    const allFee = qAll ? qAll.card_fee_cents : data.academy.card_fee_passthrough ? cardFeeCents(allCharge) : 0
     // Cents on a button that charges a card, as the card above it has them.
     const dollars = fullMoney
     return (
@@ -510,7 +543,7 @@ export function RegisterForm({ slug }: { slug: string }) {
         {payNow && !paid && !sent.covered && (
           <div className="mt-4 rounded-xl border p-3.5" style={{ borderColor: 'var(--brand)' }} data-pay-now>
             <p className="text-sm">
-              <b>{sentProgram.name}</b>{sentProgram.fee_kind === 'extra' ? ' — a club extra, not the PlayFootball registration fee —' : ''} is paid on registration: <b>{fullMoney(sentProgram.amount_cents ?? 0)}</b>, refunded in full if the club cannot take the place.
+              <b>{sentProgram.name}</b>{sentProgram.fee_kind === 'extra' ? ' — a club extra, not the PlayFootball registration fee —' : ''} is paid on registration: <b>{fullMoney(q1 && !akNumber.trim() ? q1.parts[0].net_cents : (sentProgram.amount_cents ?? 0))}</b>{q1?.kit_cents ? <span data-pay-now-kit> (the fee and {fullMoney(q1.kit_cents)} of kit, one total)</span> : null}, refunded in full if the club cannot take the place.
               {payNowDeposit > 0 && (
                 <span className="mt-1 block" data-pay-now-deposit>
                   {depositSplit(payNowNet, payNowDeposit, sentProgram.balance_due_on)}.
@@ -553,7 +586,9 @@ export function RegisterForm({ slug }: { slug: string }) {
                     {akNumber.trim() && (
                       <p className="mt-2 text-xs" style={{ color: 'var(--yes)' }} data-ak-sum>
                         {(sentProgram.amount_cents ?? 0) > 5000
-                          ? `$50.00 comes off: you pay ${fullMoney((sentProgram.amount_cents ?? 0) - 5000)}.`
+                          ? payNowDeposit > 0
+                            ? `$50.00 comes off the total: ${fullMoney(payNowNet)} in all, ${fullMoney(payNowDeposit)} of it now.`
+                            : `$50.00 comes off: you pay ${fullMoney((sentProgram.amount_cents ?? 0) - 5000)}.`
                           : 'The voucher covers the fee — nothing to pay.'}
                       </p>
                     )}
@@ -586,6 +621,8 @@ export function RegisterForm({ slug }: { slug: string }) {
               className="mt-3 w-full rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-50"
               style={{ background: tint, color: ink }}
               data-pay-now-button
+              data-pay-figure={q1 ? 'server' : 'screen'}
+              data-pay-cents={payNowCharge + payNowFee}
             >
               {busy
                 ? 'Opening Stripe…'
@@ -678,12 +715,18 @@ export function RegisterForm({ slug }: { slug: string }) {
   const feeIsExtra = Boolean(program && (program.fee_kind === 'extra' || requiresPF))
   const ffaOk = /^\d{5,20}$/.test(childFfa.replace(/\s/g, ''))
   const step1Ok = Boolean((program || forRole) && childName.trim() && childDob) && (!needsWwcc || Boolean(wwccNumber.trim() && wwccExpiresOn)) && (!requiresPF || ffaOk)
+  // 0367: the kit this program offers (nothing for a role's registration, or a club without Kit ordering).
+  const kitItems = !forRole && program?.kit?.length ? program.kit : []
+  const kitPicked = kitChoice.filter((c) => c.size && kitItems.some((i) => i.id === c.item_id))
+  const kitOk = kitItems.length === 0 || kitMissing(kitItems, kitPicked) === null
+  const kitAdds = program?.amount_cents != null ? kitCents(kitItems, kitPicked) : 0
   const step2Ok =
     Boolean(me) &&
     Boolean(guardianName.trim()) &&
     EMAIL_SHAPE.test(guardianEmail.trim()) &&
     missing.length === 0 &&
     conductOk &&
+    kitOk &&
     unansweredQs.length === 0 &&
     (!data.academy.photo_required || Boolean(photo)) &&
     (!requiresPF || Boolean(claim?.has_emergency) || Boolean(emergencyName.trim() && emergencyPhone.trim()))
@@ -748,6 +791,8 @@ export function RegisterForm({ slug }: { slug: string }) {
         // 0364: the signed Code of Conduct — the version read and the typed name.
         conductDocumentId: conductDoc?.id,
         conductSignedName: conductDoc ? signedName.trim() : undefined,
+        // 0367: the kit, where this program's families order it — the database checks it against the club's list.
+        kit: kitItems.length > 0 ? kitPicked : undefined,
       }),
     })
     setBusy(false)
@@ -1241,6 +1286,12 @@ export function RegisterForm({ slug }: { slug: string }) {
                 </section>
               )}
 
+              {kitItems.length > 0 && (
+                <section className="mt-5" data-kit-order-step>
+                  <KitPicker items={kitItems} value={kitChoice} onChange={setKitChoice} childName={forSelf ? null : childName.split(' ')[0] || null} hasFee={program?.amount_cents != null} />
+                </section>
+              )}
+
               {conductDoc && (
                 <section className="mt-5">
                   <ConductSign doc={conductDoc} name={signedName} onName={setSignedName} />
@@ -1281,7 +1332,9 @@ export function RegisterForm({ slug }: { slug: string }) {
                         ? 'Sign the Code of Conduct'
                         : unansweredQs.length > 0
                           ? `Answer the ${unansweredQs.length === 1 ? 'required question' : `${unansweredQs.length} required questions`}`
-                          : 'Continue'}
+                          : !kitOk
+                            ? 'Choose the kit sizes'
+                            : 'Continue'}
                 </button>
               </div>
             </>
@@ -1362,11 +1415,18 @@ export function RegisterForm({ slug }: { slug: string }) {
                 <p className="mt-1.5 rounded-xl border p-3 text-sm" style={{ borderColor: 'var(--line)' }}>
                   {program?.amount_cents != null ? (
                     <>
-                      <b>{money(program.amount_cents)}</b>
+                      <b data-review-total={program.amount_cents + kitAdds}>{money(program.amount_cents + kitAdds)}</b>
+                      {kitAdds > 0 && (
+                        <span className="text-ink-2" data-review-kit>
+                          {' '}({money(program.amount_cents)} fee + {money(kitAdds)} kit — one total)
+                        </span>
+                      )}
                       {program?.payment_required ? ' — paid after the club accepts, in the app.' : ' — the club will tell you when it is due.'}
                       {program.deposit_cents ? (
                         <span className="mt-1 block" data-fee-deposit>
-                          {depositSplit(program.amount_cents, program.deposit_cents, program.balance_due_on)}. One total, paid in two parts.
+                          {kitAdds > 0
+                            ? 'A deposit holds the place and the rest follows; the exact split with your kit is shown before you pay.'
+                            : `${depositSplit(program.amount_cents, program.deposit_cents, program.balance_due_on)}. One total, paid in two parts.`}
                           {program.deposit_non_refundable ? ' The club says the deposit is non-refundable.' : ''}
                         </span>
                       ) : null}

@@ -11,6 +11,9 @@ import { createClient } from '@/lib/supabase/client'
 import { getOrg } from '@/lib/org'
 import { ConductSign } from '@/components/conduct-sign'
 import { useConduct } from '@/components/use-conduct'
+import { KitPicker } from '@/components/kit-picker'
+import { useKit } from '@/components/use-kit'
+import { kitMissing, type KitChoice } from '@/lib/kit'
 
 type Program = {
   id: string
@@ -25,6 +28,8 @@ type Program = {
   starts_on: string | null
   ends_on: string | null
   questions: Question[]
+  /** 0367: this program's families order kit with the fee (read only with the kit_orders switch). */
+  kit_order?: boolean
 }
 
 type Child = { id: string; full_name: string; dob: string | null; gender: string | null }
@@ -269,6 +274,11 @@ function Register({
   const [signedName, setSignedName] = useState('')
   const toSign = picked.filter((id) => conduct.needs(id))
   const conductDoc = toSign.length ? conduct.needs(toSign[0]) : null
+  // 0367: the kit, per child, where this program's families order it with the fee.
+  const { kit, save: saveKit } = useKit(academyId, program.id, null, program.kit_order === true)
+  const [kitChoice, setKitChoice] = useState<Record<string, KitChoice[]>>({})
+  const kitItems = kit?.items ?? []
+  const kitShort = kitItems.length > 0 && picked.some((id) => kitMissing(kitItems, kitChoice[id] ?? []) !== null)
 
   async function submit() {
     setBusy(true)
@@ -287,6 +297,17 @@ function Register({
       if (refused) {
         setBusy(false)
         return setError(refused)
+      }
+    }
+
+    // 0367: the kit next, for the same reason — and so its price is on the fee's total from the start.
+    if (kitItems.length > 0) {
+      for (const id of picked) {
+        const refused = await saveKit(id, kitChoice[id] ?? [])
+        if (refused) {
+          setBusy(false)
+          return setError(refused)
+        }
       }
     }
 
@@ -385,11 +406,24 @@ function Register({
             </p>
           )}
 
+          {kitItems.length > 0 &&
+            picked.map((id) => (
+              <KitPicker
+                key={id}
+                items={kitItems}
+                value={kitChoice[id] ?? []}
+                onChange={(next) => setKitChoice({ ...kitChoice, [id]: next })}
+                disabled={busy}
+                childName={eligibleChildren.find((c) => c.id === id)?.full_name.split(' ')[0] ?? null}
+                hasFee={kit?.has_fee !== false}
+              />
+            ))}
+
           {conductDoc && <ConductSign doc={conductDoc} name={signedName} onName={setSignedName} disabled={busy} />}
 
           <button
             onClick={submit}
-            disabled={busy || picked.length === 0 || missing.length > 0 || (Boolean(conductDoc) && signedName.trim().length < 2)}
+            disabled={busy || picked.length === 0 || missing.length > 0 || kitShort || (Boolean(conductDoc) && signedName.trim().length < 2)}
             className="rounded-xl px-4 py-3 font-semibold text-brand-ink disabled:opacity-50"
             style={{ background: 'var(--brand)' }}
           >

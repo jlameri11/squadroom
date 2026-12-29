@@ -788,6 +788,198 @@ one and is meant to reach hundreds of academies.
   made at once as before. PlayFootball first still holds: pending, and no
   deposit asked. The three tables are closed to every browser.
   `scripts/test-hiro-08-offers.mjs` (it refuses to run with a mail key set).
+- **Kit is chosen where a family registers and paid inside the fee's one
+  total (hiro item 10, 22 Dec 2026; 0367–0368; switch `kit_orders`;
+  `docs/KIT_ORDERS.md`).** The club's items are `kit_items`, a family's
+  choice `kit_order_lines` (the price AS CHOSEN; before a public
+  registration is approved the line belongs to the request, approval hands
+  it to the player by a trigger, a decline removes it), an order sent to the
+  supplier `kit_order_batches` — all three closed to every browser.
+  **Kit is never a second fee:** `app_private.kit_cents(fee, player)` is
+  added inside `quote_payment` (keys `fee_cents`, `kit_cents`, `kit`) and
+  `app_private.fee_base_cents`, so the checkout, deposit, instalments, card
+  fee, receipt, who-owes and reminders carry it unchanged; the three readers
+  that work an amount out themselves were re-made with it
+  (`my_payment_requests`, `payment_register`, `needs_you`) — **a new reader
+  of `payment_requests.amount_cents` for one child must add `kit_cents`, or
+  go through the quote.** The sibling discount is the fee's, never the
+  kit's; a voucher comes off the total. `kit_cents` does not ask the switch
+  (a club that removes the feature keeps the totals families chose), and a
+  line cannot change once any part of that fee is paid or clearing for the
+  child (`app_private.kit_locked`) or once it has gone to the supplier. A
+  priced item is offered only where the program has a fee
+  (`app_private.kit_offer`); a required item is enforced by triggers on
+  `registration_requests`, `program_registrations` and `offers` (the same
+  exemptions as the Code of Conduct: the club's server and staff adding
+  somebody else's child). **`public_programs` is now a wrapper**: 0366's
+  body lives on as `app_private.public_programs_0366` and the public
+  function adds each ticked program's `kit` — byte for byte the old answer
+  for a club without the switch; a later change to the public page's data
+  edits the inner function or replaces both. A size chosen is written to
+  `players.shirt_size` / `shorts_size` / `socks_size` when it is one of the
+  roster's own words (0123's enums). The supplier's file is
+  `SUPPLIER_COLUMNS` in `lib/kit.ts` (the export route and the screen both
+  read it); Libero Apparel's real layout is not known yet (NEEDS JOEY). The
+  pay-on-registration figure a family sees is the SERVER's
+  (`POST /api/register/pay` with `quote: true` writes nothing).
+  `scripts/test-hiro-10-kit-orders.mjs`; shared scaffolding for the
+  club-admin suites is `scripts/_hiro-suite.mjs`.
+- **The Treasurer's Xero files are three CSVs shaped in the app from one
+  database answer (hiro item 11, 22 Dec 2026; 0370; switch `xero_export`;
+  `docs/XERO_EXPORT.md`).** `xero_rows(club, from, to)` returns the money
+  of a date range as plain rows in three lists — `fees` (what was asked,
+  per child per fee, by the day the fee was raised; kit apart), `bank`
+  (payments by the day paid, a passed-on card fee as its own line, an
+  issued refund as a minus, a league's entry fees) and `bills` (a referee's
+  share of a run marked paid; a casual-staff record) — and `lib/xero.ts`
+  (`xeroFiles`, no imports) turns them into Xero's sales-invoices, bank
+  statement and bills templates with the club's mapping (`xero_settings`:
+  per KIND of money — `program:<kind>`, `team_fee`, `club_fee`, `kit`,
+  `card_fee`, `entry_fee`, `referee_pay`, `staff_pay` — an account code, a
+  tax type, a tracking option). The screen's preview and the download
+  route call the same function, and a file with unmapped money is refused
+  (409, naming the kind). **Nobody browsed to confirm Xero's templates:**
+  the column lists are as known to the builder, the screen says which
+  template each file follows and to try a small import first (NEEDS JOEY).
+  Dates are day first. A new kind of money is a row in `KNOWN` there and a
+  branch in `app_private.xero_fee_kind` or `xero_rows`. **Casual-staff pay
+  (`casual_staff_pay`) is a record, never a payment** — who, the day, hours
+  or sessions, a rate, the database's own sum, paid when; no bank details,
+  no payout (as for referees, parked 3 Nov 2026). Both tables are closed to
+  every browser; everything is the money role's
+  (`app_private.xero_gate`). A file names people exactly as
+  `finance_export` does: the paying adult as contact or payee, the player
+  only inside a description. `scripts/test-hiro-11-xero-export.mjs`.
+- **The compliance dashboard is a view over the checks, never a second
+  record of them (hiro item 12, 22 Dec 2026; 0373; switch `compliance`).**
+  Safeguarding is never behind a switch: `staff_clearances`,
+  `clearance_board`, `record_clearance`, the two crons and the Checks
+  screen are untouched, and test-rls 3731 fails if the board answers
+  differently with the switch on. The dashboard (`compliance_dashboard`,
+  `app/admin/compliance`) reads `app_private.compliance_people(club)` —
+  everyone with a staff hat, each team's coach, every `club_roles` holder —
+  and puts each in ONE state (`lib/compliance.ts`: barred, missing, expired,
+  unverified, expiring_30, expiring_60, current; an expired check is
+  expired whatever its outcome). **A reminder goes to the PERSON through
+  `notification_queue` with the crons' own two kinds** (`wwcc_expiring`,
+  `accreditation_expiring`, `payload.reminder = true`), so the kind CHECK
+  constraint — which several builders would otherwise each re-create — is
+  not touched; once a day a person and a subject at most, recorded in
+  `compliance_reminders` (closed to every browser). Nobody whose check is in
+  order is reminded, and a barred person is a conversation, not a
+  notification. A check's NUMBER is in `compliance_export` (what an
+  association asks for) and never in the dashboard's answer. Who: owners,
+  admins, the 'club' area, the Welfare officer
+  (`app_private.may_see_compliance`); a coach is not the committee.
+  `scripts/test-hiro-12-compliance.mjs` writes no clearance row.
+- **The rollover wizard proposes and records; `roll_over_season` is still
+  the one writer (hiro item 13, 22 Dec 2026; 0376; switch
+  `rollover_wizard`).** `rollover_wizard(club, from, to)` returns next
+  season's squads (each up an age group, `bump_squad_name`) and every child
+  with `to_key`, `flags` (playing_up, playing_down, unpaid,
+  no_playfootball, ageing_out) and a `reason` in words; a child's age group
+  in a season that is a year is `year − birth year`, and a season that is
+  not a year ("2026/27") guesses no ages. Children on no squad are
+  `unplaced`. The screen (`app/admin/rollover`) recounts the exceptions as
+  children are moved — "no team" and "too many" are worked out there, from
+  the plan as it stands. `confirm_rollover` takes `roll_over_season`'s own
+  plan plus `extra` ({player: squad key} for the unplaced), keeps a
+  snapshot in `season_rollovers` (closed to every browser), calls
+  `roll_over_season` unchanged and tells each adult ONCE (kind
+  `team_published`, no child named, `p_tell` false to keep it back).
+  **`undo_rollover` is allowed until an event of the new squads has
+  started, and only while nothing hangs on them that deleting would
+  destroy** — a registration on a new program, a fee, a competition entry,
+  a chat message (`app_private.rollover_blocked` says which, in a
+  sentence). It moves back only children still where the rollover put
+  them, re-activates the old squads, takes back the carried numbers, and
+  empties the new squads (their unstarted events, their members) before
+  deleting them — a squad is only ever deleted empty (0276's guard). A
+  suite never rolls the demo's own season: it makes tagged squads in a
+  season of their own. `scripts/test-hiro-13-rollover-wizard.mjs`.
+- **Every squad on one screen is one read, and a child's flags are counts
+  to anyone but an owner or admin (hiro item 15, 22 Dec 2026; 0382; switch
+  `squad_view`).** `squad_view(club)` gives a row a squad: the next match,
+  the roster with `gaps` (no_coach, no_manager, under_strength — Game
+  day's own rule, 4 a side to U7, 7 to U9, 9 to U11, 11 above), attendance
+  this calendar month in the club's timezone (present or late over the
+  marks actually made; `rate` null where nobody marked a register — never
+  a made-up number), and who cannot play: `suspensions` still active with
+  games left, and `player_concussions` not cleared. It opens to staff, the
+  'club' area and the 'teams' area; **`suspended_names` and
+  `stood_down_names` are null unless the caller is an owner or admin**, and
+  the screen (`app/admin/squads`) says so. A coach, a parent and the
+  Treasurer get nothing. No table; nothing existing was changed.
+  `scripts/test-hiro-15-squad-view.mjs`.
+- **The season analysis is numbers first, an outlook that is arithmetic,
+  and words made by rule (hiro item 16, 22 Dec 2026; 0385; switch
+  `season_analysis`).** `season_analysis(club, places)` returns a row a
+  squad — roster, games and sessions, attendance over the marks actually
+  made (`rate` null with none), results from the squad's own scores or the
+  league's final score for its entry (null where
+  `app_private.scores_shown` says the age group keeps none), and for each
+  entry in a competition that keeps a table `app_private.finals_outlook`:
+  **made** (fewer than N other teams can still reach its points),
+  **in_place**, **can** (with `needs_wins` to reach the last place's
+  CURRENT points), **cannot** (N teams already have more than its best
+  possible total), **missed** — never a probability, and level on points
+  counts as reachable (tie-breaks are not guessed). N is the number of
+  ladder positions the division's drawn finals are seeded from
+  (`fixtures.home_source` / `away_source` like `P:…`); with no finals drawn
+  it is `p_places` (default 4), `places_from: 'assumed'`, said on the
+  screen and changeable there. The answer holds squads and numbers only —
+  no child's or adult's name (test-rls 3851). **The summary in words is
+  `lib/season-summary.ts` (`seasonSummary`, `outlookWords`): by rule, no
+  imports, no API, always available.** "Rewrite with AI" is optional:
+  `POST /api/season-analysis/rewrite` reads the numbers through the
+  caller's own session, takes one of five a club a day from the DATABASE
+  (`season_ai_take`) before spending anything, sends `rewriteFacts` (squad
+  names and numbers) by raw fetch as `app/api/scan` does, and returns
+  nothing on a refusal or an error; the screen shows the button only when
+  `GET` says a key is set, and labels the answer "Written by AI". **No
+  suite calls the POST** (the browser run aborts it if anything tries), so
+  the model call is unproven until Joey taps it once.
+  `scripts/test-hiro-16-season-analysis.mjs`.
+- **A club's website is `/{slug}` with the switch on, and what a stranger
+  reads holds no person (hiro item 36, 22 Dec 2026; 0486–0487; switch
+  `club_site`; `docs/CLUB_SITE.md`).** `app/[slug]/page.tsx` asks
+  `public_club_site(slug)` first: null (no switch) and it renders the front
+  door exactly as before; otherwise `SiteHome`, and the sections are
+  `app/[slug]/{teams,fixtures,ladders,news,sponsors,about}` — server pages
+  with NO cookies (`site/load.ts`), `revalidate = 60`, a canonical address
+  and Open Graph tags from `siteMeta`. Six functions a stranger may call
+  (all in `anon_callable`): `public_club_site`, `public_club_fixtures`,
+  `public_club_ladders`, `public_club_news`, `public_club_by_domain`, and
+  0454's `public_club_live_today` (asked again at the league page's pace by
+  `site/site-live.tsx`). **They read no player, guardian, member or
+  profile**; only fixtures of PUBLISHED, managed competitions (never a
+  club's own training or friendlies), a score only where the division's
+  `scores_public`, and training TIMES only if the club ticked
+  `show_training`. Typed words go through `app_private.public_words`, which
+  refuses an email address or a phone number (the brief: never anyone's
+  contact details). A news picture lives in the public `club-news` bucket
+  (the club's own folder) and **cannot be published until staff vouch for
+  it** (`photo_ok_by` / `photo_ok_at`; a CHECK on `club_news` holds even
+  against a direct write); `publish_club_news(id, false)` takes a post down
+  and is never refused to the people who run the club. Who writes:
+  `app_private.may_edit_club_site` (staff and the 'club' area). **Own
+  domain:** `club_domains` (domain → club, `verified_at`); the club adds a
+  CNAME (or an A record for a bare domain) and presses Check —
+  `/api/club-site/domain-check` asks DNS and writes the verdict through the
+  service role (`squadroom-test-dns` cookie on localhost for suites); only a
+  verified domain of a club with the switch routes
+  (`public_club_by_domain`). `proxy.ts` now ALSO runs for every page request
+  on a host that is not Squadroom's own (a second matcher with `missing:
+  host`; own hosts still skip it) and follows `lib/club-domain.ts`
+  (`decideForClubDomain`: `/` and the sections rewrite to the club's pages,
+  Register and anything that needs an account redirect to Squadroom's own
+  address). **Netlify must be told by hand** — the alias is added in its
+  dashboard by Joey; the app never calls Netlify's API. A new top-level app
+  route still goes in `APP_ROOTS` (`news` was added); a new site section
+  goes in `CLUB_SITE_SECTIONS` (`lib/routes.ts`) and `CLUB_SITE_PATHS`
+  (`lib/club-domain.ts`). Public events: `public_club_site` carries
+  `events` when a `public.public_club_events(text)` exists, and Home draws
+  it. `scripts/test-hiro-36-club-site.mjs`.
 - **Coach Pro is a paid add-on per team, on its own code path, in Stripe
   TEST mode** (hiro "pro", 20 Dec 2026; 0450–0451; `docs/COACH_PRO.md`). The
   coaching and development features (`PRO_FEATURES` in `lib/features.ts`:

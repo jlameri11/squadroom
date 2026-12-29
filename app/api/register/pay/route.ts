@@ -27,7 +27,9 @@ type Item = { requestId: string; secret: string }
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
-  const { requestId, secret, voucher, requests } = (body ?? {}) as {
+  const { requestId, secret, voucher, requests, quote } = (body ?? {}) as {
+    /** Ask what the tap would charge, and write nothing (the screen prints this figure, never its own sum). */
+    quote?: boolean
     requestId?: string
     secret?: string
     /** 0264: an Active & Creative Kids voucher to take off before the charge (one registration at a time). */
@@ -68,20 +70,45 @@ export async function POST(request: Request) {
   const { data: fees } = feeIds.length ? await admin.from('payment_requests').select('id, title, amount_cents, currency, description').in('id', feeIds) : { data: [] }
   type Fee = NonNullable<typeof fees>[number]
   type Program = NonNullable<typeof programs>[number]
-  const priced: { req: (typeof rows)[number]; program: Program; fee: Fee }[] = []
+  const priced: { req: (typeof rows)[number]; program: Program; fee: Fee; kit: number }[] = []
   for (const req of rows) {
     const program = (programs ?? []).find((p) => p.id === req.program_id)
     const fee = program?.payment_request_id ? (fees ?? []).find((f) => f.id === program.payment_request_id) : undefined
     if (!program || program.pay_timing !== 'now' || !program.payment_required || !fee || fee.amount_cents <= 0) {
       return NextResponse.json({ error: `${req.child_name}'s program is paid once the club accepts the registration.` }, { status: 409 })
     }
-    priced.push({ req, program, fee })
+    // 0367: the kit chosen on the form joins the one total (0 where the club has no kit ordering).
+    const { data: kitCents } = await admin.rpc('kit_cents_for_registration' as never, { p_registration: req.id } as never)
+    priced.push({ req, program, fee, kit: Number(kitCents ?? 0) })
   }
   // Paid or paying already: one charge per registration.
   const { data: already } = await admin.from('payments').select('registration_request_id, status').in('registration_request_id', ids).in('status', ['paid', 'processing'])
   if ((already ?? []).length > 0) {
     const name = rows.find((r) => r.id === already![0].registration_request_id)?.child_name ?? 'This'
     return NextResponse.json({ error: `${name}'s registration is already paid.` }, { status: 409 })
+  }
+
+  // The figure before the tap: the same sums as below — the voucher off first,
+  // then the deposit the database works out on what is left, then the card fee
+  // on the whole — with nothing written and nothing asked of Stripe. A typed
+  // voucher is taken at its word here; the tap itself checks it.
+  if (quote) {
+    const quoted: { requestId: string; net_cents: number; charge_cents: number; deposit: boolean; kit_cents: number }[] = []
+    for (const { req, fee, kit } of priced) {
+      let off = 0
+      const { data: held } = await admin.from('vouchers').select('id').eq('registration_request_id', req.id).not('voucher_number', 'is', null).maybeSingle()
+      if (held) {
+        const { data: red } = await admin.from('voucher_redemptions').select('amount_cents').eq('voucher_id', held.id).maybeSingle()
+        off = red?.amount_cents ?? Math.min(5000, fee.amount_cents)
+      } else if (items.length === 1 && voucher?.number?.trim()) off = Math.min(5000, fee.amount_cents)
+      const net = Math.max(0, fee.amount_cents + kit - off)
+      const { data: dep } = await admin.rpc('deposit_cents_for' as never, { p_request: fee.id, p_net: net } as never)
+      const deposit = Number(dep ?? 0)
+      quoted.push({ requestId: req.id, net_cents: net, charge_cents: deposit > 0 ? deposit : net, deposit: deposit > 0, kit_cents: kit })
+    }
+    const amount = quoted.reduce((n, q) => n + q.charge_cents, 0)
+    const { data: qFee } = amount > 0 ? await admin.rpc('card_fee_cents', { p_academy: first.academy_id, p_amount: amount }) : { data: 0 }
+    return NextResponse.json({ quote: true, parts: quoted, kit_cents: quoted.reduce((n, q) => n + q.kit_cents, 0), amount_cents: amount, card_fee_cents: Number(qFee ?? 0), total_cents: amount + Number(qFee ?? 0) })
   }
 
   const { data: billing } = await admin.from('academy_billing').select('stripe_account_id, charges_enabled').eq('academy_id', first.academy_id).maybeSingle()
@@ -114,8 +141,8 @@ export async function POST(request: Request) {
 
   const { data: club } = await admin.from('academies').select('slug, active_kids_provider').eq('id', first.academy_id).single()
 
-  const parts: { req: (typeof rows)[number]; fee: Fee; program: Program; own: string; charge: number; off: number; deposit: boolean }[] = []
-  for (const { req, program, fee } of priced) {
+  const parts: { req: (typeof rows)[number]; fee: Fee; program: Program; own: string; charge: number; off: number; deposit: boolean; kit: number }[] = []
+  for (const { req, program, fee, kit } of priced) {
     // 0264: an Active & Creative Kids voucher, taken off before the charge.
     // One already on this registration (an earlier tap, a cancelled Checkout)
     // is kept; a new one needs the club to be a provider with the feature on
@@ -158,7 +185,7 @@ export async function POST(request: Request) {
     // member's Payments list as owing.
     const { data: own, error: ownErr } = await admin
       .from('payment_requests')
-      .insert({ academy_id: req.academy_id, title: `${fee.title} — ${req.child_name}`, description: 'Paid on registration, before the club decided.', amount_cents: fee.amount_cents, currency: fee.currency, per_player: false, created_by: profileId, archived_at: new Date().toISOString() })
+      .insert({ academy_id: req.academy_id, title: `${fee.title} — ${req.child_name}`, description: 'Paid on registration, before the club decided.', amount_cents: fee.amount_cents + kit, currency: fee.currency, per_player: false, created_by: profileId, archived_at: new Date().toISOString() })
       .select('id')
       .single()
     if (ownErr || !own) return NextResponse.json({ error: 'Could not record the fee to pay.' }, { status: 500 })
@@ -174,10 +201,10 @@ export async function POST(request: Request) {
     // 0365: a fee that carries a deposit charges the deposit now — part 1 of
     // the one total; the balance is owed on the same fee once the club has
     // accepted. The database works the figure out (0 without the switch).
-    const net = Math.max(0, fee.amount_cents - off)
+    const net = Math.max(0, fee.amount_cents + kit - off)
     const { data: dep } = await admin.rpc('deposit_cents_for' as never, { p_request: fee.id, p_net: net } as never)
     const deposit = Number(dep ?? 0)
-    parts.push({ req, fee, program, own: own.id, charge: deposit > 0 ? deposit : net, off, deposit: deposit > 0 })
+    parts.push({ req, fee, program, own: own.id, charge: deposit > 0 ? deposit : net, off, deposit: deposit > 0, kit })
   }
 
   const charged = parts.filter((p) => p.charge > 0)
@@ -204,7 +231,7 @@ export async function POST(request: Request) {
             unit_amount: p.charge,
             product_data: {
               name: `${p.fee.title} — ${p.req.child_name}${p.deposit ? ' — deposit' : ''}`,
-              description: (p.fee.description ?? `${p.program.name}: refunded in full if the club cannot take the registration.`) + (p.off ? ` ${money(p.off)} Active & Creative Kids voucher taken off.` : ''),
+              description: (p.fee.description ?? `${p.program.name}: refunded in full if the club cannot take the registration.`) + (p.off ? ` ${money(p.off)} Active & Creative Kids voucher taken off.` : '') + (p.kit ? ` Includes ${money(p.kit)} of kit.` : ''),
             },
           },
         })),

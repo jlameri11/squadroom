@@ -6,6 +6,8 @@ import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { createClient } from '@/lib/supabase/client'
 import { getOrg } from '@/lib/org'
 import { count } from '@/lib/plural'
+import { useFeatures } from '@/lib/features'
+import { KitItems, KitOrders } from './kit-orders'
 
 type Count = { garment: string; size: string; n: number }
 type Player = {
@@ -41,6 +43,15 @@ const GARMENTS = [
  * number of children nobody has asked yet.
  */
 export function KitScreen() {
+  // hiro item 10 (0367–0368): with Kit ordering added, the screen gains Orders and Items beside the sizes.
+  const org = getOrg()
+  const { on } = useFeatures(org)
+  const ordering = on('kit_orders') && Boolean(org)
+  const [tab, setTab] = useState<'orders' | 'items' | 'sizes'>('sizes')
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('tab')
+    queueMicrotask(() => setTab(asked === 'items' || asked === 'sizes' ? asked : ordering ? 'orders' : 'sizes'))
+  }, [ordering])
   const [data, setData] = useState<Data | null | undefined>(undefined)
   const [teams, setTeams] = useState<{ id: string; name: string }[]>([])
   const [team, setTeam] = useState<string>('')
@@ -67,12 +78,43 @@ export function KitScreen() {
     queueMicrotask(() => { void load() })
   }, [load])
 
+  const tabs = ordering ? (
+    <div className="flex gap-1.5 px-3.5 pt-3" role="tablist" aria-label="Kit" data-kit-tabs>
+      {([['orders', 'Orders'], ['items', 'Items'], ['sizes', 'Sizes']] as const).map(([key, label]) => (
+        <button
+          key={key}
+          role="tab"
+          aria-selected={tab === key}
+          onClick={() => setTab(key)}
+          className="min-w-fit flex-1 rounded-md border px-3 py-2 text-sm font-semibold"
+          style={tab === key ? { background: 'var(--brand)', color: 'var(--brand-ink)', borderColor: 'var(--brand)' } : { borderColor: 'var(--line)' }}
+          data-kit-tab={key}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  ) : null
+
+  if (ordering && tab !== 'sizes') {
+    return (
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
+        <AppBar title="Kit" back="/admin" />
+        <Screen>
+          {tabs}
+          {tab === 'orders' ? <KitOrders academyId={org as string} /> : <KitItems academyId={org as string} />}
+        </Screen>
+      </div>
+    )
+  }
+
   if (data === undefined) return <ScreenSkeleton />
   if (data === null) {
     return (
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         <AppBar title="Kit" back="/admin" />
         <Screen>
+          {tabs}
           <p className="p-6 text-center text-sm text-ink-2">
             Only a club owner or admin can see this.
           </p>
@@ -82,11 +124,11 @@ export function KitScreen() {
   }
 
   const unknown = data.missing.shirt + data.missing.shorts + data.missing.socks
-
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
       <AppBar title="Kit" meta={count(data.players.length, 'player')} back="/admin" />
       <Screen>
+        {tabs}
         <div className="px-3.5 pt-3">
           <select
             value={team}
