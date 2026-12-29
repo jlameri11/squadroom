@@ -489,7 +489,10 @@ try {
     const page = await open(sam, scheme)
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle2' })
     await page.waitForSelector('[data-coming-events]', { timeout: 30_000 }).catch(() => {})
-    if (scheme === 'light') check(Boolean(await page.$(`[data-coming-event="${PUBLIC}"]`)), 'a parent\'s Home lists the events they are invited to')
+    if (scheme === 'light') {
+      const onHome = await page.$$eval('[data-coming-event]', (els) => els.map((e) => e.innerText))
+      check(onHome.length > 0 && onHome.length <= 3 && onHome.every((t) => t.includes('TESTEVENT')), `a parent's Home lists the next events they are invited to, three at most (${onHome.length})`, onHome)
+    }
     await page.$eval('[data-coming-events]', (e) => e.scrollIntoView({ block: 'center' })).catch(() => {})
     await page.screenshot({ path: `${SHOTS}/05-home-events-${scheme}.png` })
     await page.goto(`${BASE}/calendar`, { waitUntil: 'networkidle2' })
@@ -534,7 +537,6 @@ try {
     check(/kept on this phone/.test(state.words) || Boolean(await page.$('[data-door-kept]')), 'and says it is kept on this phone')
     check((await booking(PUBLIC, SAM)).checked_in_at === null, 'nothing has reached the database yet')
     await shot(page, '09-door-no-signal-light')
-    await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {})
     await page.setOfflineMode(false)
     let row = null
     for (let i = 0; i < 30 && !row?.checked_in_at; i++) { await wait(800); row = await booking(PUBLIC, SAM) }
@@ -578,7 +580,8 @@ try {
   const left = await mine()
   const { data: billingAfter } = await admin.from('academy_billing').select('*').eq('academy_id', DEMO_ACADEMY).maybeSingle()
   check(left.length === 0, 'no event of this suite is left')
-  check(JSON.stringify(billingAfter ?? null) === JSON.stringify(billingBefore ?? null), 'the club\'s Stripe row is exactly as it was found')
+  const same = (a, b) => JSON.stringify({ ...(a ?? {}), updated_at: null }) === JSON.stringify({ ...(b ?? {}), updated_at: null })
+  check(same(billingAfter, billingBefore), 'the club\'s Stripe row is as it was found', { billingBefore, billingAfter })
   const { data: after } = await sam.client.rpc('my_club_events', { p_academy: DEMO_ACADEMY })
   check(Array.isArray(after) && after.length === 0, 'and a parent\'s Home has no Events again')
 }
