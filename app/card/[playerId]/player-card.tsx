@@ -8,6 +8,8 @@ import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { Development } from './development'
 import { SeasonStats } from './season-stats'
 import { ProSections } from './pro-sections'
+import { PlayerAttendance } from '@/components/team/attendance-reasons'
+import { PlayerPotm } from '@/components/team/squad-vote'
 
 type Card = {
   id: string
@@ -195,6 +197,9 @@ export function PlayerCard({ playerId }: { playerId: string }) {
 
       {/* X-02: the season — games, goals, assists, stars. */}
       <SeasonStats playerId={card.id} />
+      {/* hiro 20: the games they were Player of the Match, kept on the profile. hiro 18: their attendance, with why. */}
+      <WhenOn feature="potm_voting"><PlayerPotm playerId={card.id} /></WhenOn>
+      <WhenOn feature="attendance_reasons"><PlayerAttendance playerId={card.id} /></WhenOn>
 
       {/* G-05: notes, reports and clips — the family sees what is shared. */}
       <WhenOn feature="development"><Development playerId={card.id} /></WhenOn>

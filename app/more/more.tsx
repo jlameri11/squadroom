@@ -54,6 +54,8 @@ function extraRows(on: (k: FeatureKey) => boolean, league: boolean, competition:
     { feature: 'squad_view', key: 'squad_view', href: '/admin/squads', label: 'All squads', for: 'club' },
     { feature: 'season_analysis', key: 'season_analysis', href: '/admin/analysis', label: 'Season analysis', for: 'club' },
     { feature: 'club_site', key: 'club_site', href: '/admin/site', label: 'Club website', for: 'club' },
+    // hiro Part 2, item 19: alerts in the club's name.
+    { feature: 'branded_alerts', key: 'branded_alerts', href: '/admin/alerts', label: 'Club alerts', for: 'club' },
   ]
   return all.filter((r) => on(r.feature) && (!r.for || (r.for === 'league') === league))
 }

@@ -23,6 +23,10 @@ import { LineupNote, PlannerEntry } from './planner-entry'
 import { SafetyCheckCard } from '@/components/safety-check'
 import { EventPlan } from '@/components/playbook/event-plan'
 import { EventEffort } from '@/components/load/effort'
+import { AttendanceReasons } from '@/components/team/attendance-reasons'
+import { SquadVote } from '@/components/team/squad-vote'
+import { MatchKit } from '@/components/team/match-kit'
+import { EventOfficials, MyDutyHere } from '@/components/team/officials'
 import { GameHero } from './game-hero'
 import { EditOccurrence } from './edit-occurrence'
 import { FullLadder, MiniLadder, TeamForm } from './game-panels'
@@ -346,7 +350,21 @@ export function EventDetail({
   const endsAt = event.ends_at ? new Date(event.ends_at).getTime() : startedAt + 2 * 3600e3
   // eslint-disable-next-line react-hooks/purity -- the clock, read once per render, as the line below always has
   const nowMs = Date.now()
-  const register = isCoach && <Register eventId={event.id} started={startedAt <= nowMs} openNow={!cancelled && startedAt <= nowMs && nowMs <= endsAt + 3600e3} />
+  const register = isCoach && (
+    <>
+      <Register eventId={event.id} started={startedAt <= nowMs} openNow={!cancelled && startedAt <= nowMs && nowMs <= endsAt + 3600e3} />
+      {/* hiro 18: why somebody was not there, and the staff's tags — nothing unless the club added it. */}
+      {event.team_id && startedAt <= nowMs && <WhenOn feature="attendance_reasons"><AttendanceReasons eventId={event.id} /></WhenOn>}
+    </>
+  )
+  // hiro 23 / 24: the kit for this game, and its officials (team management; the rostered person sees their own duty).
+  const kit = !cancelled && isGame && event.team_id && <WhenOn feature="match_kit"><MatchKit eventId={event.id} teamId={event.team_id} /></WhenOn>
+  const officials = !cancelled && isGame && event.team_id && (
+    <WhenOn feature="official_duties">
+      <MyDutyHere eventId={event.id} academyId={event.academy_id} />
+      {isCoach && <EventOfficials eventId={event.id} />}
+    </WhenOn>
+  )
   // 0253: an incident or injury, reported from the ground by the squad's coach or manager.
   const incident = isCoach && !cancelled && <ReportIncident eventId={event.id} academyId={event.academy_id} teamId={event.team_id} />
 
@@ -470,6 +488,8 @@ export function EventDetail({
           {whosComing}
           {/* hiro 30: the plan shared before the game, where a parent looks before a game. */}
           {plan}
+          {kit}
+          {officials}
           {/* F-07: the coach's match-day list — what ticks itself and what to tick. */}
           {!cancelled && isCoach && event.type === 'match' && <MatchDayChecklist eventId={event.id} />}
           {details}
@@ -491,6 +511,8 @@ export function EventDetail({
         <div data-panel="sheet">
           {/* Who is playing, then what happened: the order of a match day.
               Renders nothing for a family until the coach publishes. */}
+          {/* hiro 23: the kit on the team sheet, a line. */}
+          {!cancelled && isGame && event.team_id && <WhenOn feature="match_kit"><MatchKit eventId={event.id} teamId={event.team_id} compact /></WhenOn>}
           {!cancelled && <Lineup eventId={event.id} canSee={isCoach} />}
           {/* hiro 27: what the coach chose to tell this family, privately. */}
           {!cancelled && !isCoach && event.team_id && <LineupNote eventId={event.id} teamId={event.team_id} orgId={event.academy_id} />}
@@ -501,6 +523,8 @@ export function EventDetail({
           {effort}
           {/* X-02 / X-03: who scored, who starred — after the whistle. */}
           {!cancelled && <EventStats eventId={event.id} />}
+          {/* hiro 20: the squad's vote for Player of the Match — players and parents. */}
+          {!cancelled && isGame && event.team_id && <WhenOn feature="potm_voting"><SquadVote eventId={event.id} /></WhenOn>}
           {/* Matchdays: the game video — a link or an upload, the squad's own. */}
           {!cancelled && <WhenOn feature="match_video"><MatchVideo eventId={event.id} /></WhenOn>}
           {/* M5: the game's photos — the squad's own, and any of them can take one down. */}
