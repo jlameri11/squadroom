@@ -66,6 +66,17 @@ Devices (watch, Android Auto): not built, on purpose.
 - **Every score from every ground, live, for anyone, with no account** (item 2). A league or tournament has one public page of today's games by ground; a grandparent opens the link and watches the scores change. hiro shows a club's own games to its own members.
 - **The coach's sideline board is the league's live score** (item 25). A goal tapped on a coach's match board is the same row the league's public page, a follower with no account and the squad's families read, so nobody types a score twice and nothing is counted twice. hiro's board feeds its own club's members. And it works with no signal: actions are kept on the phone and sent in order when it returns.
 
+## People and events (master brief, 22 Dec 2026, Agent 5)
+
+Not rows of hiro's feature list either. Merged and deployed 29 Dec 2026.
+
+| hiro has | Squadroom | Status | Where | Suite |
+|---|---|---|---|---|
+| Join by a code or by finding the club | Three ways in for somebody with no link: a link or six-character code, Find my club (only a club that chose to be listed), or just follow a team with no account | level | `/join/start` | `test-people-01-three-ways` |
+| Club events | A club or a league hosts an event: who is invited, a head count per adult, tickets paid to the club's own account, a waiting list that moves up by itself, a door list, a public link | **ahead** (a league invites every club; a public event needs no account) | More → Host an event, `/e/{id}` | `test-people-02-host-an-event` (a real ticket payment not yet made in Stripe test mode) |
+| Player accounts from 13 | A teenager's own login only with a parent's yes and the club's switch; no payments, medical record, phone numbers or private chats; ended by the parent or the club; adult rules from 18 by themselves | **built, off by default** (`player_accounts`; keep off in production until the under-16 question is answered) | My family, More → Player logins | `test-people-03-player-accounts` |
+| Player highlights | A trim of a game's video or a 60-second upload; the player, their parents and the squad's coaches see it; only a coach writes feedback; a report reaches the Welfare officer | level | `/highlights` | `test-people-04-player-highlights` |
+
 ## Money and sign-in (master brief, 22 Dec 2026, Agent 3)
 
 Not rows of hiro's feature list, so not counted in the table above.

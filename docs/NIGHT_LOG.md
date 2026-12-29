@@ -21,6 +21,29 @@ cancelled at Stripe.
 
 ---
 
+**What's new, 29 Dec 2026 (Tue), second deploy at about 4:10 pm, for Joey.**
+Four of the five agents' branches are merged, proven and live (all off until
+a club adds them, except the two that are core):
+- Club admin: kit chosen at registration inside the fee's one total, the
+  Treasurer's three Xero files, the compliance dashboard, the rollover
+  wizard with undo, every squad on one screen, the season analysis, and a
+  club's own website on `/{slug}`.
+- Coach Pro's other nine: the safety check before a result, concussion
+  stand-down to a date, the playbook, development plans, fitness testing,
+  training load, leaderboards (free), the career record and the coach
+  dashboard.
+- Money and sign-in: club billing (dormant), Analysis Pro for one child (not
+  on sale), passkeys, Apple and Google buttons (hidden until set up), and
+  "Email me a code instead" for everyone.
+- People and events (core): three ways in for someone with no link, and a
+  club or league hosting an event with tickets and a waiting list; behind
+  switches: player accounts from 13 and player highlights.
+- Still to merge: the new look with the coach and organiser dashboards (23
+  Dec designs, key numbers with trends). It goes last, with its own full run.
+- One thing to know: in the full run something took the lent switches away
+  part-way (17 suites said a feature was "switched off" and passed when run
+  again). Not the app; the cause in the runner is still to be found.
+
 **What's new, 29 Dec 2026 (Tue), for Joey.** Deployed at about 12:45 pm:
 clubs beside their leagues and tables; a public "every game today, by
 ground, live" page; Coach Pro (test mode) with the match board, time on
@@ -1483,6 +1506,7 @@ Exact steps are in NEEDS JOEY below.
 
 | Date | What | Outcome |
 |---|---|---|
+| 29 Dec 2026 (Tue), about 4:10 pm Sydney | **Four agent branches merged** at `2d7ef29`: club admin (hiro 10–13, 15, 16, 36; 0367–0385, 0486–0487), Coach Pro's features (hiro 21, 28–35; 0400, 0462–0484), money and sign-in (billing dormant, Analysis Pro not on sale, passkeys, Apple/Google hidden; 0520–0530), people and events (three ways in, host an event, player accounts 13+ off by default, highlights; 0560–0581), and 0582 (a refusal's advice restored). All behind switches except the three ways in and events, which are core. | Full suite: 226 suites, 7,065 assertions; 204 suites green in the run, the other 22 green on a second run (17 unchanged, 5 after fixes: one migration, four suite corrections). 380 migrations replay from empty; 385 database checks. Build and secret scan clean; `check-live` green; `check-real-nrifa` green. |
 | 29 Dec 2026 (Tue), about 12:45 pm Sydney | **Everything finished since 7 Dec** at `97b924a`: hiro 1 (clubs ↔ competitions, 0340–0341), hiro 2 (live today by ground, 0343), Coach Pro itself (0450–0451, test mode), the match board and time on field (hiro 25–26, 0453–0458), the line-up planner (hiro 27, 0459–0461), Code of Conduct and deposits (hiro 9, 0364–0366), trials to offers (hiro 8, 0361–0363), and the Club desk (0338, the first design: the left rail). Every one is off until a club adds it; the desk shows at 1024px and wider for the people who run a club or league | Full suite green on 22 Dec on this commit (197 suites in two halves, 160 then 37, all passing; a Supabase timeout cut the run twice; pay-now and stripe-e2e are by hand). Desk checks: the real Open-Meteo call, the desk as Treasurer, Secretary, Registrar, Welfare officer and President, the two-step wall at 1440, the production build and secret scan. `check-live` green; `check-real-nrifa` green. The tree did not change between the run and the deploy |
 | 7 Dec 2026 (Mon), about 12:20 pm Sydney | **Joey's four decisions of 7 Dec** at `410fab5`: the demo/real split (the app itself is unchanged by it; data and suites), /support, /privacy and /terms with a contact form (0336), Block a person in chat (0337), the push key reader for Apple, and 2 Dec's undeployed work (a club's invite by email, 0334; the native tap listener; Settings' two-step wording) | Full suite green first (187 suites, 4,772 assertions; rls re-run after an API error page). `check-live` green; /support, /privacy, /terms, /nrifa, /demo-academy and /c/demo-spring-gala answer 200 on the live site |
 | 2 Dec 2026 (Wed), about 11:15 am Sydney | **Five small fixes** (Joey, 2 Dec) at `744477f`: the division table on the squad page in the lean app and one line that opens on a parent's Home; More names its organisation first; a claim-founded club once asked for two-step stays asked (0333); Settings → Club reads "Not required yet" for an exempt club. Full suite before it: 184 suites, 4,684 assertions, all passing (second run; the first had two suites still expecting the old behaviour). `check-live` green. |
