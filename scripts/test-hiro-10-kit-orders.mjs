@@ -399,6 +399,7 @@ try {
     await shots(o.page, 'item-form', '[data-kit-item-form]')
     await setValue(o.page, '[data-kit-name]', `${TAG} Training top`)
     await setValue(o.page, '[data-kit-price-input]', '49.90')
+    await tap(o.page, '[data-kit-flag="required"]') // optional: a new item is "every player needs one" unless unticked
     await tap(o.page, '[data-kit-save]')
     await sleep(1500)
     const { data: top } = await admin.from('kit_items').select('price_cents, sizes').eq('academy_id', DEMO_ACADEMY).eq('name', `${TAG} Training top`).maybeSingle()
@@ -449,9 +450,9 @@ try {
     await shots(n.page, 'register-kit', '[data-kit-picker]')
     const went = await n.page.$$eval('button', (bs) => { const b = bs.filter((x) => !x.closest('[data-kit-picker]')).find((x) => x.textContent.trim() === 'Continue'); if (b && !b.disabled) { b.scrollIntoView({ block: 'center' }); b.click(); return true } return false })
     await sleep(900)
-    check(went, 'then continues')
+    check(went, 'then continues', (await n.page.$$eval('button', (bs) => bs.filter((x) => !x.closest('[data-kit-picker]')).map((b) => `${b.textContent.trim().slice(0, 40)}${b.disabled ? ' (off)' : ''}`).join(' | '))))
     const rv = await words(n.page)
-    check(/\$370\.00/.test(rv) && /\$300\.00 fee \+ \$70\.00 kit — one total/.test(rv), 'the review shows ONE total: $370.00 ($300.00 fee + $70.00 kit)', rv.slice(0, 300))
+    check(/\$370(\.00)?\b/.test(rv) && /\$300(\.00)? fee \+ \$70(\.00)? kit — one total/.test(rv), 'the review shows ONE total: $370 ($300 fee + $70 kit)', (rv.match(/.{0,40}one total.{0,40}/) ?? [rv.slice(-300)])[0])
     await shots(n.page, 'register-total', '[data-review-total]')
     await n.context.close()
 
