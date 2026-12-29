@@ -21,6 +21,30 @@ cancelled at Stripe.
 
 ---
 
+**What's new, 29 Dec 2026 (Tue), for Joey.** Deployed at about 12:45 pm:
+clubs beside their leagues and tables; a public "every game today, by
+ground, live" page; Coach Pro (test mode) with the match board, time on
+field and the private line-up planner; the Code of Conduct signed by name
+and a deposit on a fee; trials to offers by link; and the Club desk at
+1024px and wider. All of it is off until a club adds it. Written on the five
+agents' branches and waiting to be proven on the shared database and merged
+one at a time: club admin (kit, Xero, compliance, rollover, squad view,
+season analysis, the club website), Coach Pro's other nine features, club
+billing with Analysis Pro and Google/Apple sign-in, the new look and the
+white-menu dashboards, and the three ways in, hosting an event, player
+accounts 13+ and highlights. `docs/MASTER_BRIEF.md` is the brief and plan.
+
+**Session log.** 22 Dec 2026 (Tue) 11:00 am to 7:00 pm, then 29 Dec from
+12:35 pm — the master brief's Step 0. The builders were stopped by the usage
+limit several times and resumed where they were. The full suite was cut
+short twice by a Supabase timeout (the first time it left every feature
+lent, on the real NRIFA club too; put back at once, and the runner now
+returns them whatever ends a run and never lends to a real club). The suite
+finished green at 7:00 pm on 22 Dec; the session then sat stopped until 29
+Dec, when the deploy was made from the same commit.
+
+---
+
 **Session log.** 20 Dec 2026 (Sun), from 7:00 pm Sydney, still running —
 **the hiro brief, the Club desk and Analysis Pro (Joey, 20 Dec).** The brief,
 the order, a switch key and migration numbers per item and the ledger are in
@@ -1459,6 +1483,7 @@ Exact steps are in NEEDS JOEY below.
 
 | Date | What | Outcome |
 |---|---|---|
+| 29 Dec 2026 (Tue), about 12:45 pm Sydney | **Everything finished since 7 Dec** at `97b924a`: hiro 1 (clubs ↔ competitions, 0340–0341), hiro 2 (live today by ground, 0343), Coach Pro itself (0450–0451, test mode), the match board and time on field (hiro 25–26, 0453–0458), the line-up planner (hiro 27, 0459–0461), Code of Conduct and deposits (hiro 9, 0364–0366), trials to offers (hiro 8, 0361–0363), and the Club desk (0338, the first design: the left rail). Every one is off until a club adds it; the desk shows at 1024px and wider for the people who run a club or league | Full suite green on 22 Dec on this commit (197 suites in two halves, 160 then 37, all passing; a Supabase timeout cut the run twice; pay-now and stripe-e2e are by hand). Desk checks: the real Open-Meteo call, the desk as Treasurer, Secretary, Registrar, Welfare officer and President, the two-step wall at 1440, the production build and secret scan. `check-live` green; `check-real-nrifa` green. The tree did not change between the run and the deploy |
 | 7 Dec 2026 (Mon), about 12:20 pm Sydney | **Joey's four decisions of 7 Dec** at `410fab5`: the demo/real split (the app itself is unchanged by it; data and suites), /support, /privacy and /terms with a contact form (0336), Block a person in chat (0337), the push key reader for Apple, and 2 Dec's undeployed work (a club's invite by email, 0334; the native tap listener; Settings' two-step wording) | Full suite green first (187 suites, 4,772 assertions; rls re-run after an API error page). `check-live` green; /support, /privacy, /terms, /nrifa, /demo-academy and /c/demo-spring-gala answer 200 on the live site |
 | 2 Dec 2026 (Wed), about 11:15 am Sydney | **Five small fixes** (Joey, 2 Dec) at `744477f`: the division table on the squad page in the lean app and one line that opens on a parent's Home; More names its organisation first; a claim-founded club once asked for two-step stays asked (0333); Settings → Club reads "Not required yet" for an exempt club. Full suite before it: 184 suites, 4,684 assertions, all passing (second run; the first had two suites still expecting the old behaviour). `check-live` green. |
 | 2 Dec 2026 (Wed), about 1:25 am Sydney | **The lean app, on for everyone** (Joey, 1 Dec: "Lean app ON for everyone now… deploy"): the simplicity rebuild of 30 Nov (four tabs, three-block Home, More, Add features, the tournament wizard, team links, claims, one-tap scores) plus 1 Dec's decisions — one list of features in the database (0321), two-step not switched off by a direct write (0322), the claimed-club two-step exemption (0324), follower pushes with no account (0327–0328), the wizard reordered with nothing public before Publish, youngest first and the nightly sweep (0330–0332), and the routes the lean app had lost (role requests, the two-step reminder, a coach's registrations and Programs, a committee seat's money) | **DEPLOYED** — `npm run deploy:prod` at `ef8d4a9`. Full suite first: 184 suites, 4,668 assertions, all passing (third run; the two before had test faults only). `check-live` green: Home, sign-in, probe, the match centre, the stylesheet, the President's Home at 375px (the lean Home, 421 characters). |

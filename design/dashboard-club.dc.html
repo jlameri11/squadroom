@@ -29,6 +29,9 @@ a{color:#0B0B0C}a:hover{color:#13233F}
 .ev.g{background:#fff;color:#0B0B0C}
 .ring{width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto}
 .ring span{width:64px;height:64px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font:700 20px 'Barlow Condensed',sans-serif}
+.kpi{background:#fff;border:1px solid #E6E3DC;border-radius:4px;padding:16px 18px;min-width:0}
+.kpi .v{font:700 40px/1 'Barlow Condensed',sans-serif;margin-top:8px}
+.up{font:600 12px Inter,sans-serif;color:#166534}.dn{font:600 12px Inter,sans-serif;color:#B91C1C}
 </style>
 </helmet>
 <div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: Inter, system-ui, sans-serif; color: #0B0B0C; background: #FAFAF8">
@@ -77,6 +80,12 @@ a{color:#0B0B0C}a:hover{color:#13233F}
 </div>
 </section>
 
+<div style="padding: 26px 32px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
+<div class="kpi"><div class="lbl">Active players</div><div class="v">312</div><div class="up">▲ 8 this month</div></div>
+<div class="kpi"><div class="lbl">Answered this week</div><div class="v">82%</div><div class="up">▲ 5 pts on last week</div></div>
+<div class="kpi"><div class="lbl">Fees collected</div><div class="v">$41,240</div><div class="up">▲ 12% on last month</div></div>
+<div class="kpi"><div class="lbl">Training attendance</div><div class="v">86%</div><div class="dn">▼ 3 pts on last week</div></div>
+</div>
 <div style="padding: 26px 32px 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start">
 <section class="col" aria-label="To do">
 <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="bc" style="margin: 0; font-size: 30px">To do</h2><span class="lbl">Clears as you go</span></div>
