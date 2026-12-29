@@ -1634,6 +1634,8 @@ begin
     v_teen uuid; r130 text; r131 text; r132 text; r133 text;
   begin
     begin
+      -- 0570: a player's login also needs the club's switch, which no club has by default. Lent for 130–133, inside the rollback.
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'player_accounts') on conflict do nothing;
       -- 130. An under-13 cannot have a login, by invitation or by linking.
       perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
       execute 'set local role authenticated';
@@ -1688,7 +1690,8 @@ begin
       execute 'reset role';
       select count(*) into v_total from public.players where id = v_teen and profile_id = OUTSIDER;
       select count(*) into foreign_rows from public.team_members where team_id = U12 and profile_id = OUTSIDER and role = 'player';
-      r131 := case when n = 0 and b and b2 and v_total = 1 and foreign_rows = 1 then 'PASS'
+      -- 0570: approved, a teenager is a member on their squad — and is NOT written into players.profile_id (an adult's link).
+      r131 := case when n = 0 and b and b2 and v_total = 0 and foreign_rows = 1 then 'PASS'
                    else 'FAIL (member before '||n||', link refused '||b||', squad refused '||b2||', linked after '||v_total||', in squad after '||foreign_rows||')' end;
 
       raise exception 'rls-probe-rollback';
@@ -7510,16 +7513,16 @@ begin
   begin
     -- 5600 ------------------------------------------------------------
     begin
-      select slug into v_slug from public.academies where id = ACAD_A;
+      select slug, left(name, 4) into v_slug, v_tok from public.academies where id = ACAD_A;  -- read before the role switch: a stranger cannot read the club
       delete from public.academy_extras where academy_id = ACAD_A and feature = 'find_a_club';
       perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
       execute 'set local role authenticated';
-      v_ok := jsonb_array_length(public.clubs_to_join(v_slug)) = 0;
+      v_ok := jsonb_array_length(public.clubs_to_join(v_tok)) = 0;
       begin perform public.ask_to_join(v_slug); exception when others then v_refused := v_refused + 1; end;
       execute 'reset role';
       insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'find_a_club') on conflict do nothing;
       execute 'set local role authenticated';
-      v_ok := v_ok and jsonb_array_length(public.clubs_to_join(left((select name from public.academies where id = ACAD_A), 4))) >= 1;
+      v_ok := v_ok and jsonb_array_length(public.clubs_to_join(v_tok)) >= 1;
       v_j := public.ask_to_join(v_slug, '[]'::jsonb, 'rls probe');
       select count(*) into v_n from public.join_requests where academy_id = ACAD_A;  -- an asker reads no request of this club through the table
       begin insert into public.academy_members (academy_id, profile_id, role) values (ACAD_A, OUTSIDER, 'parent'); exception when others then v_refused := v_refused + 1; end;
