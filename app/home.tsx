@@ -176,7 +176,7 @@ function FullHome() {
 
   if (!data) return <ScreenSkeleton />
   if (!data.academy) {
-    if (typeof window !== 'undefined') window.location.replace('/start')
+    if (typeof window !== 'undefined') window.location.replace('/join/start')
     return <ScreenSkeleton />
   }
 

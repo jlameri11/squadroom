@@ -14,6 +14,9 @@ import { CoachHome } from './coach-home'
 import { OrganiserHome } from './organiser-home'
 import { OwnerHome } from './owner-home'
 import { ParentHome } from './parent-home'
+import { ComingEvents } from '@/components/events/coming-events'
+import { TeenHome, type PlayerHome } from './teen-home'
+import { HighlightsToReview } from '@/components/highlights/to-review'
 import type { SimpleHomeData } from './types'
 
 const HAT_WORD: Record<string, string> = { parent: 'Parent', player: 'Player', coach: 'Coach', owner: 'Admin', league: 'Organiser' }
@@ -45,6 +48,19 @@ export function SimpleHome() {
   // arguments the old Home used, so the two share one cached answer.
   const nags = data?.persona === 'owner' || data?.persona === 'president' || data?.persona === 'league'
   const { data: setup } = useScreen<Setup>('setup_progress', { p_academy: org ?? undefined }, { enabled: nags })
+  // A player's own account (0570–0571): asked ONLY when the person is here as a player, so nobody else's
+  // Home makes the request. A 13–17 login gets the teen's Home; anyone else here as a player (an adult)
+  // keeps the Home below.
+  const asPlayer = data?.persona === 'player'
+  const { data: teen } = useScreen<PlayerHome>('player_home', { p_academy: org ?? undefined }, { enabled: asPlayer, revalidateKey: tick })
+  useEffect(() => {
+    // On or after the 18th birthday: the adult link is written now, and Home is asked again as an adult's.
+    if (!teen || teen.player || !teen.adult || teen.status !== 'approved') return
+    void createClient().rpc('my_player_state' as never).then(() => {
+      invalidateScreen()
+      setTick((n) => n + 1)
+    })
+  }, [teen])
   const offline = useOffline()
   const [switching, setSwitching] = useState(false)
 
@@ -82,7 +98,8 @@ export function SimpleHome() {
   }
   if (!data) return <SimpleHomeSkeleton />
   if (!data.academy) {
-    if (typeof window !== 'undefined') window.location.replace('/start')
+    // In no club: the three ways in (0560), which offers founding one too — never the founder's form unasked.
+    if (typeof window !== 'undefined') window.location.replace('/join/start')
     return <SimpleHomeSkeleton />
   }
 
@@ -90,6 +107,7 @@ export function SimpleHome() {
   const tz = academy.timezone || DEFAULT_TZ
   const refresh = () => {
     invalidateScreen('simple_home')
+    invalidateScreen('player_home')
     setTick((n) => n + 1)
   }
   const hats = data.hats ?? []
@@ -173,8 +191,26 @@ export function SimpleHome() {
 
         {data.kind === 'owner' && data.owner && <OwnerHome data={data.owner} academyId={academy.id} tz={tz} onChanged={refresh} />}
         {data.kind === 'coach' && data.coach && <CoachHome data={data.coach} tz={tz} />}
-        {data.kind === 'parent' && data.parent && <ParentHome data={data.parent} academyId={academy.id} tz={tz} />}
+        {data.kind === 'parent' && data.parent && (asPlayer && teen?.player
+          ? <TeenHome data={teen} tz={tz} onChanged={refresh} />
+          : !(asPlayer && !teen) && <ParentHome data={data.parent} academyId={academy.id} tz={tz} />)}
         {data.kind === 'organiser' && data.organiser && <OrganiserHome data={data.organiser} tz={tz} onChanged={refresh} />}
+
+        {/* 0580: "Highlights to review" for the people who coach — one row, and only when a clip is waiting. */}
+        {(data.kind === 'coach' || data.kind === 'owner') && <HighlightsToReview academyId={academy.id} />}
+
+        {/* Hosted events this person is invited to or hosts (0562): nothing at all when there are none. */}
+        <ComingEvents academyId={academy.id} where="home" />
+
+        {/* The one way back to the three choices (0560): a child at a second club, a team to follow.
+            One quiet line under a family's blocks, and nothing for the people who run things. */}
+        {data.kind === 'parent' && !asPlayer && (
+          <p className="px-3.5 pb-2 pt-5 text-center text-sm">
+            <Link href="/join/start" className="tap underline underline-offset-4 text-ink-3" data-home-add>
+              Add a club or team
+            </Link>
+          </p>
+        )}
       </Screen>
 
       {switching && (

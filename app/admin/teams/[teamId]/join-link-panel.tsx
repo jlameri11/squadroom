@@ -185,6 +185,13 @@ export function JoinLinkPanel({
         <div className="mt-4 flex flex-col items-center gap-2">
           <div className="rounded-xl bg-[var(--surface)] p-2" dangerouslySetInnerHTML={{ __html: qrSvg }}
           style={{ background: '#ffffff', borderRadius: 10, padding: 8 }} />
+          {/* The same link said aloud: whoever cannot scan it types these six at /join. It ends when the link does. */}
+          <p className="display text-[1.375rem] leading-none tabular-nums" style={{ letterSpacing: '0.12em' }} data-qr-code>
+            {link.code}
+          </p>
+          <p className="text-center text-xs text-ink-2">
+            Or enter the code at {origin()}/join. It expires with the link, {expires}.
+          </p>
           <p className="text-center text-xs text-ink-2">
             Hold this up at training. Revoking it later never removes anyone already in.
           </p>

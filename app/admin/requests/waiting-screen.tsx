@@ -50,7 +50,7 @@ export function WaitingScreen() {
       const [joins, regs, signups] = await Promise.all([
         supabase
           .from('join_requests')
-          .select('id, full_name, phone, children_names, created_at, status, teams(name), academies(name)')
+          .select('id, full_name, phone, children_names, message, join_link_id, created_at, status, teams(name), academies(name)')
           .eq('academy_id', org.id)
           .eq('status', 'pending')
           .order('created_at', { ascending: true }),
@@ -91,6 +91,8 @@ export function WaitingScreen() {
           children: r.children_names ?? [],
           team: firstOf(r.teams)?.name ?? null,
           academy: firstOf(r.academies)?.name ?? null,
+          // Only an ask from Find my club (no link) carries words for the club; a link's request never did.
+          message: r.join_link_id ? null : r.message,
         })),
         programs: [...programs.values()],
         signups: signups.count ?? 0,

@@ -25,6 +25,7 @@ import { useFeatures } from '@/lib/features'
 import { useLeanRole } from '@/lib/lean'
 import { createClient } from '@/lib/supabase/client'
 import { PlaysInStrip } from '@/app/teams/plays-in'
+import { ComingEvents } from '@/components/events/coming-events'
 
 type Data = {
   academy: { id: string; name: string; slug: string } | null
@@ -225,6 +226,15 @@ export function FixturesScreen() {
                     From a screenshot
                   </Link>
                 </WhenOn>
+                {/* 0561: hosting an event lives where adding a session does. */}
+                <Link
+                  href="/calendar/events/new"
+                  className="text-sm underline underline-offset-4"
+                  style={{ color: 'var(--brand-text)' }}
+                  data-host-event
+                >
+                  Host an event
+                </Link>
                 {/* Wet weather does not arrive one fixture at a time. */}
                 <button
                   onClick={() => setCallingOff(true)}
@@ -258,6 +268,8 @@ export function FixturesScreen() {
         {!pastSeason && !simple && <AcademyTable academyId={data.academy.id} />}
 
         {/* hiro item 1: what these teams play in, one tap to each table. Nothing until the club adds it. */}
+        {/* Hosted events (0562): a few lines above the games, and nothing at all for a club with none. */}
+        {!pastSeason && <ComingEvents academyId={data.academy.id} where="fixtures" />}
         {!pastSeason && <PlaysInStrip orgId={data.academy.id} only={mineOnly ? myTeams : null} />}
 
         {isCoach && myTeams.size > 0 && (

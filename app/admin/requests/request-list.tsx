@@ -9,6 +9,8 @@ export type PendingRequest = {
   children: string[]
   team: string | null
   academy: string | null
+  /** 0560: what somebody who asked from Find my club wrote (a team, an age group). */
+  message?: string | null
 }
 
 export function RequestList({ initial }: { initial: PendingRequest[] }) {
@@ -62,6 +64,12 @@ export function RequestList({ initial }: { initial: PendingRequest[] }) {
           {r.children.length > 0 && (
             <div className="mt-1 text-sm text-ink-2">
               Children: {r.children.join(', ')}
+            </div>
+          )}
+
+          {r.message && (
+            <div className="mt-1 text-sm text-ink-2" data-request-message>
+              Asked from Find my club: “{r.message}”
             </div>
           )}
 

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getUserId } from '@/lib/supabase/server'
@@ -41,6 +43,26 @@ export default async function JoinPage(props: { params: Promise<{ token: string 
   // route so the two cannot disagree about a revoked link.
   const { column, value } = joinLinkFilter(token)
 
+  // 0560: a typed code is rate-limited where it is READ, not only where it is
+  // used. This page says a club's name for a real code, so it was the place
+  // to search for one. Thirty wrong codes an hour from one address (counted
+  // here and by the request route in one counter, `join_code_miss`), and past
+  // that a real code and a wrong one get the same answer. A 24-character
+  // token is not counted: nobody guesses those.
+  const h = await headers()
+  const from = createHash('sha256').update(h.get('x-nf-client-connection-ip') ?? h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown').digest('hex')
+  if (column === 'code') {
+    const { data: over } = await admin.rpc('attempts_over' as never, { p_kind: 'join_code_miss', p_key: from, p_max: 30, p_minutes: 60 } as never)
+    if (over === true) {
+      return (
+        <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6" data-join-throttled>
+          <h1 className="text-2xl font-semibold">Too many tries from here</h1>
+          <p className="text-sm text-ink-2">Try again in an hour, or ask your coach to send you the link.</p>
+        </main>
+      )
+    }
+  }
+
   const { data: link } = await admin
     .from('join_links')
     .select('id, role, academy_id, team_id, max_uses, use_count, expires_at, revoked_at, academies(name, slug, logo_url, primary_colour, requires_playfootball, playfootball_url), teams(name)')
@@ -54,8 +76,10 @@ export default async function JoinPage(props: { params: Promise<{ token: string 
     (link.max_uses !== null && link.use_count >= link.max_uses)
 
   if (dead) {
+    // A code that is not one counts against where it came from (the same counter as the request route's, 0294).
+    if (column === 'code') await admin.rpc('attempt_allowed', { p_kind: 'join_code_miss', p_key: from, p_max: 30, p_minutes: 60 })
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6" data-join-dead>
         <h1 className="text-2xl font-semibold">This link has expired</h1>
         <p className="text-sm text-ink-2">
           Ask your coach to send you a new one — they can create it in a couple of taps.

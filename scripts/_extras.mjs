@@ -28,6 +28,8 @@ export const ALL_EXTRAS = [
   'kit_orders', 'xero_export', 'compliance', 'rollover_wizard', 'squad_view', 'season_analysis', 'club_site',
   // hiro item 21 (0400).
   'leaderboards',
+  // The master brief, Agent 5 (0570): taking it back ends any login a suite left approved.
+  'player_accounts',
 ]
 
 /** Lend every feature to every organisation (or the ones named). Returns the function that takes them back. */

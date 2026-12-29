@@ -169,6 +169,42 @@ coaches and staff stay visible in team chats even when blocked (that is how
 a parent hears a game has moved), and a block never replaces or stops a
 report.
 
+### Age rating once player accounts (13+) and highlights ship (Agent 5, 22 Dec 2026)
+
+The table above says "children have no accounts". That stops being true the
+day a club turns on **Player accounts (13+)** (`player_accounts`, off by
+default; 0570–0571) — and Apple rates the app, not a club's switch. Before
+the build that carries it is submitted, change these answers:
+
+| Question area | Answer once it ships |
+|---|---|
+| User-generated content / messaging | **Yes**, and now also **video**: families and players of 13+ upload clips of up to 60 seconds (highlights, 0580). Visible to the player, their parents and the team's staff; to the team only if a coach shares it; never public. |
+| Who uses it | Adults, and **13–17 year-olds with a parent's approval**. Nobody under 13 has an account. |
+| Made for Kids / Kids Category | **Still No.** It is not a children's app and must not be put in the Kids Category (that category bans the third-party services we use and has its own review). |
+| Age rating to expect | **13+** on Apple's current scale (4+ / 9+ / 13+ / 16+ / 18+): user-generated content with messaging, used by 13-year-olds. Answer the questionnaire truthfully and take what it gives; do not claim 4+. On Google Play, complete the IARC questionnaire the same way and declare the target audience as **13 and over** (not "children"), which keeps the app out of the Families policy while being honest that teenagers use it. |
+| Parental controls / age assurance (the 2025 questions) | The app has its own: a 13–17 login exists only by a parent's invitation and approval, and the parent or the club ends it at once. Age is the date of birth the club holds on the player record, not a self-declared age. Say this in the review notes. |
+
+Tell the reviewer, in the notes (section 5), in these words or close to them:
+"Players aged 13–17 can have a limited account, only when their club enables
+it and a parent approves it. These accounts cannot send or receive private
+messages, cannot see contact details, cannot pay, and every conversation
+they are in also includes their parent. Under-13s cannot have an account.
+Users can upload short video clips (highlights) of their own child or
+themselves; a clip is visible only to the player, their parents and the
+team's coaches, can be reported from the clip, and can be hidden or removed
+by a coach." Guideline 1.2 (report, block, act, contact) is met for video by
+**Report this highlight** on every clip (it goes to the club's Welfare
+officer), **Hide** and **Remove** for coaches, and the support page.
+
+**NEEDS JOEY, with a lawyer:** whether Squadroom is an "age-restricted
+social media platform" under Australia's under-16 rules (in force since 10
+December 2025). The app's team chat for 13–15 year-olds is the question; the
+exclusions for services whose main purpose is not social interaction, and
+the eSafety Commissioner's guidance, need reading by someone qualified
+before any club is allowed to switch player accounts on for under-16s. Until
+that is answered, leave the switch off in production (it is off by default,
+and nothing a teenager can do exists without it).
+
 ---
 
 ## 4. App Privacy (the "nutrition label")

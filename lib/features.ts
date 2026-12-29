@@ -36,6 +36,8 @@ export type FeatureKey =
   | 'kit_orders' | 'xero_export' | 'compliance' | 'rollover_wizard' | 'squad_view' | 'season_analysis' | 'club_site'
   // hiro item 21 (0400): season leaderboards. A club's switch, free (not Coach Pro).
   | 'leaderboards'
+  // The master brief (22 Dec 2026), Agent 5: a 13–17 player's own login, with a parent's yes (0570–0571).
+  | 'player_accounts'
 
 export const FEATURES: { key: FeatureKey; label: string; what: string; builtYet?: false }[] = [
   { key: 'registrations_csv', label: 'Registrations spreadsheet', what: 'Download the registrations as a CSV with a column per question — the whole club or one program. For the staff and the Registrar.' },
@@ -144,6 +146,8 @@ export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club
   { key: 'club_site', label: 'Club website', what: 'Your site: live scores, fixtures, ladders, news.', for: 'club' },
   // hiro item 21 (0400): goals, assists and minutes per squad and age group. Staff only unless the club chooses; none for the youngest by default.
   { key: 'leaderboards', label: 'Leaderboards', what: 'Goals, assists and minutes this season.', for: 'club' },
+  // The master brief, Agent 5 (0570–0571): a player of 13 to 17 gets their own login once a parent approves. Off, nobody under 18 has one.
+  { key: 'player_accounts', label: 'Player accounts (13+)', what: 'A teen’s own login, with a parent’s yes.', for: 'club' },
 ]
 
 /** The features Coach Pro unlocks, in the order the Coach Pro screen lists them (read from EXTRAS' `pro` flag). */
