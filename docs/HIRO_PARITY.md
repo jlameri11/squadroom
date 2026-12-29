@@ -16,7 +16,7 @@ Joey set on 20 Dec: items 1–2, then Coach Pro match day (25–29), then 8–11
 then the club website (36), then team management (17–24), then the rest.
 
 Count on 20 Dec, before any of the work: 0 ahead, 4 level, 33 behind.
-Now: 3 ahead, 15 level, 19 behind.
+Now: 3 ahead, 16 level, 18 behind.
 
 | # | hiro's feature | Status | Squadroom today | Where | Switch | Suite |
 |---|---|---|---|---|---|---|
@@ -40,7 +40,7 @@ Now: 3 ahead, 15 level, 19 behind.
 | 18 | Attendance with reasons and tags | behind | Attendance with a note; no reasons, tags or history | | `attendance_reasons` | |
 | 19 | Club-branded notifications | behind | Change and call-off pushes to the team; not branded | | `branded_alerts` | |
 | 20 | Player of the Match voting | behind | Coach picks or adults vote; players do not vote; not on the profile | | `potm_voting` | |
-| 21 | Season leaderboards | behind | Team stats and league scorers; no club boards | | `leaderboards` | |
+| 21 | Season leaderboards | level | Golden boot, assists and minutes for a squad and, club-wide, for each age group, from the stats already kept; a goal tapped in a game still being played moves the board before any result is saved, and nothing is counted twice at full time. The club's staff and the squad's coach see a squad's board; its own families only if the club chooses (staff only by default); never public, another club or another squad's families. The youngest age groups (under 10 by default, the club's to change) have none, with a sentence about why | A squad's page (Leaderboard), `/admin/leaderboards` (by age group, the two settings), a line on a parent's Home → `/teams/leaderboard/{team}`. 0400: `team_leaderboard`, `club_leaderboards`, `set_leaderboards`, `my_leaderboards` | `leaderboards` | `test-hiro-21-leaderboards` |
 | 22 | Match video and clips | behind | Video link or upload per game; clip links | | `match_video`, `video_clips` | |
 | 23 | Match kit per fixture | behind | Not built | | `match_kit` | |
 | 24 | Official duties | behind | Referee appointments on the league sheet; no spotter | | `official_duties` | |

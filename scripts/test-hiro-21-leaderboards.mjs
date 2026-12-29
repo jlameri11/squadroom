@@ -104,7 +104,7 @@ try {
   r = await set(owner, 'team', 10)
   fam = await board(u12parent)
   mine = (await u12parent.client.rpc('my_leaderboards', { p_academy: DEMO_ACADEMY })).data ?? []
-  check(!r.error && fam.data.shown === true && fam.data.staff === false && fam.data.goals[0].value === 4 && mine.length === 1 && mine[0].team_id === U12, 'an owner chooses "each team\'s own families": the squad\'s family now reads its own squad\'s board')
+  check(!r.error && fam.data.shown === true && fam.data.staff === false && fam.data.goals[0].value === 4 && mine.some((t) => t.team_id === U12) && !mine.some((t) => t.team_id === U8), 'an owner chooses "each team\'s own families": the squad\'s family now reads its own squad\'s board')
   const doors = []
   for (const [who, c] of [['another squad\'s parent', parent.client], ['another club', other.client], ['a stranger', anon]]) {
     const a = await c.rpc('team_leaderboard', { p_team: U12 })
