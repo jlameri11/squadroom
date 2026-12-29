@@ -238,7 +238,7 @@ try {
   // ============================================================ 5. the club's own domain
   head('5. The club’s own domain: the steps, Check, and host routing')
   {
-    check(isOwnHost('localhost:3101', MAIN) && isOwnHost(`abc123--${TARGET}`, MAIN) && isOwnHost(TARGET, MAIN) && !isOwnHost(GOOD, MAIN), 'Squadroom’s own hosts are told from a club’s')
+    check(isOwnHost('localhost:3101', MAIN) && isOwnHost('abc123--some-site.netlify.app', MAIN) && isOwnHost(TARGET, MAIN) && !isOwnHost(GOOD, MAIN), 'Squadroom’s own hosts are told from a club’s')
     const d = (p) => decideForClubDomain(p, SLUG)
     check(d('/').kind === 'rewrite' && d('/').path === `/${SLUG}` && d('/teams').path === `/${SLUG}/teams` && d('/news/abc').path === `/${SLUG}/news/abc`, 'on a club’s domain, / and the sections are the club’s pages')
     check(d('/register').kind === 'redirect' && d('/register').path === `/${SLUG}/register` && d('/signin').kind === 'redirect' && d('/admin').kind === 'redirect', 'Register and everything that needs an account go to Squadroom’s own address')
@@ -374,7 +374,9 @@ try {
 
     await setSwitch(KEY, false)
     const door = await page(`/${SLUG}`)
-    check(!door.body.includes('data-club-site') && text(door.body) === doorBefore, 'switch off: /demo-academy is the front door again, word for word as before')
+    // The suite's own published cup is on the front door's list while it exists; nothing else may differ.
+    const doorNow = text(door.body).replace(new RegExp(`${TAG} Cup[^›]*› `, 'g'), '')
+    check(!door.body.includes('data-club-site') && doorNow === doorBefore, 'switch off: /demo-academy is the front door again, word for word as before', (() => { const x = doorNow; let i = 0; while (i < x.length && x[i] === doorBefore[i]) i++; return `at ${i}: was «${doorBefore.slice(Math.max(0, i - 40), i + 80)}» now «${x.slice(Math.max(0, i - 40), i + 80)}»` })())
     check(/Not found/.test(text((await page(`/${SLUG}/news`)).body)), 'and the sections are gone')
     const o2 = await phone(sessionCookie(owner))
     await o2.go('/more', '[data-more]')
