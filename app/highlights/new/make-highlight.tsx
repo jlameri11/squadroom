@@ -36,15 +36,18 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 
  */
 export function MakeHighlight() {
   const router = useRouter()
-  const playerId = useSearchParams().get('player') ?? ''
+  const params = useSearchParams()
+  const playerId = params.get('player') ?? ''
+  // hiro 22: arriving from a moment on a game's video ("Clip"), the game, the video and the start are already chosen.
+  const from = { game: params.get('game') ?? '', video: params.get('video') ?? '', at: /^\d+$/.test(params.get('at') ?? '') ? Number(params.get('at')) : null }
   const [sources, setSources] = useState<Sources | undefined>(undefined)
   const [way, setWay] = useState<'trim' | 'upload'>('upload')
-  const [gameId, setGameId] = useState('')
-  const [videoId, setVideoId] = useState('')
+  const [gameId, setGameId] = useState(from.game)
+  const [videoId, setVideoId] = useState(from.video)
   const [videoUrl, setVideoUrl] = useState<string | null>(null)
-  const [start, setStart] = useState<number | null>(null)
+  const [start, setStart] = useState<number | null>(from.at)
   const [end, setEnd] = useState<number | null>(null)
-  const [startText, setStartText] = useState('')
+  const [startText, setStartText] = useState(from.at != null ? clock(from.at) : '')
   const [endText, setEndText] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [length, setLength] = useState<number | null>(null)
