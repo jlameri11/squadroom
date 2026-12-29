@@ -29,12 +29,13 @@
 -- CAN. Given by name, each through `app_private.teen_player()`:
 --   `player_home`           their own Home (and the desktop player dashboard's data)
 --   `player_answer`         Going / Out for themselves; the family's one answer (0283)
---   `log_training_effort`   RPE 1–10 after a session
+--   `log_training_effort`   RPE 1–10 after a session, into Agent 2's training load (0477)
 --   team chat, the Player of the Match vote, fixtures and following a team
 --   need nothing new: they come with the squad place (0215) and the public pages.
 --
--- THE PARENT SEES IT ALL: the answer (who gave it), the effort log, and —
--- in 0580 — every highlight and every word of a coach's feedback.
+-- THE PARENT SEES IT ALL: the answer (who gave it), the effort (Agent 2's
+-- `player_load` and `event_rpe`, which a parent already reads), and — in
+-- 0580 — every highlight and every word of a coach's feedback.
 
 -- ------------------------------------------------------------------ CANNOT: private chats
 create or replace function app_private.refuse_child_private_chats()
@@ -343,36 +344,16 @@ end;
 $$;
 
 -- ------------------------------------------------------------------ CAN: training effort (RPE)
--- Agent 2 builds training load (hiro item 33, 0477–0479), which was not in
--- the tree when this was written. This is the teenager's entry point and
--- no more: one number a session, kept beside the player. When item 33
--- lands it reads this table or replaces it; `log_training_effort` is the
--- one writer to move.
-create table if not exists public.player_effort_logs (
-  id         uuid primary key default gen_random_uuid(),
-  academy_id uuid not null references public.academies(id) on delete cascade,
-  player_id  uuid not null,
-  event_id   uuid not null,
-  rpe        integer not null check (rpe between 1 and 10),
-  logged_by  uuid references public.profiles(id) on delete set null,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  constraint player_effort_logs_once unique (player_id, event_id),
-  constraint player_effort_logs_player_fkey foreign key (player_id, academy_id)
-    references public.players (id, academy_id) on delete cascade,
-  constraint player_effort_logs_event_fkey foreign key (event_id, academy_id)
-    references public.events (id, academy_id) on delete cascade
-);
-create index if not exists player_effort_logs_player_idx on public.player_effort_logs (player_id, created_at desc);
-alter table public.player_effort_logs enable row level security;
-revoke all on public.player_effort_logs from anon, authenticated;
-grant select on public.player_effort_logs to authenticated;
--- Read: the player's parents, the squad's coaches, and the teenager whose it is. Written by the function only.
-drop policy if exists player_effort_logs_select on public.player_effort_logs;
-create policy player_effort_logs_select on public.player_effort_logs for select to authenticated
-  using ((select app_private.is_guardian_of(player_id))
-         or (select app_private.is_academy_coach(academy_id))
-         or player_id = (select app_private.teen_player((select auth.uid()), academy_id)));
+-- Training load is Agent 2's (hiro item 33, 0477: `training_loads`,
+-- `log_rpe`, `my_rpe_prompts`, behind `training_load` and the team's Coach
+-- Pro). Its one door, `log_rpe`, knows a player by `players.profile_id` —
+-- an adult's link, which a teenager's login deliberately is not (0570). So
+-- the teenager's door is here and writes THROUGH Agent 2's own two
+-- helpers (`app_private.load_event_row`, which holds every rule of when
+-- effort may be logged, and `app_private.write_rpe`, the one writer), as
+-- 'player'. No table of this migration's own: there is one place effort is
+-- kept. Asked for by name at run time, so this file replays on a branch
+-- where 0477 is not there yet, and says so in words instead of failing.
 
 -- Who the caller logs or answers FOR: a teenager, themselves; an adult player, themselves; nobody else here.
 create or replace function app_private.own_player(p_academy uuid)
@@ -392,30 +373,24 @@ language plpgsql volatile security definer set search_path = public as $fn$
 declare
   v_e      public.events;
   v_player uuid;
-  v_team   uuid;
+  v_load   integer;
 begin
   select * into v_e from public.events where id = p_event;
   if auth.uid() is null or v_e.id is null then
     raise exception 'That session isn''t yours.' using errcode = '42501';
   end if;
   v_player := app_private.own_player(v_e.academy_id);
-  select team_id into v_team from public.players where id = v_player;
-  if v_player is null or (v_e.team_id is not null and v_e.team_id is distinct from v_team) or v_e.private_to is not null then
+  if v_player is null or v_e.team_id is null
+     or not exists (select 1 from public.players p where p.id = v_player and p.team_id = v_e.team_id) then
     raise exception 'That session isn''t yours.' using errcode = '42501';
   end if;
-  if v_e.starts_at > now() then
-    raise exception 'Log it after the session.' using errcode = '22023';
+  if to_regprocedure('app_private.write_rpe(public.events, uuid, integer, text)') is null
+     or to_regprocedure('app_private.load_event_row(uuid)') is null then
+    raise exception 'Training effort isn''t on for your team.' using errcode = '22023';
   end if;
-  if v_e.starts_at < now() - interval '7 days' then
-    raise exception 'That session was more than a week ago.' using errcode = '22023';
-  end if;
-  if p_rpe is null or p_rpe not between 1 and 10 then
-    raise exception 'Effort is a number from 1 to 10.' using errcode = '22023';
-  end if;
-  insert into public.player_effort_logs (academy_id, player_id, event_id, rpe, logged_by)
-  values (v_e.academy_id, v_player, p_event, p_rpe, auth.uid())
-  on conflict (player_id, event_id) do update set rpe = excluded.rpe, logged_by = excluded.logged_by, updated_at = now();
-  return jsonb_build_object('event_id', p_event, 'rpe', p_rpe);
+  -- Agent 2's own rules (the switch and Coach Pro, a session that happened, in the last fortnight) and its one writer.
+  execute 'select app_private.write_rpe(app_private.load_event_row($1), $2, $3, ''player'')' into v_load using p_event, v_player, p_rpe;
+  return jsonb_build_object('event_id', p_event, 'rpe', p_rpe, 'load', v_load);
 end;
 $fn$;
 revoke all on function public.log_training_effort(uuid, integer) from public, anon;
@@ -460,12 +435,64 @@ $fn$;
 revoke all on function public.player_answer(uuid, boolean, text) from public, anon;
 grant execute on function public.player_answer(uuid, boolean, text) to authenticated;
 
+-- Two reads of Agent 2's tables for the teenager's Home, each asked for by
+-- name at run time (so this file stands on a branch without them) and each
+-- behind Agent 2's own gate, `pro_feature_on(team, …)`.
+create or replace function app_private.teen_effort_prompts(p_player uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $fn$
+declare
+  v_team uuid;
+  v_out  jsonb;
+begin
+  select team_id into v_team from public.players where id = p_player;
+  if v_team is null or to_regclass('public.training_loads') is null
+     or not coalesce(app_private.pro_feature_on(v_team, 'training_load'), false) then
+    return '[]'::jsonb;
+  end if;
+  execute $q$
+    select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'title', e.title, 'starts_at', e.starts_at, 'type', e.type) order by e.starts_at desc), '[]'::jsonb)
+      from public.events e
+     where e.team_id = $2 and e.type::text in ('training', 'match', 'tournament') and e.cancelled_at is null
+       and e.starts_at <= now() and e.starts_at >= now() - interval '3 days'
+       and not exists (select 1 from public.training_loads l where l.event_id = e.id and l.player_id = $1)
+       and not exists (select 1 from public.event_rsvps r where r.event_id = e.id and r.player_id = $1 and r.status::text = 'no')
+  $q$ into v_out using p_player, v_team;
+  return coalesce(v_out, '[]'::jsonb);
+end;
+$fn$;
+revoke all on function app_private.teen_effort_prompts(uuid) from public, anon, authenticated;
+
+create or replace function app_private.teen_plan(p_player uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $fn$
+declare
+  v_team uuid;
+  v_out  jsonb;
+begin
+  select team_id into v_team from public.players where id = p_player;
+  if v_team is null or to_regclass('public.development_plans') is null
+     or not coalesce(app_private.pro_feature_on(v_team, 'idp'), false) then
+    return null;
+  end if;
+  -- Only a plan the coach has SHARED with the family, or one that is agreed: never a draft.
+  execute $q$
+    select jsonb_build_object('id', p.id, 'version', p.version, 'status', p.status, 'goals', p.goals, 'review_on', p.review_on)
+      from public.development_plans p
+     where p.player_id = $1 and p.status in ('shared', 'agreed')
+     order by p.version desc limit 1
+  $q$ into v_out using p_player;
+  return v_out;
+end;
+$fn$;
+revoke all on function app_private.teen_plan(uuid) from public, anon, authenticated;
+
 -- ------------------------------------------------------------------ CAN: their own Home
 -- One call for the teenager's phone Home AND the desktop player dashboard
 -- (design/dashboard-player.dc.html, Agent 4): who they are, what is coming
 -- with the family's answer and who gave it, their season in numbers, the
--- sessions waiting for an effort number and the last ones logged, the
--- coach's shared reports, and (0580) their highlights. Nothing here is
+-- sessions waiting for an effort number, the development plan and the
+-- coach's shared reports. Nothing here is
 -- anybody's contact detail, medical note or money.
 create or replace function public.player_home(p_academy uuid default null)
 returns jsonb
@@ -529,18 +556,10 @@ begin
                'goals', coalesce(sum(s.goals), 0), 'assists', coalesce(sum(s.assists), 0),
                'minutes', coalesce(sum(s.minutes), 0), 'potm', count(*) filter (where s.potm))
         from public.event_player_stats s where s.player_id = v_p.id),
-    'effort', jsonb_build_object(
-      -- Sessions of the last week with no number yet.
-      'to_log', coalesce((
-        select jsonb_agg(jsonb_build_object('id', e.id, 'title', e.title, 'starts_at', e.starts_at, 'type', e.type) order by e.starts_at desc)
-          from public.events e
-         where e.academy_id = v_org.id and e.cancelled_at is null and e.private_to is null and e.team_id = v_p.team_id
-           and e.starts_at < now() and e.starts_at > now() - interval '7 days'
-           and not exists (select 1 from public.player_effort_logs l where l.player_id = v_p.id and l.event_id = e.id)), '[]'::jsonb),
-      'recent', coalesce((
-        select jsonb_agg(jsonb_build_object('event_id', l.event_id, 'rpe', l.rpe, 'at', e.starts_at, 'title', e.title) order by e.starts_at desc)
-          from (select * from public.player_effort_logs where player_id = v_p.id order by created_at desc limit 8) l
-          join public.events e on e.id = l.event_id), '[]'::jsonb)),
+    -- Sessions waiting for an effort number: Agent 2's own rule (0477's prompt), for this player. Empty where training load is not on.
+    'effort', jsonb_build_object('to_log', app_private.teen_effort_prompts(v_p.id)),
+    -- The development plan the family has been shown or has agreed (0471), where plans are on.
+    'plan', app_private.teen_plan(v_p.id),
     -- What the coach has shared with the family (0196): the teenager reads what their parents read.
     'development', coalesce((
       select jsonb_agg(jsonb_build_object('id', pr.id, 'term', pr.term, 'body', pr.body, 'published_at', pr.published_at) order by pr.published_at desc)
@@ -556,7 +575,7 @@ $fn$;
 revoke all on function public.player_home(uuid) from public, anon;
 grant execute on function public.player_home(uuid) to authenticated;
 comment on function public.player_home(uuid) is
-  'A 13–17 player''s own Home (0571), and the data for the desktop player dashboard: { player, academy, next[], stats, effort{to_log[], recent[]}, development[], potm_votes_open[] } — or { player: null, status, ended_by, adult, club } for an account whose login is not live. No contact detail, medical note or money is in it.';
+  'A 13–17 player''s own Home (0571), and the data for the desktop player dashboard: { player, academy, next[], stats, effort{to_log[]}, plan, development[], potm_votes_open[] } — or { player: null, status, ended_by, adult, club } for an account whose login is not live. No contact detail, medical note or money is in it.';
 
 -- What the app asks once on opening, for an account that is a player's: is
 -- this a teenager's Home, and — on or after the 18th birthday — the adult
@@ -583,27 +602,3 @@ end;
 $fn$;
 revoke all on function public.my_player_state() from public, anon;
 grant execute on function public.my_player_state() to authenticated;
-
--- The parent sees the effort their child logged.
-create or replace function public.player_effort(p_player uuid)
-returns jsonb
-language plpgsql stable security definer set search_path = public as $fn$
-declare
-  v_academy uuid;
-begin
-  select academy_id into v_academy from public.players where id = p_player;
-  if auth.uid() is null or v_academy is null
-     or not (coalesce(app_private.is_guardian_of(p_player), false)
-             or coalesce(app_private.is_academy_coach(v_academy), false)
-             or coalesce(app_private.teen_player(auth.uid(), v_academy) = p_player, false)) then
-    return null;
-  end if;
-  return coalesce((
-    select jsonb_agg(jsonb_build_object('event_id', l.event_id, 'title', e.title, 'at', e.starts_at, 'rpe', l.rpe,
-                                        'by_player', l.logged_by is distinct from auth.uid()) order by e.starts_at desc)
-      from (select * from public.player_effort_logs where player_id = p_player order by created_at desc limit 20) l
-      join public.events e on e.id = l.event_id), '[]'::jsonb);
-end;
-$fn$;
-revoke all on function public.player_effort(uuid) from public, anon;
-grant execute on function public.player_effort(uuid) to authenticated;

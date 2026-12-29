@@ -12,7 +12,8 @@ export type PlayerHome = {
   academy?: { id: string; name: string; logo_url: string | null; timezone: string }
   next?: { id: string; type: string; title: string; starts_at: string; venue: string | null; status: 'yes' | 'no' | 'maybe' | null; by_name: string | null; by_me: boolean | null }[]
   stats?: { games: number; goals: number; assists: number; minutes: number; potm: number }
-  effort?: { to_log: { id: string; title: string; starts_at: string; type: string }[]; recent: { event_id: string; rpe: number; at: string; title: string }[] }
+  effort?: { to_log: { id: string; title: string; starts_at: string; type: string }[] }
+  plan?: { id: string; version: number; status: 'shared' | 'agreed'; goals: { id: string; goal: string; measure?: string; target_on?: string }[]; review_on: string | null } | null
   development?: { id: string; term: string | null; body: string; published_at: string | null }[]
   potm_votes_open?: { id: string; title: string }[]
   highlights?: { mine: number; new_feedback: number }
@@ -24,8 +25,9 @@ export type PlayerHome = {
  * A 13–17 player's own Home (0571): the lean Home a parent has, trimmed to
  * what a teenager may do. Coming up with Going / Out — and who answered,
  * because a parent's answer and theirs are the family's one answer (0283);
- * a number for how hard training was; their season; what the coach has
- * shared with the family. No money, no forms, nothing to register, nobody's
+ * a number for how hard training was (into the squad's training load,
+ * where the club has it); their season; their development plan and what
+ * the coach has shared with the family. No money, no forms, nothing to register, nobody's
  * contact details: the function this is drawn from holds none of them.
  *
  * An answer goes through the same outbox as a parent's, so a tap in a car
@@ -81,6 +83,14 @@ export function TeenHome({ data, tz, onChanged }: { data: PlayerHome; tz: string
               </div>
             ))}
           </div>
+          {data.plan && data.plan.goals.length > 0 && (
+            <div className="mt-3 border-t pt-2.5 text-sm" style={{ borderColor: 'var(--line-2)' }} data-teen-plan>
+              <b className="block">My development plan{data.plan.status === 'shared' ? ' · waiting for your parent to agree' : ''}</b>
+              <ul className="mt-1 list-disc pl-5 text-ink-2">
+                {data.plan.goals.slice(0, 4).map((g) => <li key={g.id}>{g.goal}</li>)}
+              </ul>
+            </div>
+          )}
           {reports[0] && (
             <p className="mt-3 border-t pt-2.5 text-sm text-ink-2" style={{ borderColor: 'var(--line-2)' }} data-teen-report>
               <b className="block text-ink">From your coach{reports[0].term ? ` · ${reports[0].term}` : ''}</b>

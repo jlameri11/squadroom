@@ -95,9 +95,7 @@ language sql stable security definer set search_path = public as $fn$
    order by pl.decided_at desc nulls last
    limit 1;
 $fn$;
-revoke all on function app_private.teen_player(uuid, uuid) from public, anon;
--- Called inside a policy (0571's effort log), so the reader's own role must be able to run it.
-grant execute on function app_private.teen_player(uuid, uuid) to authenticated;
+revoke all on function app_private.teen_player(uuid, uuid) from public, anon, authenticated;
 
 -- ------------------------------------------------------------------ ending a login
 create or replace function app_private.end_login(p_player uuid, p_by text)

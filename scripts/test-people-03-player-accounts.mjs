@@ -20,6 +20,7 @@ import { signInBoth } from './_auth.mjs'
 import { createAccount, deleteAccount, accountId } from './_account.mjs'
 import { resolveBaseUrl } from './_base-url.mjs'
 import { DEMO_ACADEMY } from './_orgs.mjs'
+import { lendCoachPro } from './_coach-pro.mjs'
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL
 const PUB = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
@@ -53,7 +54,8 @@ async function person(id) {
   return { client: signed.client, session: signed.session, id }
 }
 const { data: hadSwitch } = await admin.from('academy_extras').select('*').eq('academy_id', DEMO_ACADEMY).eq('feature', 'player_accounts')
-const { data: hadListed } = await admin.from('academy_extras').select('*').eq('academy_id', DEMO_ACADEMY).eq('feature', 'find_a_club')
+const { data: hadListed } = await admin.from('academy_extras').select('*').eq('academy_id', DEMO_ACADEMY).in('feature', ['find_a_club', 'training_load'])
+let takeBackPro = null
 const { data: club } = await admin.from('academies').select('slug, name').eq('id', DEMO_ACADEMY).single()
 const { data: team } = await admin.from('teams').select('id, name').eq('id', U8).single()
 const { data: chat } = await admin.from('channels').select('id').eq('team_id', U8).eq('type', 'team').single()
@@ -79,14 +81,15 @@ async function tidy() {
     await admin.from('players').update({ profile_id: null }).in('id', ids)
     await admin.from('player_logins').delete().in('player_id', ids)
     await admin.from('event_rsvps').delete().in('player_id', ids)
-    await admin.from('player_effort_logs').delete().in('player_id', ids)
+    await admin.from('training_loads').delete().in('player_id', ids)
     await admin.from('player_guardians').delete().in('player_id', ids)
     await admin.from('players').delete().in('id', ids)
   }
   await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
   for (const email of [TEEN_EMAIL, TEEN2_EMAIL]) await deleteAccount(admin, email)
   await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('number', `${TAG}WWC`)
-  await admin.from('academy_extras').delete().eq('academy_id', DEMO_ACADEMY).in('feature', ['player_accounts', 'find_a_club'])
+  if (takeBackPro) { await takeBackPro(); takeBackPro = null }
+  await admin.from('academy_extras').delete().eq('academy_id', DEMO_ACADEMY).in('feature', ['player_accounts', 'find_a_club', 'training_load'])
   for (const row of [...(hadSwitch ?? []), ...(hadListed ?? [])]) await admin.from('academy_extras').insert(row)
 }
 
@@ -222,7 +225,7 @@ try {
   {
     const { data: home } = await t1.client.rpc('player_home', { p_academy: DEMO_ACADEMY })
     check(home?.player?.id === LEO && home.next.some((e) => e.id === ev.id), 'their own Home: who they are and what is coming for their squad')
-    check(Object.keys(home).sort().join() === 'academy,development,effort,next,player,potm_votes_open,stats', 'with their fixtures, their season, effort and the coach\'s shared reports — and nothing else')
+    check(Object.keys(home).sort().join() === 'academy,development,effort,next,plan,player,potm_votes_open,stats', 'with their fixtures, their season, effort and the coach\'s shared reports — and nothing else')
     const text = JSON.stringify(home)
     const leaked = /phone|email|medical|allerg|amount_cents|guardian/i.test(text)
     check(!leaked, 'no contact detail, medical note or money is in it')
@@ -241,15 +244,25 @@ try {
     check(refused(out) && /why/.test(out.error.message), 'Out needs a reason, as it does for a parent')
     const notTheirs = await admin.from('events').select('id').eq('academy_id', DEMO_ACADEMY).neq('team_id', U8).not('team_id', 'is', null).gt('starts_at', new Date().toISOString()).limit(1).maybeSingle()
     if (notTheirs.data) check(refused(await t1.client.rpc('player_answer', { p_event: notTheirs.data.id, p_going: true })), 'they cannot answer for another squad\'s session')
+    // Effort goes into the squad's training load (Agent 2's, hiro 33): the club's switch AND the team's Coach Pro.
+    const off = await t1.client.rpc('log_training_effort', { p_event: past.id, p_rpe: 7 })
+    check(refused(off), `without the club's training load, effort is refused in words ("${off.error?.message}")`)
+    await admin.from('academy_extras').upsert({ academy_id: DEMO_ACADEMY, feature: 'training_load' }, { onConflict: 'academy_id,feature', ignoreDuplicates: true })
+    takeBackPro = await lendCoachPro(admin, U8)
+    const { data: prompts } = await t1.client.rpc('player_home', { p_academy: DEMO_ACADEMY })
+    check(prompts.effort.to_log.some((e) => e.id === past.id), 'with it, yesterday\'s session waits on their Home for an effort number')
     const early = await t1.client.rpc('log_training_effort', { p_event: ev.id, p_rpe: 6 })
     check(refused(early), 'effort is logged after a session, not before')
     const rpe = await t1.client.rpc('log_training_effort', { p_event: past.id, p_rpe: 7 })
     check(rpe.data?.rpe === 7, 'they log training effort: 7 out of 10', rpe.error?.message)
     check(refused(await t1.client.rpc('log_training_effort', { p_event: past.id, p_rpe: 11 })), 'eleven is not a number from 1 to 10')
-    const { data: seen } = await sam.client.rpc('player_effort', { p_player: LEO })
-    check((seen ?? []).length === 1 && seen[0].rpe === 7, 'the parent sees the effort their child logged')
-    const { data: notSeen } = await priya.client.rpc('player_effort', { p_player: LEO })
-    check(notSeen === null, 'another family does not')
+    const { data: load } = await admin.from('training_loads').select('rpe, logged_as, logged_by').eq('event_id', past.id).eq('player_id', LEO).maybeSingle()
+    check(load?.rpe === 7 && load.logged_as === 'player' && load.logged_by === TEEN, 'it is one row of the squad\'s own training load, marked as the player\'s answer (no second table)', load)
+    const seenBy = await sam.client.rpc('event_rpe', { p_event: past.id })
+    check(!seenBy.error && JSON.stringify(seenBy.data ?? '').includes('"rpe": 7') || JSON.stringify(seenBy.data ?? '').includes('"rpe":7'), 'the parent sees the effort their child logged', seenBy.error?.message ?? seenBy.data)
+    const direct = await t1.client.rpc('log_rpe', { p_event: past.id, p_player: MIA, p_rpe: 3 })
+    check(refused(direct), 'they cannot log effort for anybody else')
+    check((await t1.client.rpc('player_home', { p_academy: DEMO_ACADEMY })).data.effort.to_log.every((e) => e.id !== past.id), 'logged, it leaves their To do')
     const msg = await t1.client.from('messages').insert({ academy_id: DEMO_ACADEMY, channel_id: chat.id, sender_id: TEEN, body: `${TAG} see you at training` }).select('id').single()
     check(!msg.error, 'they post in the team chat', msg.error?.message)
     if (msg.data) { await admin.from('notification_queue').delete().eq('payload->>message_id', msg.data.id); await admin.from('messages').delete().eq('id', msg.data.id) }
@@ -598,7 +611,7 @@ try {
   head('Tidy')
   const { count: players } = await admin.from('players').select('id', { count: 'exact', head: true }).like('full_name', `${TAG}%`)
   const { count: events } = await admin.from('events').select('id', { count: 'exact', head: true }).like('title', `${TAG}%`)
-  const { data: sw } = await admin.from('academy_extras').select('feature').eq('academy_id', DEMO_ACADEMY).in('feature', ['player_accounts', 'find_a_club'])
+  const { data: sw } = await admin.from('academy_extras').select('feature').eq('academy_id', DEMO_ACADEMY).in('feature', ['player_accounts', 'find_a_club', 'training_load'])
   check(players === 0 && events === 0, 'no made-up player or session is left')
   check((sw ?? []).length === (hadSwitch ?? []).length + (hadListed ?? []).length, 'the club\'s switches are as they were found')
   check((await accountId(admin, TEEN_EMAIL).catch(() => null)) == null && (await accountId(admin, TEEN2_EMAIL).catch(() => null)) == null, 'the two teenagers\' accounts are gone')

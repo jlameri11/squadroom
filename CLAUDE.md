@@ -1426,7 +1426,10 @@ one and is meant to reach hundreds of academies.
   parent for that player. A players' chat is `channels.audience = 'players'`
   and exists, and takes messages, only with two staff in it holding a
   current Working With Children Check (the hook for hiro item 17).
-  `player_effort_logs` is a stand-in until training load (hiro 33) lands.
+  A teenager's effort goes into Agent 2's `training_loads` through its own
+  helpers (`log_training_effort` → `load_event_row` + `write_rpe`, as
+  'player'); `log_rpe` itself knows a player by `players.profile_id` and so
+  does not know a teenager.
   `scripts/test-people-03-player-accounts.mjs`.
 - **Player highlights (Agent 5; 0580; the club's `match_video`).** A trim
   (two times over a game's `event_videos` row; nothing copied) or an upload

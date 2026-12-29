@@ -603,10 +603,9 @@ begin
     values (h.id, h.academy_id, auth.uid(), left(btrim(p_feedback), 1000));
   end if;
 
-  -- The development plan. Agent 2 builds plans (hiro item 31, `idp`); until
-  -- then this is the development card's own list of clips (0196), shared
-  -- with the family. THE HOOK: when plans exist, this block writes the
-  -- plan's evidence row instead; `in_plan_at` already says it was added.
+  -- The development plan: the development card's own list of clips (0196),
+  -- shared with the family — and, where Agent 2's plans are there and the
+  -- player has an agreed one, a shared report against that plan.
   if coalesce(p_add_to_plan, false) and h.in_plan_at is null then
     if p_link is null or p_link !~* ('^https?://[^[:space:]]+/highlights/' || h.id::text || '$') then
       raise exception 'The link to the highlight is missing.' using errcode = '22023';
@@ -614,6 +613,21 @@ begin
     v_name := initcap(replace(h.kind, '_', ' '));
     insert into public.player_clips (academy_id, player_id, event_id, url, title, note, added_by, shared_with_family)
     values (h.academy_id, h.player_id, h.event_id, p_link, 'Highlight: ' || v_name, h.note, auth.uid(), true);
+    -- Agent 2's plans (0471): a plan's evidence and reviews are shared reports
+    -- against the plan (`player_reports.plan_id`). Where the player has an
+    -- AGREED plan, the highlight is written there too, so it shows in the
+    -- plan's own history on the card. Asked for by name: this file stands on
+    -- a branch where 0471 is not there yet.
+    if to_regclass('public.development_plans') is not null then
+      execute $q$
+        insert into public.player_reports (academy_id, player_id, author_id, kind, term, body, shared_with_family, published_at, plan_id)
+        select $1, $2, auth.uid(), 'report', 'Highlight', $3, true, now(), p.id
+          from public.development_plans p
+         where p.player_id = $2 and p.status = 'agreed'
+         order by p.version desc limit 1
+      $q$ using h.academy_id, h.player_id,
+                'A ' || lower(v_name) || ' highlight was added to the plan' || coalesce(': ' || h.note, '.') || ' ' || p_link;
+    end if;
     update public.player_highlights set in_plan_at = now() where id = p_highlight;
   end if;
 
