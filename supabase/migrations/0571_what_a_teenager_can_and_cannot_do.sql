@@ -292,7 +292,7 @@ begin
 end;
 $fn$;
 
--- The contact card (0040). A child gets no number and no "Message"; nobody gets "Message" to a child.
+-- The contact card (0040, as 0337 left it: a blocked pair is offered no Message). A child gets no number and no "Message"; nobody gets "Message" to a child.
 create or replace function public.member_contact(p_academy uuid, p_profile uuid)
 returns table (
   profile_id uuid,
@@ -330,6 +330,7 @@ begin
       case when not app_private.is_child_account(v_me) and (v_can_see or coalesce(v_them_staff, false))
            then p.phone::text else null end,
       (p_profile <> v_me and not v_child
+       and not app_private.blocked_between(v_me, p_profile)
        and (v_policy = 'open' or coalesce(v_me_staff,false) or coalesce(v_them_staff,false))),
       p_profile = v_me
     from public.academy_members am
