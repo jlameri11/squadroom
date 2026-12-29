@@ -47,7 +47,8 @@ export function ResultChart({ points, unit, label }: { points: Point[]; unit: st
         ))}
         {/* Direct labels: the first and the latest only. */}
         {[...new Set([0, last])].map((i) => (
-          <text key={i} x={x(i)} y={y(points[i].value) - 10} textAnchor={i === 0 && last > 0 ? 'start' : last > 0 ? 'end' : 'middle'} fontSize={11} fontWeight={700} fill="var(--ink)">
+          // The first label sits on the side of its point the line leaves from, so the line never runs through it.
+          <text key={i} x={x(i)} y={y(points[i].value) + (i === 0 && last > 0 && points[1].value > points[0].value ? 18 : -10)} textAnchor={i === 0 && last > 0 ? 'start' : last > 0 ? 'end' : 'middle'} fontSize={11} fontWeight={700} fill="var(--ink)">
             {formatValue(points[i].value, unit)}
           </text>
         ))}
