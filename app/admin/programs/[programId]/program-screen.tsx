@@ -12,6 +12,7 @@ import { OfficialRegoToggle } from './official-rego-toggle'
 import { PayTimingToggle } from './pay-timing-toggle'
 import { TrialGrading } from './trial-grading'
 import { ProgramDeposit, ConductSigned } from './program-deposit'
+import { Trialists } from './trialists'
 import { WhenOn } from '@/components/when-on'
 import { count } from '@/lib/plural'
 
@@ -249,6 +250,13 @@ export function ProgramScreen({ programId }: { programId: string }) {
 
           {/* Big Club Mode item 7 (0249): the coaches' ratings, the
               coordinator's pencil, Publish teams — switchable. */}
+          {/* hiro item 8 (0363): the trial's list, one action for a group, and the offer board. */}
+          {program.kind === 'trial' && (
+            <WhenOn feature="offers">
+              <Trialists programId={program.id} />
+            </WhenOn>
+          )}
+
           {program.kind === 'trial' && (
             <WhenOn feature="trial_ratings">
               <TrialGrading programId={program.id} academyId={program.academy_id} />

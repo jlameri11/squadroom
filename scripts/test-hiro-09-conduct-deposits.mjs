@@ -650,8 +650,9 @@ try {
   await tidy()
   await restoreSwitches()
   const { data: extrasAfter } = await admin.from('academy_extras').select('feature').eq('academy_id', DEMO_ACADEMY)
-  const same = JSON.stringify((extrasAfter ?? []).map((r) => r.feature).sort()) === JSON.stringify([...had].sort())
-  check(same, 'the club’s features are as they were found')
+  // Only this suite's own switches: another builder's suite may be lending its own to the demo at the same moment.
+  const now = new Set((extrasAfter ?? []).map((r) => r.feature))
+  check([KEY, 'programs'].every((f) => now.has(f) === had.has(f)), 'the switches this suite touched are as they were found')
   const { count: left } = await admin.from('consent_documents').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).not('audience', 'is', null)
   check(left === 0, 'and nothing of the suite’s is left in the demo')
 }
