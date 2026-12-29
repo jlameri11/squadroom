@@ -77,6 +77,7 @@ const setSwitch = async (a, f, on) => {
 const gatesBack = await holdOff(admin, DEMO_ACADEMY, ['safety_gates', 'concussion_standdown'])
 // Blue cards ride with Discipline; a full run lends it, and this suite proves a club WITHOUT it.
 await setSwitch(DEMO_ACADEMY, 'discipline', false)
+await setSwitch(DEMO_ACADEMY, 'club_site', false) // the full run lends it; this suite turns it on itself, later
 let takeBackPro = null
 const tidy = async () => {
   const { data: comps } = await admin.from('competitions').select('id').like('name', `${COMP} %`)

@@ -41,7 +41,8 @@ const { owner, coach, parent, ravens } = who
 const TARGET = new URL(process.env.NEXT_PUBLIC_SITE_URL || BASE).hostname
 const MAIN = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 
-/** A page as a stranger gets it: no cookie, any Host. */
+/** A page as a stranger gets it: no cookie, any Host. A redirect to the server's OWN address comes back from
+ *  Next as a bare path (it knows itself by its port, not by the Host sent), so it is read against MAIN there. */
 function page(path, host) {
   return new Promise((resolve, reject) => {
     const u = new URL(BASE + path)
@@ -49,7 +50,7 @@ function page(path, host) {
       let body = ''
       res.setEncoding('utf8')
       res.on('data', (c) => { body += c })
-      res.on('end', () => resolve({ status: res.statusCode, location: res.headers.location ?? null, body }))
+      res.on('end', () => resolve({ status: res.statusCode, location: res.headers.location ? (res.headers.location.startsWith('/') && MAIN === BASE ? MAIN + res.headers.location : res.headers.location) : null, body }))
     })
     req.on('error', reject)
     req.setTimeout(90000, () => req.destroy(new Error('timeout')))

@@ -121,10 +121,15 @@ try {
     const { count: u8n } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('team_id', '00000000-0000-0000-0000-0000000d0008')
     check(u8?.roster === u8n, 'the demo’s own U8s show their real roster')
     // The gaps close as they are filled.
-    await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: team.id, profile_id: coach.session.user.id, role: 'coach' })
+    // A coach needs a current Working With Children Check (0120); the demo's coach has none recorded, so
+    // lend one for this step and take exactly it back.
+    const { data: hadCheck } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', coach.session.user.id).maybeSingle()
+    if (!hadCheck) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: coach.session.user.id, kind: 'wwcc', number: 'WWC0000015E', outcome: 'cleared', verified_by: owner.session.user.id, expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10) })
+    const { error: tmErr } = await admin.from('team_members').insert({ academy_id: DEMO_ACADEMY, team_id: team.id, profile_id: coach.session.user.id, role: 'coach' })
     const t2 = (await view()).teams.find((x) => x.id === team.id)
-    check(!t2.gaps.includes('no_coach') && t2.gaps.includes('no_manager'), 'give it a coach and "no coach" goes; the manager gap stays')
+    check(!t2.gaps.includes('no_coach') && t2.gaps.includes('no_manager'), 'give it a coach and "no coach" goes; the manager gap stays', `${tmErr?.message ?? 'inserted'} ${JSON.stringify(t2.gaps)}`)
     await admin.from('team_members').delete().eq('team_id', team.id).eq('profile_id', coach.session.user.id)
+    if (!hadCheck) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', coach.session.user.id).eq('number', 'WWC0000015E')
   }
 
   // ============================================================ 3. who sees what
