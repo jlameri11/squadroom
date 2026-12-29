@@ -49,6 +49,30 @@ cancelled at Stripe.
 - `test-reminders` now accepts the club's name in front of a reminder's
   title, which is hiro 19 when a club has switched it on.
 
+**29 Dec 2026 (Tue), 10:55 pm: the sweep, and a broken Register found.**
+
+- **The Register on a game's page was laid out sideways at 375px** (the
+  heading, "Everyone's here", the list and Save in one row; the list a
+  46px strip). It was so with the squad vote on or off. Fixed in `4f2f94d`
+  (before and after pictures in `.shots/sweep/register/`). The deployed
+  commit (`389b98f`) has the same faulty line, so the live site almost
+  certainly shows it (not looked at on live). The fix is not deployed.
+- `scripts/sweep-roles.mjs`: eleven demo people, eight main screens, every
+  switch on and bare, 375 and 1440, light and dark: 352 screens measured
+  for sideways scroll, clipped or squeezed text, console errors and failed
+  requests. Final run: nothing flagged. About 50 looked at by eye, the
+  rest by the script only. It opens main screens only: game pages, squad
+  sub-screens, admin screens and sheets are not in it.
+- Also fixed: a coach's desk asked for minutes it was refused (403); the
+  Coach Pro tag cut feature names short at 375; eleven team-management
+  buttons drew without padding; Coach Pro lock cards sat flush.
+- Seen and left for Joey: "DEMO PREMIER LEA…" cut in the desk rail; the
+  Chat search placeholder cut at 375; the organiser's Home says 45 results
+  to enter and the desk 40; the owner reads "Admin" on the phone and
+  "Owner" on the desk.
+- Session stopped about 11 pm: everything that does not need Joey is
+  done; the deploy waits on Sam's two leftover rows (entry below).
+
 **What's new, 29 Dec 2026 (Tue), third deploy at about 7:30 pm, for Joey.**
 - The new look is live: the new typefaces and tokens on every screen, and on
   a screen 1024px or wider the white side-menu desk for five kinds of person
