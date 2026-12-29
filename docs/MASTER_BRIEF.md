@@ -99,3 +99,17 @@ Rules on top of HIRO_BUILD.md's:
 
 | When | What | Commit | Suite |
 |---|---|---|---|
+| 22–29 Dec | Step 0: everything in progress committed; desk checks; full suite green (197 suites); production build; DEPLOYED 29 Dec 12:45 pm | `97b924a` | all |
+
+## Joey, 29 Dec 2026 (after the Step 0 deploy), verbatim
+
+> Carry on from the master brief: prove and merge the five agent branches one at a time (club-admin, coach-pro, money, people, look last), full suite after each, deploy each merge on a weekday, update HIRO_PARITY. Also apply the 23 Dec dashboards note (coach and organiser designs, key numbers with trends). If you hit the usage limit, pick up exactly where you stopped. Don't stop to ask.
+
+Merge queue: club-admin → coach-pro → money → people → look. For each: the
+agent proves its items on the shared database and reports; it merges main
+into its branch; the lead merges the branch into main, regenerates the
+types, runs the full suite, fixes what breaks, deploys (weekdays), logs it
+and updates HIRO_PARITY. The 23 Dec designs (`design/dashboard-coach.dc.html`,
+`design/dashboard-organiser.dc.html`, the key-numbers row on
+`design/dashboard-club.dc.html`) are Agent 4's: real numbers only, a trend
+only when both periods can be measured.

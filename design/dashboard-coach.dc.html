@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squadroom — Coach dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAFAF8}
+a{color:#0B0B0C}a:hover{color:#13233F}
+.bc{font-family:'Barlow Condensed',sans-serif;font-weight:700;text-transform:uppercase;line-height:1}
+.lbl{font-size:11px;letter-spacing:1.3px;font-weight:600;text-transform:uppercase;color:#8F8C86}
+.side a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;text-decoration:none;color:#45433F;font:700 17px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.4px;border-left:4px solid transparent}
+.side a.on{color:#0B0B0C;border-left-color:{{club}};background:#F4F2EE}
+.side a b{margin-left:auto;font:600 12px Inter,sans-serif;background:#0B0B0C;color:#fff;border-radius:3px;padding:2px 7px}
+.col{background:#fff;border:1px solid #E6E3DC;border-top:4px solid #0B0B0C;border-radius:4px;padding:22px;min-width:0}
+.kpi{background:#fff;border:1px solid #E6E3DC;border-radius:4px;padding:16px 18px;min-width:0}
+.kpi .v{font:700 40px/1 'Barlow Condensed',sans-serif;margin-top:8px}
+.up{font:600 12px Inter,sans-serif;color:#166534}.dn{font:600 12px Inter,sans-serif;color:#B91C1C}.mid{font:600 12px Inter,sans-serif;color:#6B6862}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 0;border-top:1px solid #EEEBE5}
+.go{border:0;border-radius:4px;padding:9px 14px;font:600 13px Inter,sans-serif;background:#0B0B0C;color:#fff;cursor:pointer;white-space:nowrap}
+.alt{border:1px solid #CFCBC2;border-radius:4px;padding:8px 13px;font:600 13px Inter,sans-serif;background:#fff;color:#0B0B0C;cursor:pointer;white-space:nowrap}
+.tag{font:600 11px Inter,sans-serif;padding:4px 8px;border-radius:3px;white-space:nowrap}
+.in{background:#0B0B0C;color:#fff}.out{border:1px solid #CFCBC2;color:#6B6862}.q{border:1px dashed #C2410C;color:#C2410C}
+.tick{width:24px;height:24px;border:2px solid #0B0B0C;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;font:700 13px Inter,sans-serif;flex:none}
+.tick.on{background:#0B0B0C;color:#fff}
+.toast{margin-top:16px;background:#fff;color:#0B0B0C;border-radius:4px;padding:12px 16px;display:inline-flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px;max-width:360px}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: Inter, system-ui, sans-serif; color: #0B0B0C; background: #FAFAF8">
+
+<nav aria-label="Coach menu" class="side" style="flex: 0 0 248px; background: #fff; border-right: 1px solid #E6E3DC; padding: 20px 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 0 18px 18px; border-bottom: 1px solid #EEEBE5; margin-bottom: 10px">
+<div style="width: 42px; height: 42px; border-radius: 50%; background: #0B0B0C; color: #fff; font: 600 14px Inter, sans-serif; display: flex; align-items: center; justify-content: center">MO</div>
+<div><div class="bc" style="font-size: 20px">Coach Marcus</div><div style="font-size: 12px; color: #6B6862">U14 SPL · NRIFA</div></div>
+</div>
+<div class="lbl" style="padding: 8px 18px 4px">My team</div>
+<a href="#" class="on"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>Today</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/></svg>Squad</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg>Chat<b>5</b></a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Fixtures</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>Attendance</a>
+<div class="lbl" style="padding: 16px 18px 4px">Coach Pro</div>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M3 12h4M17 12h4"/></svg>Match board</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 9l5 3-5 3z"/></svg>Highlights<b>2</b></a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19l5-6 4 3 7-9"/></svg>Development</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6"/></svg>Playbook</a>
+<div style="flex: 1"></div>
+<div style="margin: 10px 14px 0; padding: 12px; border: 1px solid #E6E3DC; border-radius: 4px; font-size: 13px"><div class="lbl" style="margin-bottom: 4px">You're also</div>Parent at NRIFA · <a href="#" style="font-weight: 600">Switch</a></div>
+</nav>
+
+<main style="flex: 1 1 760px; min-width: 0">
+<section style="background: {{club}}; color: #fff; padding: 28px 32px 26px; position: relative">
+<div class="lbl" style="color: rgba(255,255,255,.7)">Thursday 14 January</div>
+<h1 class="bc" style="margin: 8px 0 0; font-size: 60px">Training tonight. Game Sunday.</h1>
+<div style="margin-top: 10px; font-size: 15px; color: rgba(255,255,255,.85)">5:30 pm · Hawthorne Park Field 2 · 14 of 17 coming</div>
+<div class="toast" role="status"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><div><b>Training in 45 min</b><div style="font-size: 12px; color: #6B6862">Hawthorne Park · get directions</div></div></div>
+</section>
+
+<div style="padding: 24px 32px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
+<div class="kpi"><div class="lbl">Coming tonight</div><div class="v">14/17</div><div class="up">▲ 2 on last week</div></div>
+<div class="kpi"><div class="lbl">Attendance this term</div><div class="v">86%</div><div class="up">▲ 4 pts</div></div>
+<div class="kpi"><div class="lbl">Minutes shared fairly</div><div class="v">15/17</div><div class="dn">▼ 2 players under half</div></div>
+<div class="kpi"><div class="lbl">League position</div><div class="v">2nd</div><div class="mid">1 point off top</div></div>
+</div>
+
+<div style="padding: 20px 32px 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start">
+<section class="col" aria-label="Tonight's attendance">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="bc" style="margin: 0; font-size: 28px">Tonight's attendance</h2><button class="alt">Mark all here</button></div>
+<div style="margin-top: 10px">
+<div class="row"><span style="display: flex; gap: 10px; align-items: center"><span class="tick on">✓</span>Leo W. · 7</span><span class="tag in">Going</span></div>
+<div class="row"><span style="display: flex; gap: 10px; align-items: center"><span class="tick on">✓</span>Ari K. · 4</span><span class="tag in">Going</span></div>
+<div class="row"><span style="display: flex; gap: 10px; align-items: center"><span class="tick"></span>Sam T. · 10</span><span class="tag out">Out · school</span></div>
+<div class="row"><span style="display: flex; gap: 10px; align-items: center"><span class="tick"></span>Noah P. · 9</span><span class="tag q">No answer</span></div>
+<div class="row"><span style="display: flex; gap: 10px; align-items: center"><span class="tick"></span>Jai M. · 1</span><span class="tag q">No answer</span></div>
+</div>
+<div style="margin-top: 12px"><button class="go">Nudge the 3</button></div>
+</section>
+
+<section class="col" aria-label="Sunday's line-up">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="bc" style="margin: 0; font-size: 28px">Sunday v St Ives</h2><span class="lbl">Private</span></div>
+<svg viewBox="0 0 300 200" style="width: 100%; margin-top: 14px; background: #0B0B0C; border-radius: 4px" role="img" aria-label="4-3-3 line-up on a pitch">
+<g fill="none" stroke="#3A3A3F" stroke-width="1.5"><rect x="8" y="8" width="284" height="184"/><line x1="150" y1="8" x2="150" y2="192"/><circle cx="150" cy="100" r="24"/><rect x="8" y="60" width="40" height="80"/><rect x="252" y="60" width="40" height="80"/></g>
+<g fill="#fff" font-family="Inter,sans-serif" font-size="9" font-weight="700" text-anchor="middle">
+<circle cx="30" cy="100" r="9"/><circle cx="80" cy="40" r="9"/><circle cx="75" cy="80" r="9"/><circle cx="75" cy="120" r="9"/><circle cx="80" cy="160" r="9"/><circle cx="145" cy="60" r="9"/><circle cx="135" cy="100" r="9"/><circle cx="145" cy="140" r="9"/><circle cx="225" cy="45" r="9"/><circle cx="235" cy="100" r="9"/><circle cx="225" cy="155" r="9"/>
+</g>
+<g fill="#0B0B0C" font-family="Inter,sans-serif" font-size="9" font-weight="700" text-anchor="middle"><text x="30" y="103">1</text><text x="80" y="43">2</text><text x="75" y="83">5</text><text x="75" y="123">4</text><text x="80" y="163">3</text><text x="145" y="63">8</text><text x="135" y="103">6</text><text x="145" y="143">10</text><text x="225" y="48">7</text><text x="235" y="103">9</text><text x="225" y="158">11</text></g>
+</svg>
+<div style="font-size: 13px; color: #6B6862; margin-top: 10px">4-3-3 · 3 on the bench · Jai and Noah need more minutes</div>
+<div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap"><button class="go">Publish line-up</button><button class="alt">Open match board</button></div>
+</section>
+
+<section class="col" aria-label="Highlights to review">
+<h2 class="bc" style="margin: 0; font-size: 28px">Highlights to review</h2>
+<div class="row" style="margin-top: 10px"><div><div style="font-weight: 600">Leo · assist v Hawks · 61'</div><div style="font-size: 13px; color: #6B6862">Sent yesterday</div></div><button class="go">Watch</button></div>
+<div class="row"><div><div style="font-weight: 600">Ari · save v Ravens · 12'</div><div style="font-size: 13px; color: #6B6862">Sent by a parent · Mon</div></div><button class="go">Watch</button></div>
+<div style="font-size: 12px; color: #8F8C86; margin-top: 10px">Your feedback is seen by the player and their parents.</div>
+</section>
+</div>
+<p style="padding: 0 32px 24px; margin: 0; font-size: 12px; color: #8F8C86">Sample data</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"club":{"editor":"color","default":"#13233F"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return { club: this.props.club ?? '#13233F' };
+}
+}
+</script>
+</body>
+</html>
