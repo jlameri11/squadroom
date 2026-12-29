@@ -67,11 +67,28 @@ export async function hiroSuite({ item, switches = [], people = ['owner', 'coach
   // The switches as found; only the ones named are ever written.
   const { data: before } = await admin.from('academy_extras').select('academy_id, feature').in('academy_id', ORGS)
   const had = new Set((before ?? []).map((r) => `${r.academy_id}:${r.feature}`))
-  const setSwitch = async (feature, on, academy = DEMO_ACADEMY) => {
+  // The database is shared with other agents' suites, which lend and return whole feature lists
+  // around this one: what this suite last asked of ITS OWN switches is held, re-asserted every
+  // couple of seconds, until it hands them back.
+  const want = new Map()
+  const write = async (feature, on, academy) => {
     if (on) await admin.from('academy_extras').upsert({ academy_id: academy, feature }, { onConflict: 'academy_id,feature', ignoreDuplicates: true })
     else await admin.from('academy_extras').delete().eq('academy_id', academy).eq('feature', feature)
   }
+  const setSwitch = async (feature, on, academy = DEMO_ACADEMY) => { want.set(`${academy}:${feature}`, on); await write(feature, on, academy) }
+  let holding = false
+  const hold = setInterval(async () => {
+    if (holding || !want.size) return
+    holding = true
+    try {
+      const { data } = await admin.from('academy_extras').select('academy_id, feature').in('academy_id', ORGS).in('feature', switches)
+      const now = new Set((data ?? []).map((r) => `${r.academy_id}:${r.feature}`))
+      for (const [k, on] of want) if (now.has(k) !== on) { const [a, f] = k.split(':'); await write(f, on, a) }
+    } catch {} finally { holding = false }
+  }, 2000)
+  hold.unref?.()
   const restoreSwitches = async () => {
+    clearInterval(hold); want.clear()
     for (const f of switches) for (const a of ORGS) await setSwitch(f, had.has(`${a}:${f}`), a)
     const { data: after } = await admin.from('academy_extras').select('academy_id, feature').in('academy_id', ORGS)
     const now = new Set((after ?? []).map((r) => `${r.academy_id}:${r.feature}`))

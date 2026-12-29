@@ -211,7 +211,7 @@ try {
   head('6. A league: an entry fee received, and a referee run marked paid')
   {
     await setSwitch(KEY, true, DEMO_LEAGUE)
-    const { data: comp, error: cErr } = await admin.from('competitions').insert({ organiser_id: DEMO_LEAGUE, name: `${TAG} Cup`, type: 'season', season: '2099', status: 'draft', mode: 'managed', visibility: 'participants', created_by: organiser.session.user.id }).select('id').single()
+    const { data: comp, error: cErr } = await admin.from('competitions').insert({ organiser_id: DEMO_LEAGUE, name: `${TAG} Cup`, type: 'season', season: '2099', status: 'active', mode: 'managed', visibility: 'participants', created_by: organiser.session.user.id }).select('id').single()
     if (cErr) throw new Error(`competition: ${cErr.message}`)
     const { data: entries, error: eErr } = await admin.from('competition_entries').insert([
       { competition_id: comp.id, academy_id: null, team_id: null, display_name: `${TAG} Rovers`, division: 'U10' },

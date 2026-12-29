@@ -437,7 +437,7 @@ begin
                    'kind', 'staff_pay', 'date', s.worked_on, 'due', coalesce(s.paid_on, s.worked_on),
                    'number', 'STAFF-' || upper(substr(md5(s.id::text), 1, 8)),
                    'contact', s.person_name,
-                   'description', 'Casual staff: ' || trim(to_char(s.quantity, 'FM990.##'), '.') || ' ' || case when s.quantity = 1 then rtrim(s.unit, 's') else s.unit end
+                   'description', 'Casual staff: ' || trim(to_char(s.quantity, 'FM990.99'), '.') || ' ' || case when s.quantity = 1 then rtrim(s.unit, 's') else s.unit end
                                   || coalesce(' — ' || s.note, ''),
                    'quantity', s.quantity, 'unit_cents', s.rate_cents, 'amount_cents', s.amount_cents,
                    'team', null, 'program', null)
