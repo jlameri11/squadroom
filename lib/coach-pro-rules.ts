@@ -181,3 +181,52 @@ export function eventSubscriptionId(event: EventLike | null | undefined): string
       return null
   }
 }
+
+// ------------------------------------------------ a failed card (0521, 0608)
+
+/** Joey, 30 Dec 2026: a failed card keeps Coach Pro for seven days, then it stops. The database's copy is app_private.coach_pro_grace(). */
+export const GRACE_DAYS = 7
+
+/**
+ * The one plain line the people who manage a team's Coach Pro read while
+ * its card has failed: that it failed, and the day Coach Pro stops. The
+ * dates are the database's (coach_pro_state: failed_at, stops_at), printed
+ * in the club's timezone by the caller's `day`.
+ */
+export function failedCardLine(a: { teamName: string; stopsAt: string | null; now?: number }, day: (iso: string) => string): string {
+  if (!a.stopsAt) return `${a.teamName}: the card failed.`
+  const over = new Date(a.stopsAt).getTime() <= (a.now ?? Date.now())
+  return over
+    ? `${a.teamName}: the card failed and Coach Pro stopped on ${day(a.stopsAt)}.`
+    : `${a.teamName}: the card failed. Coach Pro stops on ${day(a.stopsAt)} unless it is paid.`
+}
+
+/**
+ * A Checkout session that only collects a new card for a team's Coach Pro
+ * subscription (no charge is made by the session; the confirm route makes
+ * the card the subscription's and tries the unpaid invoice on it). Cards
+ * only, on Squadroom's own account, like the subscription itself.
+ */
+export function cardUpdateParams(a: { teamId: string; academyId: string; profileId: string; customer: string; site: string }) {
+  const metadata = { kind: 'coach_pro', purpose: 'card', academy_id: a.academyId, team_id: a.teamId, profile_id: a.profileId }
+  return {
+    mode: 'setup' as const,
+    payment_method_types: ['card' as const],
+    customer: a.customer,
+    client_reference_id: a.teamId,
+    metadata,
+    setup_intent_data: { metadata },
+    success_url: `${a.site}/more/coach-pro?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${a.site}/more/coach-pro?cancelled=1`,
+  }
+}
+
+/** The setup intent a finished "update card" session made, and the team it is for; null for anything else. */
+export function finishedCardSession(session: (SessionLike & { setup_intent?: IdOrObject }) | null | undefined): { teamId: string; setupIntent: string } | null {
+  if (!session || session.livemode === true) return null
+  if (session.mode !== 'setup' || session.metadata?.kind !== 'coach_pro' || session.metadata.purpose !== 'card') return null
+  if (session.status !== 'complete') return null
+  const teamId = session.metadata.team_id ?? ''
+  const si = idOf(session.setup_intent)
+  return UUID.test(teamId) && si ? { teamId, setupIntent: si } : null
+}

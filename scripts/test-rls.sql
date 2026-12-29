@@ -9385,6 +9385,120 @@ begin
     insert into rls_results values (5204,'Coach Pro keeps working for seven days after a failed card and then is off; a team that ends is off and its subscription is queued to be cancelled at Stripe (0521)', r5204);
   end;
 
+  -- 0608: Coach Pro says when a failed card stops it (Joey, 30 Dec 2026).
+  -- The grace is a stored day the gate reads by itself; the two dates reach
+  -- only the people who manage the team's Coach Pro; a team that goes
+  -- queues its cancellation once however it went.
+  declare
+    r6080 text := 'FAIL (did not finish)'; r6081 text := 'FAIL (did not finish)'; r6082 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    v_owner uuid; v_ok boolean; v_s jsonb; v_row jsonb; v_first timestamptz; v_t1 uuid; v_t2 uuid; v_t3 uuid; v_n int; v_why text := '';
+  begin
+    begin
+      select m.profile_id into v_owner from public.academy_members m where m.academy_id = ACAD_A and m.status = 'active' and 'owner' = any (m.roles)
+         and not exists (select 1 from public.platform_admins pa where pa.profile_id = m.profile_id) order by m.profile_id limit 1;
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      delete from public.team_coach_pro where team_id = U8;
+      perform public.coach_pro_record(U8, 'active', null, 'cus_rls', 'sub_rls_grace', null, now() + interval '20 days', false, 1000, 'aud', 'month');
+      perform public.coach_pro_record(U8, 'past_due', null, 'cus_rls', 'sub_rls_grace', null, now() + interval '20 days', false, 1000, 'aud', 'month');
+
+      -- 6080: the card failed. Still on; the owner reads the two dates; a parent reads a yes and nothing of the card.
+      perform set_config('request.jwt.claims', json_build_object('sub',v_owner,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_s := public.coach_pro_state(ACAD_A);
+      execute 'reset role';
+      select t into v_row from jsonb_array_elements(v_s -> 'teams') t where t ->> 'team_id' = U8::text;
+      v_ok := app_private.coach_pro_on(U8) and app_private.pro_feature_on(U8, 'match_board') is not null
+              and v_s -> 'on' ? U8::text and v_row ->> 'status' = 'past_due' and v_row ->> 'source' = 'stripe'
+              and (v_row ->> 'failed_at')::timestamptz = (select past_due_since from public.team_coach_pro where team_id = U8)
+              and (v_row ->> 'stops_at')::timestamptz = (v_row ->> 'failed_at')::timestamptz + interval '7 days'
+              and app_private.coach_pro_stops_at(U8) = (v_row ->> 'stops_at')::timestamptz;
+      if not coalesce(v_ok, false) then v_why := v_why || ' owner row '||coalesce(v_row::text,'null'); end if;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_s := public.coach_pro_state(ACAD_A);
+      execute 'reset role';
+      v_ok := v_ok and v_s -> 'on' ? U8::text and jsonb_array_length(v_s -> 'teams') = 0 and v_s::text not like '%stops_at%' and v_s::text not like '%failed_at%';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_s := public.coach_pro_state(ACAD_A);
+      execute 'reset role';
+      v_ok := v_ok and jsonb_array_length(v_s -> 'on') = 0 and jsonb_array_length(v_s -> 'teams') = 0;
+      r6080 := case when coalesce(v_ok, false) then 'PASS' else 'FAIL ('||v_why||'; parent/outsider '||v_s::text||')' end;
+
+      -- 6081: day 8 with NOTHING arriving: only the stored day is older. Then paid on day 3 of a failure; then a second failure later.
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      update public.team_coach_pro set past_due_since = now() - interval '7 days 1 minute' where team_id = U8;
+      perform set_config('request.jwt.claims', json_build_object('sub',v_owner,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_s := public.coach_pro_state(ACAD_A);
+      execute 'reset role';
+      select t into v_row from jsonb_array_elements(v_s -> 'teams') t where t ->> 'team_id' = U8::text;
+      v_ok := not app_private.coach_pro_on(U8) and not coalesce(app_private.pro_feature_on(U8, 'match_board'), false)
+              and not (v_s -> 'on' ? U8::text) and (v_row ->> 'is_on')::boolean = false and (v_row ->> 'stops_at')::timestamptz < now();
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      update public.team_coach_pro set past_due_since = now() - interval '3 days' where team_id = U8;
+      v_first := (select past_due_since from public.team_coach_pro where team_id = U8);
+      v_ok := v_ok and app_private.coach_pro_on(U8);
+      -- Stripe retries and fails again inside the window: the seven days are NOT restarted.
+      perform public.coach_pro_record(U8, 'past_due', null, 'cus_rls', 'sub_rls_grace', null, now() + interval '20 days', false, 1000, 'aud', 'month');
+      v_ok := v_ok and (select past_due_since from public.team_coach_pro where team_id = U8) = v_first;
+      -- Paid on day 3: cleared, on, no date left to show.
+      perform public.coach_pro_record(U8, 'active', null, 'cus_rls', 'sub_rls_grace', null, now() + interval '20 days', false, 1000, 'aud', 'month');
+      v_ok := v_ok and app_private.coach_pro_on(U8) and app_private.coach_pro_stops_at(U8) is null
+              and (select past_due_since is null and status = 'active' from public.team_coach_pro where team_id = U8);
+      -- A second failure later: a NEW seven days, counted from now, not from the first failure.
+      perform public.coach_pro_record(U8, 'past_due', null, 'cus_rls', 'sub_rls_grace', null, now() + interval '20 days', false, 1000, 'aud', 'month');
+      v_ok := v_ok and app_private.coach_pro_on(U8) and (select past_due_since > v_first + interval '2 days' from public.team_coach_pro where team_id = U8)
+              and app_private.coach_pro_stops_at(U8) > now() + interval '6 days 23 hours';
+      r6081 := case when coalesce(v_ok, false) then 'PASS' else 'FAIL (row '||(select to_jsonb(c)::text from public.team_coach_pro c where team_id = U8)||')' end;
+
+      -- 6082: a team that goes. Ended and then deleted: ONE request. Deleted outright: one. Without a subscription: none.
+      insert into public.teams (academy_id, name, age_group) values (ACAD_A, 'RLS gone A', 'U9') returning id into v_t1;
+      insert into public.teams (academy_id, name, age_group) values (ACAD_A, 'RLS gone B', 'U9') returning id into v_t2;
+      insert into public.teams (academy_id, name, age_group) values (ACAD_A, 'RLS gone C', 'U9') returning id into v_t3;
+      perform public.coach_pro_record(v_t1, 'active', null, 'cus_rls', 'sub_rls_gone_a', null, now() + interval '20 days', false, 1000, 'aud', 'month');
+      perform public.coach_pro_record(v_t2, 'past_due', null, 'cus_rls', 'sub_rls_gone_b', null, now() + interval '20 days', false, 1000, 'aud', 'month');
+      perform public.comp_coach_pro(v_t3, null, 'rls', true);
+      update public.teams set status = 'ended', ended_at = now() where id = v_t1;
+      update public.teams set status = 'active', ended_at = null where id = v_t1;
+      update public.teams set status = 'ended', ended_at = now() where id = v_t1;
+      delete from public.teams where id in (v_t1, v_t2, v_t3);
+      select count(*) into v_n from public.billing_jobs j where j.kind = 'cancel_coach_pro' and j.payload ->> 'subscription' in ('sub_rls_gone_a', 'sub_rls_gone_b') and j.done_at is null;
+      v_ok := v_n = 2
+              and (select count(*) from public.billing_jobs j where j.payload ->> 'subscription' = 'sub_rls_gone_a') = 1
+              and (select j.payload ->> 'reason' from public.billing_jobs j where j.payload ->> 'subscription' = 'sub_rls_gone_a') = 'team_ended'
+              and (select j.payload ->> 'reason' from public.billing_jobs j where j.payload ->> 'subscription' = 'sub_rls_gone_b') = 'team_deleted'
+              and not exists (select 1 from public.billing_jobs j where j.payload ->> 'team_id' = v_t3::text)
+              and not exists (select 1 from public.team_coach_pro c where c.team_id in (v_t1, v_t2, v_t3));
+      -- The queue is the server's: no browser reads it or writes to it.
+      perform set_config('request.jwt.claims', json_build_object('sub',v_owner,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      begin
+        execute 'select count(*) from public.billing_jobs' into v_n;
+        v_ok := v_ok and v_n = 0;
+      exception when insufficient_privilege then null; end;
+      begin
+        insert into public.billing_jobs (kind, payload) values ('cancel_coach_pro', '{"subscription":"sub_somebody_elses"}'::jsonb);
+        v_ok := false;
+      exception when others then null; end;
+      execute 'reset role';
+      r6082 := case when coalesce(v_ok, false) then 'PASS' else 'FAIL (requests waiting '||v_n||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r6080 := case when r6080 = 'PASS' then r6080 else 'FAIL (stopped: '||sqlerrm||')' end;
+        r6081 := case when r6081 = 'PASS' then r6081 else 'FAIL (stopped: '||sqlerrm||')' end;
+        r6082 := case when r6082 = 'PASS' then r6082 else 'FAIL (stopped: '||sqlerrm||')' end;
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (6080,'a failed card: Coach Pro stays on and the people who manage the team read the day it failed and the day it stops (seven days on); a parent reads a yes and nothing of the card, another club nothing (0608)', r6080);
+    insert into rls_results values (6081,'day 8 with no webhook: off by the stored day alone; a retry inside the window does not restart it, paying clears it, and a second failure later starts a new seven days (0608)', r6081);
+    insert into rls_results values (6082,'a team that ends, is reopened, ends and is deleted asks for ONE cancellation; a team deleted outright asks for one; a team with no subscription for none; no browser reads or writes the queue (0521, 0608)', r6082);
+  end;
+
   -- 0523: Analysis Pro for one child (the master brief of 22 Dec, AGENT 3 b).
   -- The six tables are the server's; a child's entitlement is given only by
   -- the server (a verified purchase) or a comp; "Analysis Pro for this child"

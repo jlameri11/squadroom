@@ -28,6 +28,8 @@ export function SeasonControl({ teamId, status }: { teamId: string; status: stri
     setBusy(false)
     setConfirming(false)
     if (error) return setError(error.message)
+    // A team that ended stops being charged for Coach Pro: the database has queued it (0521); this does it now instead of at the daily sweep.
+    if (next === 'ended') void fetch('/api/coach-pro/team-gone', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ teamId }) }).catch(() => null)
     router.refresh()
   }
 

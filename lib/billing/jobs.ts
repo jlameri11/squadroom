@@ -63,8 +63,15 @@ export function registerBillingJob(kind: string, handler: JobHandler) {
   handlers[kind] = handler
 }
 
-export async function drainBillingJobs(stripe: Stripe, admin: Db, limit = 25): Promise<{ done: number; failed: number; left: number }> {
-  const { data: jobs } = await admin.from('billing_jobs').select('id, kind, payload, attempts').is('done_at', null).lt('attempts', 12).order('id').limit(limit)
+/**
+ * `only` narrows a drain to one team's jobs of one kind (0608: the screen
+ * that has just ended a team asks for that team's cancellation now, and
+ * must not be able to start anybody else's work).
+ */
+export async function drainBillingJobs(stripe: Stripe, admin: Db, limit = 25, only?: { kind: string; teamId: string }): Promise<{ done: number; failed: number; left: number }> {
+  let q = admin.from('billing_jobs').select('id, kind, payload, attempts').is('done_at', null).lt('attempts', 12)
+  if (only) q = q.eq('kind', only.kind).eq('payload->>team_id', only.teamId)
+  const { data: jobs } = await q.order('id').limit(limit)
   let done = 0
   let failed = 0
   // Several "count the bill again" for one club are one count.
@@ -96,6 +103,21 @@ export async function resyncClubBills(stripe: Stripe, admin: Db): Promise<number
   let n = 0
   for (const row of data ?? []) {
     await syncClubBilling(stripe, admin, row.stripe_subscription_id as string).then(() => n++).catch(() => null)
+  }
+  return n
+}
+
+/**
+ * Every team's own Coach Pro subscription read back from Stripe (0608): the
+ * safety net for a webhook that never landed, so a failed card is heard —
+ * and its seven days start — within a day even then, and a payment that
+ * recovered is heard too.
+ */
+export async function resyncCoachPro(stripe: Stripe, admin: Db): Promise<number> {
+  const { data } = await admin.from('team_coach_pro').select('stripe_subscription_id').eq('source', 'stripe').in('status', ['active', 'past_due']).not('stripe_subscription_id', 'is', null).limit(500)
+  let n = 0
+  for (const row of data ?? []) {
+    await syncSubscription(stripe, admin as never, row.stripe_subscription_id as string).then(() => n++).catch(() => null)
   }
   return n
 }

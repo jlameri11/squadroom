@@ -41,6 +41,12 @@ export type CoachProTeam = {
   until: string | null
   cancel_at_period_end: boolean
   can_manage: boolean
+  /** stripe (its own subscription) · bill (a line on the club's Squadroom bill) · comp; null when the team never had it. (0608) */
+  source?: 'stripe' | 'bill' | 'comp' | null
+  /** The day the card first failed, while it is still failed. (0608) */
+  failed_at?: string | null
+  /** The day Coach Pro stops unless it is paid: seven days after the card failed. In the past once it has stopped. (0608) */
+  stops_at?: string | null
 }
 
 export type CoachPro = {

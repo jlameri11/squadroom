@@ -67,3 +67,38 @@ export async function holdOff(admin, academyId, features) {
     for (const r of rows) await admin.from('academy_extras').upsert(r, { onConflict: 'academy_id,feature', ignoreDuplicates: true })
   }
 }
+
+// ---------------------------------------------- a failed card, and a team that goes (0521, 0608)
+
+/**
+ * What the server records after Stripe, without Stripe: `coach_pro_record`
+ * through the service role with a made-up subscription id (`sub_suite_…`).
+ * Returns the function's word (added, past_due, renewed, same, cancelled, stale).
+ */
+export async function recordCoachPro(admin, teamId, status, { sub = 'sub_suite_grace', profile = null, days = 30, customer = 'cus_suite' } = {}) {
+  const { data, error } = await admin.rpc('coach_pro_record', {
+    p_team: teamId, p_status: status, p_profile: profile, p_customer: customer, p_subscription: sub, p_session: null,
+    p_period_end: new Date(Date.now() + days * 864e5).toISOString(), p_cancel_at_period_end: false, p_price_cents: 1000, p_currency: 'aud', p_interval: 'month',
+  })
+  if (error) throw new Error(`coach_pro_record: ${error.message}`)
+  return data
+}
+
+/**
+ * THE SUITE'S CLOCK for the grace: the gate reads one stored day
+ * (`team_coach_pro.past_due_since`) against now(), so "N days after the card
+ * failed" is that day moved N days back — nothing else is touched and no
+ * function is called, which is exactly what "no webhook arrived" means.
+ */
+export async function failedDaysAgo(admin, teamId, days) {
+  const { error } = await admin.from('team_coach_pro').update({ past_due_since: new Date(Date.now() - days * 864e5).toISOString() }).eq('team_id', teamId)
+  if (error) throw new Error(error.message)
+}
+
+/** The cancellations waiting (or done) for these subscriptions or this team, oldest first. */
+export async function cancelRequests(admin, { subscription, teamId }) {
+  let q = admin.from('billing_jobs').select('id, payload, attempts, done_at, last_error, result').eq('kind', 'cancel_coach_pro')
+  q = subscription ? q.eq('payload->>subscription', subscription) : q.eq('payload->>team_id', teamId)
+  const { data } = await q.order('id')
+  return data ?? []
+}

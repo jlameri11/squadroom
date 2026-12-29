@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { billingStripe, type Db } from '@/lib/billing/server'
-import { drainBillingJobs, emailBillingReminders, resyncClubBills } from '@/lib/billing/jobs'
+import { drainBillingJobs, emailBillingReminders, resyncClubBills, resyncCoachPro } from '@/lib/billing/jobs'
 import '@/lib/analysis-pro/jobs'
 
 /**
@@ -24,6 +24,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { resync?: boolean; email?: boolean } | null
   const jobs = await drainBillingJobs(s.stripe, admin, 50)
   const resynced = body?.resync ? await resyncClubBills(s.stripe, admin) : 0
+  const coachPro = body?.resync ? await resyncCoachPro(s.stripe, admin) : 0
   const emailed = body?.email ? await emailBillingReminders(admin) : 0
-  return NextResponse.json({ ok: true, ...jobs, resynced, emailed })
+  return NextResponse.json({ ok: true, ...jobs, resynced, coach_pro_resynced: coachPro, emailed })
 }

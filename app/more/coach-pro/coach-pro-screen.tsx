@@ -7,7 +7,7 @@ import { CoachProLock } from '@/components/coach-pro-lock'
 import { useCurrentOrg } from '@/lib/use-current-org'
 import { PRO_FEATURES, useFeatures } from '@/lib/features'
 import { forgetCoachPro, useCoachPro, type CoachProTeam } from '@/lib/coach-pro'
-import { priceLabel } from '@/lib/coach-pro-rules'
+import { failedCardLine, priceLabel } from '@/lib/coach-pro-rules'
 
 /**
  * More → Coach Pro (Joey, 20 Dec 2026; 0450): each team the person runs, on
@@ -43,10 +43,11 @@ export function CoachProScreen() {
     }
     let live = true
     void fetch('/api/coach-pro/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session }) })
-      .then(async (r) => ({ ok: r.ok, j: (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string } }))
+      .then(async (r) => ({ ok: r.ok, j: (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; card?: boolean; paid?: boolean } }))
       .then(({ ok, j }) => {
         if (!live) return
-        if (ok && j.ok) setNote('Coach Pro is on.')
+        if (ok && j.ok && j.card) setNote(j.paid ? 'Paid. Coach Pro carries on.' : 'The new card is saved. The payment has not gone through yet.')
+        else if (ok && j.ok) setNote('Coach Pro is on.')
         else setError(j.error ?? 'We could not check that payment. Open this screen again to try.')
         forgetCoachPro(org.id)
       })
@@ -66,6 +67,25 @@ export function CoachProScreen() {
       if (!r.ok) setError(j.error ?? 'That did not work. Try again.')
       else setNote(resume ? `${team.team_name} keeps Coach Pro.` : `${team.team_name}: Coach Pro ends when the paid time runs out.`)
       forgetCoachPro(org?.id)
+    } catch {
+      setError('No connection. Try again.')
+    }
+    setBusy(null)
+  }
+
+  // "Update card": Stripe's own page collects it; back here the confirm route tries the unpaid invoice on it.
+  async function updateCard(team: CoachProTeam) {
+    setBusy(team.team_id)
+    setError(null)
+    setNote(null)
+    try {
+      const r = await fetch('/api/coach-pro/card', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ teamId: team.team_id }) })
+      const j = (await r.json().catch(() => ({}))) as { url?: string; error?: string }
+      if (r.ok && j.url) {
+        window.location.assign(j.url)
+        return
+      }
+      setError(j.error ?? 'That did not work. Try again.')
     } catch {
       setError('No connection. Try again.')
     }
@@ -103,9 +123,27 @@ export function CoachProScreen() {
                     <span className="block text-sm text-ink-2" data-pro-until>
                       {t.status === 'comped'
                         ? t.until ? `On until ${day(t.until)}` : 'On'
+                        : t.status === 'past_due' ? (t.stops_at ? `On until ${day(t.stops_at)}` : 'On')
                         : t.cancel_at_period_end ? `Ends ${t.until ? day(t.until) : 'soon'}` : `On · renews ${t.until ? day(t.until) : 'monthly'}`}
                     </span>
                   </span>
+                  {t.status === 'past_due' && t.can_manage && (
+                    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 border-t pt-2" style={{ borderColor: 'var(--line)' }} data-pro-card-failed>
+                      <p className="min-w-0 flex-1 basis-40 text-sm" role="status" data-pro-failed-line>
+                        {failedCardLine({ teamName: t.team_name, stopsAt: t.stops_at ?? null }, day)}
+                      </p>
+                      {t.source === 'bill' ? (
+                        <Link href="/more/billing" className="min-w-fit flex-none rounded-full border px-3 py-2 text-sm font-semibold" style={{ borderColor: 'var(--line)', color: 'var(--brand-text)' }} data-pro-update-card>
+                          Open Billing
+                        </Link>
+                      ) : (
+                        <button type="button" disabled={busy === t.team_id} onClick={() => updateCard(t)}
+                          className="min-w-fit flex-none rounded-full border px-3 py-2 text-sm font-semibold" style={{ borderColor: 'var(--line)', color: 'var(--brand-text)' }} data-pro-update-card>
+                          Update card
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {t.status === 'active' && t.can_manage && (
                     <button type="button" disabled={busy === t.team_id} onClick={() => change(t, t.cancel_at_period_end)}
                       className="min-w-fit flex-none rounded-full border px-3 py-2 text-sm font-semibold" style={{ borderColor: 'var(--line)', color: 'var(--brand-text)' }} data-pro-change>
@@ -116,7 +154,7 @@ export function CoachProScreen() {
               ) : (
                 <div key={t.team_id} data-pro-team={t.team_id} data-on="0">
                   <CoachProLock teamId={t.team_id} feature="Coach Pro" orgId={org.id}
-                    line={t.status === 'past_due' ? `${t.team_name}: the last payment failed. Add Coach Pro again to carry on.` : `${t.team_name} does not have Coach Pro.`} />
+                    line={t.status === 'past_due' ? `${failedCardLine({ teamName: t.team_name, stopsAt: t.stops_at ?? null }, day)} Add Coach Pro again to carry on.` : `${t.team_name} does not have Coach Pro.`} />
                 </div>
               )
             )}
