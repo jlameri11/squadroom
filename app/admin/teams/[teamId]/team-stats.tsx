@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import { Icon } from '@/components/icons'
 
 type Row = { id: string; name: string; preferred_name: string | null; appearances: number; goals: number; assists: number; potm: number }
 
@@ -32,7 +33,7 @@ export function TeamStats({ teamId }: { teamId: string }) {
               <th className="px-2 py-1.5 text-center font-semibold">Games</th>
               <th className="px-2 py-1.5 text-center font-semibold">Goals</th>
               <th className="px-2 py-1.5 text-center font-semibold">Assists</th>
-              <th className="px-2 py-1.5 text-center font-semibold">🏆</th>
+              <th className="px-2 py-1.5 text-center font-semibold"><Icon name="trophy" label="Player of the match" /></th>
             </tr>
           </thead>
           <tbody>

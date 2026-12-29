@@ -53,6 +53,8 @@ for (const [name, colour] of SAMPLES) {
       [`header text`, t['--bar-ink'], t['--bar'], 4.5],
       [`button text`, t['--brand-ink'], t['--brand'], 4.5],
       [`button on the page`, t['--brand'], g.paper, 3], [`button on a card`, t['--brand'], g.surface, 3],
+      // The look (22 Dec 2026): the button is Squadroom's black or white; the club's colour is the accent fill.
+      [`accent text`, t['--club-ink'], t['--club'], 4.5], [`accent on the page`, t['--club'], g.paper, 3], [`accent on a card`, t['--club'], g.surface, 3],
       [`words on the page`, t['--brand-text'], g.paper, 4.5], [`words on a card`, t['--brand-text'], g.surface, 4.5],
       [`highlight`, t['--highlight'], g.paper, 3],
     ]
@@ -64,7 +66,7 @@ for (const [name, colour] of SAMPLES) {
   const L = clubTheme(colour, null, 'light')
   const D = clubTheme(colour, null, 'dark')
   fails.length === 0
-    ? ok(`${name} ${colour}: header ${L['--bar']} with ${L['--bar-ink'] === '#ffffff' ? 'white' : 'black'} text; buttons ${L['--brand']} light / ${D['--brand']} dark — every pair AA`)
+    ? ok(`${name} ${colour}: header ${L['--bar']} with ${L['--bar-ink'] === '#ffffff' ? 'white' : 'black'} text; accent ${L['--club']} light / ${D['--club']} dark — every pair AA`)
     : bad(`${name} ${colour}: ${fails.join('; ')}`)
 }
 {
@@ -77,7 +79,7 @@ for (const [name, colour] of SAMPLES) {
   navy.some((n) => /too dark/.test(n) && /lighter/.test(n)) ? ok('navy: the owner is told it is lightened in dark mode') : bad(`no note for navy: ${JSON.stringify(navy)}`)
   blue.every((n) => !/light mode/.test(n)) ? ok(`Demo Academy blue needs nothing in light mode (${blue.length} note${blue.length === 1 ? '' : 's'} for dark)`) : bad(`Demo Academy blue was adjusted in light mode: ${JSON.stringify(blue)}`)
   const yl = clubTheme('#FFD700', null, 'light')
-  yl['--bar'] === '#ffd700' && yl['--bar-ink'] === '#101012' ? ok('a yellow club keeps its yellow header, with black text on it') : bad(`yellow header ${yl['--bar']} / ${yl['--bar-ink']}`)
+  yl['--bar'] === '#ffd700' && yl['--bar-ink'] === '#0b0b0c' ? ok('a yellow club keeps its yellow header, with black text on it') : bad(`yellow header ${yl['--bar']} / ${yl['--bar-ink']}`)
 }
 
 head('2. Colours read out of a logo')
@@ -189,7 +191,7 @@ try {
     const logo = await page.$('header img[data-club-logo]')
     nrifa.logo_url ? (logo ? ok('the crest replaces the initials in the app bar') : bad('no crest in the app bar')) : note('Demo Academy has no logo to show')
     const tab = await page.evaluate(() => { const a = document.querySelector('nav a[aria-current="page"]'); if (!a) return null; const spans = a.querySelectorAll(':scope > span'); return { label: getComputedStyle(a).color, line: getComputedStyle(spans[spans.length - 1]).backgroundColor } })
-    tab && hex(tab.line) !== '#101012' ? ok(`the active tab is in the club's colours (label ${hex(tab.label)}, line ${hex(tab.line)})`) : bad(`active tab ${JSON.stringify(tab)}`)
+    tab && hex(tab.line) !== '#0b0b0c' ? ok(`the active tab is in the club's colours (label ${hex(tab.label)}, line ${hex(tab.line)})`) : bad(`active tab ${JSON.stringify(tab)}`)
     // The first frame on the next open: dressed before React runs.
     await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 60000 })
     const first = await page.evaluate(() => ({ club: document.documentElement.dataset.club ?? null, bar: getComputedStyle(document.documentElement).getPropertyValue('--bar').trim() }))
@@ -197,7 +199,7 @@ try {
     // Squadroom's own page, signed in: black and white.
     await page.goto(`${BASE}/for-clubs`, { waitUntil: 'networkidle2', timeout: 60000 })
     const fc = await page.evaluate(() => ({ club: document.documentElement.dataset.club ?? null, bar: getComputedStyle(document.querySelector('header')).backgroundColor }))
-    !fc.club && hex(fc.bar) === '#101012' ? ok('Squadroom\'s own page (/for-clubs) stays black and white, even for a club member') : bad(`/for-clubs: ${JSON.stringify(fc)}`)
+    !fc.club && hex(fc.bar) === '#0b0b0c' ? ok('Squadroom\'s own page (/for-clubs) stays black and white, even for a club member') : bad(`/for-clubs: ${JSON.stringify(fc)}`)
     await context.close()
   }
 
@@ -210,10 +212,10 @@ try {
     await page.click('#appearance [data-design="mono"]')
     await page.waitForFunction(() => !document.documentElement.dataset.club, { timeout: 10000 }).catch(() => null)
     const mono = hex(await barOf(page))
-    mono === '#101012' ? ok('Black & white: the bar turns Squadroom\'s #101012 at once') : bad(`after Black & white the bar is ${mono}`)
+    mono === '#0b0b0c' ? ok('Black & white: the bar turns Squadroom\'s #0B0B0C at once') : bad(`after Black & white the bar is ${mono}`)
     await page.click('#appearance [data-mode="dark"]')
     const dark = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme ?? null, paper: getComputedStyle(document.body).backgroundColor }))
-    dark.theme === 'dark' && hex(dark.paper) === '#101012' ? ok('Dark: the page is #101012') : bad(`after Dark: ${JSON.stringify(dark)}`)
+    dark.theme === 'dark' && hex(dark.paper) === '#000000' ? ok('Dark: the page is true black') : bad(`after Dark: ${JSON.stringify(dark)}`)
     await page.reload({ waitUntil: 'networkidle2' })
     const kept = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme ?? null, design: document.documentElement.dataset.design ?? null, club: document.documentElement.dataset.club ?? null }))
     kept.theme === 'dark' && kept.design === 'mono' && !kept.club ? ok('and it is still Black & white, Dark after a reload') : bad(`after reload: ${JSON.stringify(kept)}`)
@@ -263,7 +265,7 @@ try {
     nrifa.logo_url ? (pub.logo ? ok('with its crest') : bad('no crest on the front door')) : null
     await page.goto(`${BASE}/signin`, { waitUntil: 'networkidle2', timeout: 60000 })
     const si = await page.evaluate(() => ({ club: document.documentElement.dataset.club ?? null, ground: getComputedStyle(document.querySelector('main')).backgroundColor }))
-    !si.club && hex(si.ground) === '#101012' ? ok('sign-in stays Squadroom\'s black and white with a club remembered on the phone') : bad(`/signin: ${JSON.stringify(si)}`)
+    !si.club && hex(si.ground) === '#0b0b0c' ? ok('sign-in stays Squadroom\'s black and white with a club remembered on the phone') : bad(`/signin: ${JSON.stringify(si)}`)
     await context.close()
   }
 

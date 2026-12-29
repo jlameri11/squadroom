@@ -31,7 +31,7 @@ export function Chip({ id, name, number, where, selected, hot, badge, under, yel
             style={hot ? { background: 'var(--accent)', color: 'var(--accent-ink)' } : { background: 'var(--ink)', color: 'var(--surface)' }} data-chip-minutes>{badge}</span>
         )}
         {mark && <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2" style={{ background: mark === 'no' ? 'var(--no)' : 'var(--accent)', borderColor: 'var(--surface)' }} data-chip-mark={mark} aria-hidden />}
-        {yellow && <span className="absolute -bottom-0.5 -left-1 h-3.5 w-2.5 rounded-[2px] border" style={{ background: '#F5C518', borderColor: 'var(--surface)' }} aria-hidden />}
+        {yellow && <span className="absolute -bottom-0.5 -left-1 h-3.5 w-2.5 rounded-[2px] border" style={{ background: 'var(--card-yellow)', borderColor: 'var(--surface)' }} aria-hidden />}
       </span>
       <span className="mt-0.5 block w-full truncate text-center text-[0.6875rem] font-semibold leading-tight" style={where === 'on' ? { color: 'var(--pitch-ink)' } : undefined}>{name}</span>
       {under && <span className="block w-full truncate text-center text-[0.625rem] leading-tight text-ink-3">{under}</span>}

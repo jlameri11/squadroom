@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { Icon } from '@/components/icons'
 
 type Row = {
   player_id: string
@@ -122,7 +123,7 @@ export function Chase({
                   style={{ borderColor: 'var(--line)' }}
                   aria-label={`Call ${r.guardian_name}`}
                 >
-                  📞
+                  <Icon name="phone" />
                 </a>
               )}
             </li>

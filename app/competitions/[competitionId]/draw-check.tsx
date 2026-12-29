@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { count } from '@/lib/plural'
+import { Icon } from '@/components/icons'
 
 type Quality = {
   games: number
@@ -90,16 +91,16 @@ export function DrawCheck({ competitionId, division }: { competitionId: string; 
               <li key={`c${i}`} style={{ color: 'var(--no)' }}>✕ {c.person} is drawn into two games at {when(c.at)}: {c.games.join('; ')} — move one</li>
             ))}
             {q.family_clashes.map((c, i) => (
-              <li key={`f${i}`} style={{ color: 'var(--maybe)' }}>⚠ The {c.family} family has children at two grounds at {when(c.at)}: {c.games.join('; ')}</li>
+              <li key={`f${i}`} style={{ color: 'var(--maybe)' }}><Icon name="warn" /> The {c.family} family has children at two grounds at {when(c.at)}: {c.games.join('; ')}</li>
             ))}
             {q.double_headers.map((d, i) => (
-              <li key={`d${i}`} style={{ color: 'var(--maybe)' }}>⚠ {d.team} plays {d.games} games on {d.day}</li>
+              <li key={`d${i}`} style={{ color: 'var(--maybe)' }}><Icon name="warn" /> {d.team} plays {d.games} games on {d.day}</li>
             ))}
             {q.travel.map((t, i) => (
-              <li key={`t${i}`} style={{ color: 'var(--maybe)' }}>⚠ {t.team} is at {t.grounds.join(' and ')} on {t.day}</li>
+              <li key={`t${i}`} style={{ color: 'var(--maybe)' }}><Icon name="warn" /> {t.team} is at {t.grounds.join(' and ')} on {t.day}</li>
             ))}
             {q.empty_slots.map((s, i) => (
-              <li key={`s${i}`} style={{ color: 'var(--maybe)' }}>⚠ {s.field} is empty at {when(s.at)}{s.venue ? ` (${s.venue})` : ''}</li>
+              <li key={`s${i}`} style={{ color: 'var(--maybe)' }}><Icon name="warn" /> {s.field} is empty at {when(s.at)}{s.venue ? ` (${s.venue})` : ''}</li>
             ))}
           </ul>
         </div>

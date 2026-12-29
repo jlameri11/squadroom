@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ShareCard } from '@/components/share-card'
 import { DEFAULT_TZ } from '@/lib/time'
+import { Icon } from '@/components/icons'
 
 type Row = { id: string; name: string; preferred_name: string | null; number: number | null; goals: number; assists: number; minutes: number | null; potm: boolean; note: string | null; votes: number | null }
 type Stats = {
@@ -107,7 +108,7 @@ export function EventStats({ eventId }: { eventId: string }) {
         <div className="card p-3">
           {potm ? (
             <p className="text-sm" data-potm>
-              <span className="mr-1" aria-hidden>🏆</span>
+              <span className="mr-1" aria-hidden><Icon name="trophy" /></span>
               <b>Player of the Match: {potm.name}</b>
               {potm.note && <span className="block text-ink-2">{potm.note}</span>}
             </p>
@@ -118,7 +119,7 @@ export function EventStats({ eventId }: { eventId: string }) {
             <ul className="mt-2 flex flex-col gap-0.5 text-sm" data-scorers>
               {scorers.map((p) => (
                 <li key={p.id}>
-                  {p.goals > 0 && <span aria-label={`${p.goals} goals`}>{'⚽'.repeat(Math.min(p.goals, 5))}{p.goals > 5 ? ` ×${p.goals}` : ''} </span>}
+                  {p.goals > 0 && <span aria-label={`${p.goals} goals`}>{Array.from({ length: Math.min(p.goals, 5) }, (_, i) => <Icon key={i} name="ball" />)}{p.goals > 5 ? ` ×${p.goals}` : ''} </span>}
                   {first(p)} {p.name.split(' ').slice(1).join(' ')}
                   {p.assists > 0 && <span className="text-ink-3"> · {p.assists} {p.assists === 1 ? 'assist' : 'assists'}</span>}
                 </li>
@@ -190,7 +191,7 @@ export function EventStats({ eventId }: { eventId: string }) {
             A word for the chat (optional)
             <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Never stopped running" className="mt-0.5 w-full rounded-lg border px-2 py-1.5 text-sm" style={line} />
           </label>
-          <p className="mt-1 text-[0.6875rem] text-ink-3">Picking a star posts a 🏆 announcement in the squad&apos;s chat, once.</p>
+          <p className="mt-1 text-[0.6875rem] text-ink-3">Picking a star posts a <Icon name="trophy" /> announcement in the squad&apos;s chat, once.</p>
           {error && <p className="mt-2 text-xs" style={{ color: 'var(--no)' }}>{error}</p>}
           <div className="mt-3 flex gap-2">
             <button onClick={save} disabled={busy} className="flex-1 rounded-lg px-3 py-2 text-sm font-semibold text-brand-ink disabled:opacity-50" style={{ background: 'var(--brand)' }} data-stats-save>

@@ -9766,6 +9766,32 @@ begin
     insert into rls_results values (5630,'a highlight is seen by the player''s parents and the squad''s coaches by policy — the row and the file — and by the squad only once a coach shares it, never another club; only a coach writes feedback and the parent reads it; sixty seconds at most; the coach removes it (0580)', r5630);
   end;
 
+  -- 0550. The desk's KPI row: one more SECURITY INVOKER reader, for the people who run the
+  -- organisation only; no stranger can call it.
+  declare r5500 text; v_j jsonb; v_j2 jsonb; v_j3 jsonb; v_def boolean; v_anon int;
+  begin
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_j := public.desk_kpis(ACAD_A);
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_j2 := public.desk_kpis(ACAD_A);
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_j3 := public.desk_kpis(ACAD_A);
+    execute 'reset role';
+    select not p.prosecdef, has_function_privilege('anon', p.oid, 'execute')::int into v_def, v_anon
+      from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace where ns.nspname = 'public' and p.proname = 'desk_kpis';
+    r5500 := case when v_j is null and v_j2 is null and v_j3 is not null and v_j3->>'kind' = 'club'
+                       and v_j3 ? 'players' and v_j3 ? 'answered' and v_j3 ? 'fees' and v_j3 ? 'attendance' and v_def and v_anon = 0
+                  then 'PASS' else 'FAIL (a parent: '||coalesce(left(v_j::text, 40),'null')||'; another club: '||coalesce(left(v_j2::text, 40),'null')||'; the owner: '||coalesce(left(v_j3::text, 80),'null')||'; invoker '||v_def||', anon '||v_anon||')' end;
+    insert into rls_results values (5500,'the desk''s KPI row answers only the people who run the club, under their own policies (security invoker), and no stranger can call it (0550)', r5500);
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

@@ -8,6 +8,7 @@ import { useInViewOnce } from '@/lib/hooks/use-in-view'
 import { DEFAULT_TZ } from '@/lib/time'
 import { useSimple } from '@/lib/simple'
 import { useFeatures } from '@/lib/features'
+import { Icon, AppMark, appLine } from '@/components/icons'
 
 type Row = {
   channel_id: string
@@ -343,6 +344,7 @@ function ChannelRow({ c }: { c: Row }) {
   // A row in view warms its chat (0273's one call) while the list is still
   // being read, so the tap paints at once (the "Feels instant" pass).
   const ref = useInViewOnce<HTMLAnchorElement>(() => prefetchScreen('channel_screen', { p_channel: c.channel_id }))
+  const last = c.last_message_body ? appLine(c.last_message_body) : null
   return (
     <Link ref={ref} href={`/chat/${c.channel_id}`} className="chan active:bg-[var(--surface-3)]">
       <span
@@ -350,12 +352,12 @@ function ChannelRow({ c }: { c: Row }) {
         data-notices={(c.type as string) === 'notices' ? '' : undefined}
         data-group={['clubs', 'referees'].includes(c.type as string) ? (c.type as string) : undefined}
       >
-        {(c.type as string) === 'notices' ? <span aria-hidden>📣</span>
-          : (c.type as string) === 'clubs' ? <span aria-hidden>🏟</span>
-          : (c.type as string) === 'referees' ? <span aria-hidden>🟨</span>
-          : (c.type as string) === 'committee' ? <span aria-hidden>🏛</span>
-          : (c.type as string) === 'managers' ? <span aria-hidden>📋</span>
-          : (c.type as string) === 'stream' ? <span aria-hidden>📣</span>
+        {(c.type as string) === 'notices' ? <span aria-hidden><Icon name="megaphone" /></span>
+          : (c.type as string) === 'clubs' ? <span aria-hidden><Icon name="ground" /></span>
+          : (c.type as string) === 'referees' ? <span aria-hidden><Icon name="whistle" /></span>
+          : (c.type as string) === 'committee' ? <span aria-hidden><Icon name="committee" /></span>
+          : (c.type as string) === 'managers' ? <span aria-hidden><Icon name="clipboard" /></span>
+          : (c.type as string) === 'stream' ? <span aria-hidden><Icon name="megaphone" /></span>
           : initials(c.name ?? '··')}
       </span>
 
@@ -366,8 +368,8 @@ function ChannelRow({ c }: { c: Row }) {
           {c.muted && <span className="badge">muted</span>}
         </span>
         <span className="block truncate text-xs text-ink-2">
-          {c.last_message_body
-            ? `${c.last_sender_name ? c.last_sender_name.split(' ')[0] + ': ' : ''}${c.last_message_body}`
+          {last
+            ? <>{c.last_sender_name ? c.last_sender_name.split(' ')[0] + ': ' : ''}{last.mark && <AppMark mark={last.mark} />}{last.text}</>
             : c.status === 'archived'
               ? 'Read-only · season ended'
               : 'No messages yet'}

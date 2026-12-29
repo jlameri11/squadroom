@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { Icon } from '@/components/icons'
 
 type Scheduled = { id: string; body: string | null; is_announcement: boolean; scheduled_for: string }
 const when = (iso: string) => new Date(iso).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
@@ -51,7 +52,7 @@ export function ScheduledStrip({ channelId, refreshKey }: { channelId: string; r
         {rows.map((r) => (
           <li key={r.id} className="flex items-center gap-2">
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-ink">{r.is_announcement ? '📣 ' : ''}{r.body}</span>
+              <span className="block truncate text-ink">{r.is_announcement ? <><Icon name="megaphone" />{' '}</> : ''}{r.body}</span>
               <span className="block text-ink-3">Goes {when(r.scheduled_for)}</span>
             </span>
             {editing === r.id ? (

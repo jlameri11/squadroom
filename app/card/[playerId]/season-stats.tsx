@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { DEFAULT_TZ } from '@/lib/time'
+import { Icon } from '@/components/icons'
 
 type Game = { event_id: string; starts_at: string; opponent: string | null; title: string; goals: number; assists: number; minutes: number | null; potm: boolean; ours: number | null; theirs: number | null }
 type Season = { appearances: number; goals: number; assists: number; minutes: number; potm: number; games: Game[] }
@@ -31,7 +32,7 @@ export function SeasonStats({ playerId }: { playerId: string }) {
           <span className="eyebrow">This season</span>
           <p className="text-sm">
             <b>{s.appearances}</b> {s.appearances === 1 ? 'game' : 'games'} · <b>{s.goals}</b> {s.goals === 1 ? 'goal' : 'goals'} · <b>{s.assists}</b> {s.assists === 1 ? 'assist' : 'assists'}
-            {s.potm > 0 && <> · <b>{s.potm}×</b> 🏆</>}
+            {s.potm > 0 && <> · <b>{s.potm}×</b> <Icon name="trophy" label="Player of the match" /></>}
           </p>
         </div>
         <button onClick={() => setOpen((v) => !v)} className="text-xs" style={{ color: 'var(--brand-text)' }}>{open ? 'Hide' : 'Games'}</button>
@@ -45,7 +46,7 @@ export function SeasonStats({ playerId }: { playerId: string }) {
                 {g.ours != null && g.theirs != null && <span className="text-ink-3"> {g.ours}–{g.theirs}</span>}
               </Link>
               <span className="flex-none text-xs tabular-nums text-ink-2">
-                {g.goals > 0 && `⚽${g.goals} `}{g.assists > 0 && `🅰${g.assists} `}{g.potm && '🏆'}
+                {g.goals > 0 && <><Icon name="ball" label="Goals" />{g.goals} </>}{g.assists > 0 && <><Icon name="assist" label="Assists" />{g.assists} </>}{g.potm && <Icon name="trophy" label="Player of the match" />}
               </span>
             </li>
           ))}

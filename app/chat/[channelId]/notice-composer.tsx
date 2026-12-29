@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { prepareImage, kindOf, extensionFor, MAX_MEDIA_BYTES, type Attachment, type AttachmentKind } from '@/lib/adapters/images'
 import type { ChatMessage } from '@/lib/hooks/use-channel-messages'
+import { Icon } from '@/components/icons'
 
 type Audience = 'everyone' | 'club_staff'
 
@@ -159,7 +160,7 @@ export function NoticeComposer({
         <ul className="mt-2 flex flex-wrap gap-1.5">
           {pending.map((p, i) => (
             <li key={p.key} className="flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-xs" style={{ borderColor: 'var(--line)' }}>
-              <span aria-hidden>{p.kind === 'image' ? '🖼' : p.kind === 'video' ? '🎬' : p.kind === 'audio' ? '🎙' : '📄'}</span>
+              <span aria-hidden><Icon name={p.kind === 'image' ? 'image' : p.kind === 'video' ? 'video' : p.kind === 'audio' ? 'mic' : 'file'} /></span>
               <span className="min-w-0 truncate">{p.file.name}</span>
               <button onClick={() => setPending((prev) => prev.filter((_, n) => n !== i))} className="tap text-ink-3" aria-label={`Remove ${p.file.name}`}>✕</button>
             </li>

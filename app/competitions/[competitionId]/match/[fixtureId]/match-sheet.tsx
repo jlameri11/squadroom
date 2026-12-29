@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { DEFAULT_TZ } from '@/lib/time'
 import { useFeatures } from '@/lib/features'
 import { count } from '@/lib/plural'
+import { Icon, CardIcon } from '@/components/icons'
 
 type SquadPlayer = { player_id: string; number: number | null; name: string; ineligible: string | null }
 type SheetPlayer = { player_id: string; number: number | null; starting: boolean; name: string }
@@ -80,8 +81,11 @@ const SANCTION_CODES: Record<'yellow' | 'red', [string, string][]> = {
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-AU', { timeZone: DEFAULT_TZ, hour: 'numeric', minute: '2-digit' })
 
 const KIND_LABEL: Record<string, string> = {
-  goal: '⚽ Goal', assist: 'Assist', yellow: '🟨 Yellow', red: '🟥 Red', blue: '🟦 Blue',
+  goal: 'Goal', assist: 'Assist', yellow: 'Yellow', red: 'Red', blue: 'Blue',
   sub_on: 'Sub on', sub_off: 'Sub off', own_goal: 'Own goal',
+}
+const KIND_ICON: Record<string, React.ReactNode> = {
+  goal: <Icon name="ball" />, yellow: <CardIcon colour="yellow" />, red: <CardIcon colour="red" />, blue: <CardIcon colour="blue" />,
 }
 
 /**
@@ -497,7 +501,7 @@ function EventsPanel({
             {events.map((e) => (
               <li key={e.id} className="flex items-center gap-2" data-match-event={e.kind}>
                 <span className="w-8 flex-none tabular-nums text-ink-3">{e.minute != null ? `${e.minute}'` : ''}</span>
-                <span className="flex-none">{KIND_LABEL[e.kind] ?? e.kind}{e.code ? ` ${e.code}` : ''}</span>
+                <span className="flex-none">{KIND_ICON[e.kind] && <>{KIND_ICON[e.kind]} </>}{KIND_LABEL[e.kind] ?? e.kind}{e.code ? ` ${e.code}` : ''}</span>
                 <span className="min-w-0 flex-1 truncate">{e.name ?? ''}</span>
                 {e.kind === 'blue' && e.minute != null && (
                   <span className="flex-none text-xs tabular-nums text-ink-3" data-blue-back>back {e.minute + blue.minutes}&apos;</span>

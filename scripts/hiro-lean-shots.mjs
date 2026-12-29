@@ -40,6 +40,9 @@ const steady = (t) => t
   .replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/gi, '<month>')
   .replace(/\b(today|tomorrow|yesterday|now)\b/gi, '<when>')
   .replace(/\d+/g, '#')
+  // The look (22 Dec 2026): capitals are CSS (innerText follows text-transform) and an emoji that became an icon is not a word.
+  .toLowerCase()
+  .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{23E0}-\u{23FF}\u{FE0F}]/gu, '')
   .split('\n').map((l) => l.trim()).filter(Boolean).join('\n')
 
 if (MODE === 'compare') {

@@ -7,6 +7,7 @@ import { Sheet } from '@/components/sheet'
 import { ShareCard } from '@/components/share-card'
 import { SafetyCheckSheet } from '@/components/safety-check'
 import { PlaybookShapes } from '@/components/playbook/board-shapes'
+import { CardIcon } from '@/components/icons'
 import { FORMATIONS, FORMATS, freeSlot, slotsFor, type Board, type BoardEvent, type Placed, type Setup } from '@/lib/match-board/derive'
 import { Chip, PitchLines } from '@/components/match-board/pitch'
 import { moved, useBoard, type BoardPlayer, type Stamp } from './use-board'
@@ -511,7 +512,7 @@ export function MatchBoard({ eventId, MinutesList, onRefused }: {
                             void b.act(card, { stamp: picking.stamp, detail: { side: 'them' } })
                             setPicking(null)
                           }}>
-                          <span aria-hidden>{card === 'yellow' ? '🟨' : card === 'red' ? '🟥' : '🟦'}</span> {card[0].toUpperCase() + card.slice(1)}
+                          <span aria-hidden><CardIcon colour={card} /></span> {card[0].toUpperCase() + card.slice(1)}
                         </button>
                       ))}
                     </div>

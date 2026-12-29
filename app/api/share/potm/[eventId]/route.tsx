@@ -2,6 +2,7 @@ import { ImageResponse } from 'next/og'
 import { NextResponse } from 'next/server'
 import { createClient, getUserId } from '@/lib/supabase/server'
 import { Eyebrow, Frame, inkOn, logoDataUri, safeColour, sizeOf } from '@/lib/share/card'
+import { IconSvg } from '@/components/icons'
 
 /**
  * The Player of the Match, as a picture a club can post (X-04, X-03).
@@ -49,7 +50,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ eventId: st
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <Eyebrow ink={ink}>{squad ? `${squad} · Player of the Match` : 'Player of the Match'}</Eyebrow>
           <div style={{ display: 'flex', fontSize: Math.round(width / 9), fontWeight: 800, color: ink, lineHeight: 1.05, marginTop: 12 }}>
-            🏆
+            <IconSvg name="trophy" size={Math.round(width / 9)} colour={ink} />
           </div>
           <div style={{ display: 'flex', fontSize: Math.round(width / 20), fontWeight: 700, color: ink, lineHeight: 1.1, marginTop: 10 }}>
             {star.note ? `“${star.note}”` : 'Our star today — the squad knows who.'}

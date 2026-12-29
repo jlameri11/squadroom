@@ -56,14 +56,14 @@ export default async function JoinSheetPage(props: { params: Promise<{ token: st
     type: 'svg',
     margin: 1,
     width: 220,
-    color: { dark: '#101012', light: '#ffffff' },
+    color: { dark: '#0B0B0C', light: '#ffffff' },
   })
   const expires = new Date(link.expires_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
 
   return (
     <main
       className="mx-auto min-h-dvh w-full max-w-[42rem] px-6 py-8"
-      style={{ background: '#ffffff', color: '#101012' }}
+      style={{ background: '#ffffff', color: '#0B0B0C' }}
       data-join-sheet
     >
       <style>{`@media print { .no-print { display: none !important } @page { margin: 16mm } body { background: #fff } }`}</style>
@@ -119,7 +119,7 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
     <li className="flex items-start gap-3">
       <span
         className="grid h-7 w-7 flex-none place-items-center rounded-full text-sm font-bold"
-        style={{ background: '#101012', color: '#ffffff' }}
+        style={{ background: '#0B0B0C', color: '#ffffff' }}
       >
         {n}
       </span>

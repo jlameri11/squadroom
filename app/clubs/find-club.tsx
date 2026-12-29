@@ -88,7 +88,7 @@ export function FindClub() {
         <ul className="mt-4 flex flex-col gap-3" data-find-club-results={clubs.length}>
           {clubs.map((c) => {
             const programs = c.programs ?? []
-            const colour = c.primary_colour ?? '#101012'
+            const colour = c.primary_colour ?? '#0B0B0C'
             return (
               <li key={c.slug} className="card p-4" data-club={c.slug}>
                 <div className="flex items-center gap-3">

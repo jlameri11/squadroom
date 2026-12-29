@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { IBM_Plex_Sans, Barlow_Condensed } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 import { HashSession } from '@/components/hash-session'
 import { NativePushTaps } from '@/components/native-push-taps'
@@ -15,20 +15,29 @@ import { ThemeController } from '@/components/theme-controller'
 import { SimpleSwitch } from '@/components/simple-switch'
 import { DeskMount } from '@/components/desk/desk-mount'
 
-const plex = IBM_Plex_Sans({
-  variable: '--font-plex',
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+// The look (22 Dec 2026): Inter for everything read as prose, Barlow Condensed
+// 700 in capitals for headings, scores, times and big numbers (a condensed
+// face holds "U8s NRIFA SPL Team" in a phone-width column without shrinking).
+// Both are FILES IN THE REPOSITORY (app/fonts), served by next/font/local: no
+// request to Google from a phone, none from a build either (a build that
+// could not reach Google silently shipped Arial), and a fallback sized to
+// match so nothing shifts when they arrive.
+const inter = localFont({
+  src: './fonts/Inter-100-900-latin.woff2',
+  variable: '--font-inter',
+  weight: '100 900',
   display: 'swap',
+  adjustFontFallback: 'Arial',
 })
 
-// Headings, tabs and chips. A condensed face holds "U8s NRIFA SPL Team" in a
-// phone-width column without having to shrink it.
-const barlow = Barlow_Condensed({
+const barlow = localFont({
+  src: [
+    { path: './fonts/BarlowCondensed-600-latin.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/BarlowCondensed-700-latin.woff2', weight: '700', style: 'normal' },
+  ],
   variable: '--font-barlow',
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
   display: 'swap',
+  adjustFontFallback: 'Arial',
 })
 
 export const metadata: Metadata = {
@@ -47,8 +56,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#101012' },
-    { media: '(prefers-color-scheme: dark)', color: '#101012' },
+    { media: '(prefers-color-scheme: light)', color: '#0B0B0C' },
+    { media: '(prefers-color-scheme: dark)', color: '#0B0B0C' },
   ],
   // The app is a phone app. Letting it be pinch-zoomed is fine; letting iOS
   // zoom it on every input focus is not, and that is handled by the 16px
@@ -65,7 +74,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   // React hydrates, so the attributes differ from the server's on purpose. It covers this one
   // element only, not its children.
   return (
-    <html lang="en-AU" className={`${plex.variable} ${barlow.variable} h-full`} suppressHydrationWarning>
+    <html lang="en-AU" className={`${inter.variable} ${barlow.variable} h-full`} suppressHydrationWarning>
       {/*
         Applied before the first paint. Reading the choice in an effect would
         show a light screen for a frame and then swap, which on a phone at

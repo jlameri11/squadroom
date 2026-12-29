@@ -52,6 +52,8 @@ export function Sheet({ children, onClose }: { children: React.ReactNode; onClos
         className="w-full max-w-md overflow-y-auto rounded-t-2xl p-5"
         style={{
           background: 'var(--surface)',
+          // A key panel: the 4px rule along its top (the look, 22 Dec 2026).
+          borderTop: '4px solid var(--rule)',
           // Room for the phone's home indicator, and never taller than the
           // visible viewport — with a keyboard open, 90dvh still puts the
           // buttons under the keys.

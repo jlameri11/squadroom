@@ -10,7 +10,7 @@ import { getOrg, useOrg } from '@/lib/org'
 import { createClient } from '@/lib/supabase/client'
 import { placeDate } from '@/lib/time'
 import type { DeskContext } from './commands'
-import type { DeskChannel, DeskClub, DeskEvent, DeskLeague } from './types'
+import type { DeskChannel, DeskClub, DeskEvent, DeskKpis, DeskLeague } from './types'
 import type { DeskKind } from './use-desk'
 
 /**
@@ -31,6 +31,7 @@ let tick = 0
 export function refreshDesk() {
   invalidateScreen('desk_club')
   invalidateScreen('desk_league')
+  invalidateScreen('desk_kpis')
   invalidateScreen('simple_home')
   invalidateScreen('admin_hub')
   tick++
@@ -52,6 +53,8 @@ export function useDeskData(kind: DeskKind | null) {
   const id = home?.academy?.id ?? null
   const { data: club } = useScreen<DeskClub>('desk_club', { p_academy: id }, { enabled: kind === 'club' && Boolean(id), revalidateKey: beat })
   const { data: league } = useScreen<DeskLeague>('desk_league', { p_academy: id }, { enabled: kind === 'league' && Boolean(id), revalidateKey: beat })
+  // The KPI row's numbers, each with the period before (0550): the club's and the league's own page only.
+  const { data: kpis } = useScreen<DeskKpis>('desk_kpis', { p_academy: id }, { enabled: (kind === 'club' || kind === 'league') && Boolean(id), revalidateKey: beat })
   const games = useLeagueGames(kind === 'league' ? id : null)
   const { data: chat } = useScreen<{ channels: DeskChannel[] }>('chat_screen', { p_academy: org }, { enabled: kind !== null })
   const { on, loaded } = useFeatures(id)
@@ -82,7 +85,7 @@ export function useDeskData(kind: DeskKind | null) {
     }
   }, [kind, id])
 
-  return { org: id, home, club, league, games, chat, grounds, teamChats, on, featuresLoaded: loaded, beat }
+  return { org: id, home, club, league, kpis, games, chat, grounds, teamChats, on, featuresLoaded: loaded, beat }
 }
 
 export type DeskData = ReturnType<typeof useDeskData>
