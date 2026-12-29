@@ -51,3 +51,19 @@ export async function lendCoachPro(admin, teamId, { until = null, reason = 'lent
   if (error) throw new Error(`could not lend Coach Pro: ${error.message}`)
   return () => restoreCoachPro(admin, teamId, was)
 }
+
+/**
+ * Hold some of a club's switches OFF for a suite (the full run lends every
+ * switch): a suite about the match board saves a result on a team with Coach
+ * Pro, and with `safety_gates` on that result would wait for its check
+ * (0462). Returns the function that puts back exactly the rows it removed.
+ */
+export async function holdOff(admin, academyId, features) {
+  if (REAL_ORGS.includes(academyId)) throw new Error('a suite never touches a real club')
+  const { data } = await admin.from('academy_extras').select('*').eq('academy_id', academyId).in('feature', features)
+  const rows = data ?? []
+  if (rows.length) await admin.from('academy_extras').delete().eq('academy_id', academyId).in('feature', features)
+  return async () => {
+    for (const r of rows) await admin.from('academy_extras').upsert(r, { onConflict: 'academy_id,feature', ignoreDuplicates: true })
+  }
+}

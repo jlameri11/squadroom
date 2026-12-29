@@ -26,6 +26,8 @@ export const ALL_EXTRAS = [
   'fitness_testing', 'training_load', 'career_record', 'coach_dashboard',
   // Agent 1, club admin (hiro items 10–13, 15, 16, 36).
   'kit_orders', 'xero_export', 'compliance', 'rollover_wizard', 'squad_view', 'season_analysis', 'club_site',
+  // hiro item 21 (0400).
+  'leaderboards',
 ]
 
 /** Lend every feature to every organisation (or the ones named). Returns the function that takes them back. */

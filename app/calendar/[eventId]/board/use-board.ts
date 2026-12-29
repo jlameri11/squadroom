@@ -1,5 +1,6 @@
 'use client'
 
+import { needsSafetyCheck } from '@/components/safety-check'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { readScreen, writeScreen } from '@/lib/offline/idb'
@@ -8,7 +9,8 @@ import { sendOrQueue, unqueue, useQueued } from '@/lib/offline/use-outbox'
 import { derive, type Board, type BoardEvent, type Placed, type Setup } from '@/lib/match-board/derive'
 import { readJournal, settle, withJournal, writeJournal, type Pending } from '@/lib/match-board/journal'
 
-export type BoardPlayer = { id: string; name: string; first: string; number: number | null; rsvp: string | null }
+/** `standdown` (0465): "Stand-down until 12 Jan" — the database refuses them on the pitch or the bench. */
+export type BoardPlayer = { id: string; name: string; first: string; number: number | null; rsvp: string | null; standdown?: string | null }
 type ServerEvent = Omit<BoardEvent, 'at'> & { at: string }
 export type ServerBoard = {
   event: { id: string; title: string; opponent: string | null; starts_at: string; team_id: string; team: string | null; academy_id: string; in_competition: boolean; cancelled: boolean; our_score: number | null; their_score: number | null }
@@ -146,7 +148,7 @@ export function useBoard(eventId: string) {
     if (!server.saved && server.setup.lineup.on.length === 0 && server.setup.lineup.bench.length === 0) {
       const out = new Set(server.sheet.filter((s) => s.role === 'out').map((s) => s.player_id))
       const bench = server.players
-        .filter((p) => p.rsvp !== 'no' && !out.has(p.id))
+        .filter((p) => p.rsvp !== 'no' && !p.standdown && !out.has(p.id))
         .sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name))
         .map((p) => p.id)
       return { ...server.setup, lineup: { on: [], bench } }
@@ -246,6 +248,8 @@ export function useBoard(eventId: string) {
     setError(null)
     const outcome = await sendOrQueue({ kind: 'rpc', fn: 'board_save_result', args: { p_event: eventId } })
     if (outcome.status === 'refused') {
+      // hiro 28: the result waits for the game's safety check (0462) — the board opens it.
+      if (needsSafetyCheck(outcome.error)) return 'check' as const
       setError(outcome.error)
       return 'refused' as const
     }

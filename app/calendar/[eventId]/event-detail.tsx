@@ -20,6 +20,9 @@ import { Result } from './result'
 import { Lineup } from './lineup'
 import { BoardEntry } from './board-entry'
 import { LineupNote, PlannerEntry } from './planner-entry'
+import { SafetyCheckCard } from '@/components/safety-check'
+import { EventPlan } from '@/components/playbook/event-plan'
+import { EventEffort } from '@/components/load/effort'
 import { GameHero } from './game-hero'
 import { EditOccurrence } from './edit-occurrence'
 import { FullLadder, MiniLadder, TeamForm } from './game-panels'
@@ -347,6 +350,18 @@ export function EventDetail({
   // 0253: an incident or injury, reported from the ground by the squad's coach or manager.
   const incident = isCoach && !cancelled && <ReportIncident eventId={event.id} academyId={event.academy_id} teamId={event.team_id} />
 
+  // hiro 28: the safety check a result waits for, for the squad's coach — nothing unless the club added it.
+  const safety = isCoach && !cancelled && event.team_id && (event.type === 'match' || event.type === 'tournament') && (
+    <SafetyCheckCard eventId={event.id} teamId={event.team_id} orgId={event.academy_id} startsAt={event.starts_at} />
+  )
+  // hiro 30: the playbook on this event — a game's shared plan (read-only for a family), a training's session plan for the coach.
+  const plan = !cancelled && event.team_id && (isGame || event.type === 'training') && (
+    <EventPlan eventId={event.id} teamId={event.team_id} orgId={event.academy_id} isCoach={isCoach} isGame={isGame} />
+  )
+  // hiro 33: how hard it was, 1 to 10, once the session has started — a family for its own child, the coach for the squad.
+  const effort = !cancelled && event.team_id && (isGame || event.type === 'training') && (
+    <EventEffort eventId={event.id} teamId={event.team_id} orgId={event.academy_id} started={startedAt <= nowMs} />
+  )
   // 0251: MiniRoos keep no score — no result box, a line that says so.
   const result = !cancelled && (
     scoresShown ? (
@@ -381,7 +396,10 @@ export function EventDetail({
         {/* G-07: the jobs the day needs, and who has put their name down. */}
         {!cancelled && <WhenOn feature="helpers"><EventHelpers eventId={event.id} clubWide={!event.team_id} /></WhenOn>}
         {!cancelled && event.team_id && <WhenOn feature="duty_roster"><EventDuties eventId={event.id} teamId={event.team_id} /></WhenOn>}
+        {plan}
         {result}
+        {safety}
+        {effort}
         {isCoach && <EditOccurrence event={event} tz={tz} />}
         {isCoach && <CallItOff event={event} />}
         {yourAnswer}
@@ -450,6 +468,8 @@ export function EventDetail({
           {/* Availability first, for a family and for a coach (Joey, 4 Nov). */}
           {yourAnswer}
           {whosComing}
+          {/* hiro 30: the plan shared before the game, where a parent looks before a game. */}
+          {plan}
           {/* F-07: the coach's match-day list — what ticks itself and what to tick. */}
           {!cancelled && isCoach && event.type === 'match' && <MatchDayChecklist eventId={event.id} />}
           {details}
@@ -477,6 +497,8 @@ export function EventDetail({
           {/* X-01: the game as it happens — the coach taps, the chat and the timeline follow. */}
           {!cancelled && <LiveScore eventId={event.id} />}
           {result}
+          {safety}
+          {effort}
           {/* X-02 / X-03: who scored, who starred — after the whistle. */}
           {!cancelled && <EventStats eventId={event.id} />}
           {/* Matchdays: the game video — a link or an upload, the squad's own. */}

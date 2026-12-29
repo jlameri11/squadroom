@@ -34,6 +34,8 @@ export type FeatureKey =
   | 'fitness_testing' | 'training_load' | 'career_record' | 'coach_dashboard'
   // Agent 1, club admin (hiro items 10–13, 15, 16, 36): each key is added here with its item.
   | 'kit_orders' | 'xero_export' | 'compliance' | 'rollover_wizard' | 'squad_view' | 'season_analysis' | 'club_site'
+  // hiro item 21 (0400): season leaderboards. A club's switch, free (not Coach Pro).
+  | 'leaderboards'
 
 export const FEATURES: { key: FeatureKey; label: string; what: string; builtYet?: false }[] = [
   { key: 'registrations_csv', label: 'Registrations spreadsheet', what: 'Download the registrations as a CSV with a column per question — the whole club or one program. For the staff and the Registrar.' },
@@ -140,6 +142,8 @@ export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club
   { key: 'season_analysis', label: 'Season analysis', what: 'Attendance, results and the finals outlook per squad.', for: 'club' },
   // hiro item 36 (0486–0487): the club's public website on /{slug} and its own domain.
   { key: 'club_site', label: 'Club website', what: 'Your site: live scores, fixtures, ladders, news.', for: 'club' },
+  // hiro item 21 (0400): goals, assists and minutes per squad and age group. Staff only unless the club chooses; none for the youngest by default.
+  { key: 'leaderboards', label: 'Leaderboards', what: 'Goals, assists and minutes this season.', for: 'club' },
 ]
 
 /** The features Coach Pro unlocks, in the order the Coach Pro screen lists them (read from EXTRAS' `pro` flag). */

@@ -25,7 +25,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { signInBoth } from './_auth.mjs'
 import { resolveBaseUrl } from './_base-url.mjs'
-import { lendCoachPro } from './_coach-pro.mjs'
+import { lendCoachPro, holdOff } from './_coach-pro.mjs'
 import { DEMO_ACADEMY } from './_orgs.mjs'
 import { derive, wholeMinutes } from '../lib/match-board/derive.ts'
 
@@ -64,6 +64,8 @@ const setSwitch = async (on) => {
   else await admin.from('academy_extras').delete().eq('academy_id', DEMO_ACADEMY).eq('feature', 'match_board')
 }
 const { data: proWas } = await admin.from('team_coach_pro').select('*').eq('team_id', U8).maybeSingle()
+// The result's safety check (0462) and the stand-down (0465) are other suites' business: held off here.
+const gatesBack = await holdOff(admin, DEMO_ACADEMY, ['safety_gates', 'concussion_standdown'])
 let takeBackPro = null
 const lend = async () => { const back = await lendCoachPro(admin, U8); takeBackPro = async () => { await back(); await admin.from('team_coach_pro').delete().eq('team_id', U8); if (proWas) await admin.from('team_coach_pro').insert(proWas); takeBackPro = null } }
 const tidy = async () => {
@@ -79,6 +81,7 @@ const restore = async () => {
   await tidy()
   if (takeBackPro) await takeBackPro()
   await setSwitch(hadSwitch)
+  await gatesBack()
   if (addedClearance) await admin.from('staff_clearances').delete().eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).eq('number', 'WWC0000001E')
 }
 await tidy()
@@ -325,13 +328,14 @@ try {
     await context.close()
     await takeBackPro()
     const { context: c2, page: p2 } = await open(coach, `/admin/teams/${U8}`)
-    await p2.waitForSelector('[data-coach-pro-lock]', { timeout: 30000 })
-    check(/Minutes per player are part of Coach Pro/.test(await text(p2, '[data-coach-pro-lock]')) && await p2.$('[data-team-minutes]') === null, 'without Coach Pro: one line in its place')
+    await p2.waitForSelector('[data-coach-pro-lock="Match board"]', { timeout: 30000 })
+    check(/Minutes per player are part of Coach Pro/.test(await text(p2, '[data-coach-pro-lock="Match board"]')) && await p2.$('[data-team-minutes]') === null, 'without Coach Pro: one line in its place')
     await c2.close()
     await setSwitch(false)
     const { context: c3, page: p3 } = await open(coach, `/admin/teams/${U8}`)
     await sleep(2500)
-    check(await p3.$('[data-coach-pro-lock]') === null && await p3.$('[data-team-minutes]') === null && !/Minutes this season|Coach Pro/i.test(await text(p3)), 'with the switch off: nothing at all')
+    // Its own lock and list: the squad's page has other Coach Pro features' cards when a full run lends their switches.
+    check(await p3.$('[data-coach-pro-lock="Match board"]') === null && await p3.$('[data-team-minutes]') === null && !/Minutes this season|Minutes per player/i.test(await text(p3)), 'with the switch off: nothing at all')
     await c3.close()
   }
 } catch (e) {
