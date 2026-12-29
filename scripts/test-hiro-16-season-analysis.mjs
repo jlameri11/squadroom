@@ -182,7 +182,7 @@ try {
   // ============================================================ 6. others
   head('6. A coach, a parent, another club and a stranger')
   {
-    for (const [name, c] of [['a coach', coach], ['a parent', parent], ['another club', ravens]]) check((await analysis(c.client)) === null, `${name} gets nothing`)
+    for (const [name, c] of [['a coach', coach], ['a parent', parent], ['another club', ravens]]) { const got = await analysis(c.client); check(got === null, `${name} gets nothing`, JSON.stringify(got)?.slice(0, 200)) }
     check((await stranger.rpc('season_analysis', { p_academy: DEMO_ACADEMY })).error != null, 'a stranger cannot call it')
     const t = await owner.client.from('season_ai_rewrites').select('id').limit(1)
     check(t.error != null || (t.data ?? []).length === 0, 'the rewrite count is read by no browser')
@@ -212,7 +212,7 @@ try {
     check(order === true, 'numbers first: the club’s totals, then squad by squad, then the words')
     const row = `[data-analysis-team="${team.id}"]`
     const t = await words(o.page, row)
-    check(/2 players/.test(t) && /75% — 3 of 4 register marks/.test(t) && /1–1–0 from 2 games · goals 4–2/.test(t), 'a squad’s card: taking part, attendance with its marks, results', t.slice(0, 260))
+    check(/2 players/.test(t) && /75% — 3 of 4 register marks/.test(t) && /1–1–1 from 3 games · goals 4–3/.test(t), 'a squad’s card: taking part, attendance with its marks, results (the league’s 0–1 with its own two)', t.slice(0, 260))
     check((await o.page.$$eval(`${row} [data-analysis-source]`, (els) => els.map((e) => e.getAttribute('href')))).some((h) => h === `/admin/teams/${team.id}`) && (await o.page.$$eval(`${row} [data-analysis-source="ladder"]`, (els) => els.map((e) => e.getAttribute('href')))).some((h) => h.startsWith(`/competitions/${comp.id}?tab=ladder`)), 'each number’s source is one tap away: the squad, the ladder')
     const how = await words(o.page, '[data-analysis-how]')
     check(/best possible total is its points plus a win in every game it has left/i.test(how) && /never a percentage/i.test(how), 'the screen says how the outlook is worked out')
