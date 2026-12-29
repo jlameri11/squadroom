@@ -5,6 +5,8 @@ import Link from 'next/link'
 import type { Squad } from '@/app/simple/home/types'
 import { askDesk } from '@/components/desk/desk-chrome'
 import { Icon } from '@/components/icons'
+import { useCoachPro } from '@/lib/coach-pro'
+import { useFeatures } from '@/lib/features'
 import type { DeskData } from '@/lib/desk/use-desk-data'
 import { createClient } from '@/lib/supabase/client'
 import { gameDay, kickOff, placeDate } from '@/lib/time'
@@ -84,13 +86,24 @@ export function CoachDesk({ data, review }: { data: DeskData; review?: Highlight
   // `coach_team_places` (0551), the ladder every competition screen draws.
   const [minutes, setMinutes] = useState<{ games: number; players: { share: number | null }[] } | null>(null)
   const [places, setPlaces] = useState<{ competition: string; division: string | null; place: number | null; of: number | null; gap: number | null; played: number | null }[] | null>(null)
+  // Asked only where the database would answer: without the switch and the team's Coach Pro it is a 403 on
+  // every open of the desk for a tile that stays a dash either way.
+  const boardOn = useFeatures(academyId).on('match_board')
+  const hasPro = useCoachPro(academyId).has(teamId)
+  useEffect(() => {
+    if (!teamId || !boardOn || !hasPro) return
+    let live = true
+    createClient().rpc('team_minutes', { p_team: teamId }).then(({ data: m }) => {
+      if (live) setMinutes((m as unknown as { games: number; players: { share: number | null }[] } | null) ?? null)
+    })
+    return () => {
+      live = false
+    }
+  }, [teamId, boardOn, hasPro])
   useEffect(() => {
     if (!teamId) return
     let live = true
     const db = createClient()
-    db.rpc('team_minutes', { p_team: teamId }).then(({ data: m }) => {
-      if (live) setMinutes((m as unknown as { games: number; players: { share: number | null }[] } | null) ?? null)
-    })
     db.rpc('coach_team_places' as never, { p_team: teamId } as never).then(({ data: p }) => {
       if (live) setPlaces((p as unknown as typeof places) ?? null)
     })
