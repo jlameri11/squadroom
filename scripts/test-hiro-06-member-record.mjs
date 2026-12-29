@@ -21,7 +21,11 @@
 //      moment that address signs up (the claim); a mobile links nobody; a
 //      coach cannot import parents;
 //   6. `member_record_gaps` finds nothing missing for any of them;
-//   7. the roster import screen: the tick, for the people who may (375px).
+//   7. the roster import screen: the tick, for the people who may (375px);
+//   8. 0607 (Joey, 30 Dec): a link taken away takes what it made — the squad
+//      place, the club membership and every chat seat — unless another link
+//      keeps it or the person is there in their own right; and linking again
+//      settles them again.
 //
 // Demo Academy: one tagged squad with its own session, tagged children and
 // throwaway demo accounts, all removed.
@@ -30,7 +34,7 @@ import { createAccount, deleteAccount, accountId } from './_account.mjs'
 
 const TAG = 'ZZ-hiro06'
 const MAIL = (n) => `zz.hiro06.${n}@squadroom-demo.test`
-const PEOPLE = ['link', 'offer', 'later', 'removed', 'filed', 'claims']
+const PEOPLE = ['link', 'offer', 'later', 'removed', 'filed', 'claims', 'unlink', 'two', 'code', 'staff']
 const s = await hiroSuite({ item: '06', switches: ['imports'], people: ['owner', 'coach', 'parent', 'ravens'] })
 const { BASE, admin, stranger, check, head, who, sessionCookie, clientOf, setSwitch, phone, has, words, fits, tap, shots } = s
 const { owner, coach, parent, ravens } = who
@@ -58,6 +62,7 @@ async function tidy() {
   if (kidIds.length) await admin.from('players').delete().in('id', kidIds)
   await admin.from('import_batches').delete().eq('academy_id', DEMO_ACADEMY).like('file_name', `${TAG}%`)
   for (const id of ids) {
+    await admin.from('club_roles').delete().eq('profile_id', id).eq('academy_id', DEMO_ACADEMY)
     await admin.from('notification_queue').delete().eq('profile_id', id)
     await admin.from('team_members').delete().eq('profile_id', id)
     await admin.from('academy_members').delete().eq('profile_id', id)
@@ -220,6 +225,83 @@ try {
     await sleep(800)
     check(!(await has(c.page, '[data-import-parents]')), 'a coach is not offered it')
     await c.context.close()
+  }
+
+  // ============================================================ 8. a link taken away (0607)
+  head('8. A link taken away takes what it made (0607)')
+  {
+    const { data: second, error: sErr } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} U10`, age_group: 'U10', season: '2099', status: 'active' }).select('id').single()
+    if (sErr) throw new Error(`second team: ${sErr.message}`)
+    const unlink = (playerId, profileId) => admin.from('player_guardians').delete().eq('player_id', playerId).eq('profile_id', profileId)
+    /** What is left of one adult in the club: the membership row, the squad places, the chat seats. */
+    const left = async (p) => {
+      const { data: am } = await admin.from('academy_members').select('status, via_family').eq('academy_id', DEMO_ACADEMY).eq('profile_id', p.id).maybeSingle()
+      const { data: tms } = await admin.from('team_members').select('team_id, via_family').eq('academy_id', DEMO_ACADEMY).eq('profile_id', p.id)
+      const { count: seats } = await admin.from('channel_members').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('profile_id', p.id)
+      return { member: am?.status ?? null, marked: am?.via_family ?? null, squads: (tms ?? []).map((t) => t.team_id), squadMarked: (tms ?? []).every((t) => t.via_family), seats: seats ?? 0 }
+    }
+
+    // link → member; unlink → gone, chat seats and all; link again → settled again.
+    const a = await person('unlink', '0400 906 011')
+    const k1 = await kid('Ivy', team.id)
+    await link(k1, a.id)
+    let st = await left(a)
+    check(st.member === 'active' && st.marked === true && st.squads.includes(team.id) && st.squadMarked && st.seats >= 1, `link → a member, in the squad, ${st.seats} chat seats — and the rows know a link made them`, JSON.stringify(st))
+    await unlink(k1, a.id)
+    st = await left(a)
+    check(st.member === null && st.squads.length === 0 && st.seats === 0, 'unlink → gone: no membership, no squad place, no chat seat', JSON.stringify(st))
+    await link(k1, a.id)
+    st = await left(a)
+    check(st.member === 'active' && st.squads.includes(team.id) && st.seats >= 1 && whole(await record(a, k1)), 'link again → settled again (no "removed" row was left in the way)', JSON.stringify(st))
+
+    // the child moves squad: the old squad's place goes with them, the club stays.
+    await admin.from('players').update({ team_id: second.id }).eq('id', k1)
+    st = await left(a)
+    check(st.member === 'active' && st.squads.length === 1 && st.squads[0] === second.id, 'the child moves squad → the family is in the new squad and out of the old one; still a member', JSON.stringify(st))
+    await admin.from('players').update({ team_id: team.id }).eq('id', k1)
+
+    // two children: unlinking one changes nothing; the last one takes it all.
+    const b = await person('two', '0400 906 012')
+    const k2 = await kid('Jay', team.id)
+    const k3 = await kid('Kit', team.id)
+    await link(k2, b.id); await link(k3, b.id)
+    await unlink(k2, b.id)
+    st = await left(b)
+    check(st.member === 'active' && st.squads.includes(team.id) && st.seats >= 1, 'two children, one unlinked → stays (the other link keeps it)', JSON.stringify(st))
+    await unlink(k3, b.id)
+    st = await left(b)
+    check(st.member === null && st.squads.length === 0 && st.seats === 0, 'the last one unlinked → gone')
+
+    // joined another way, then linked, then unlinked → the membership is theirs and stays.
+    const c = await person('code', '0400 906 013')
+    await member(c.id)                                             // as an approved join writes it
+    const k4 = await kid('Lux', team.id)
+    await link(k4, c.id)
+    await admin.rpc('claim_membership', { p_academy: DEMO_ACADEMY, p_profile: c.id, p_team: team.id })   // as the approve route's joinTeam does
+    await unlink(k4, c.id)
+    st = await left(c)
+    check(st.member === 'active' && st.marked === false && st.squads.includes(team.id) && st.seats >= 1, 'joined by code, then linked, then unlinked → stays: club and squad, with the seats', JSON.stringify(st))
+
+    // a link made them a member, then the club gave them a role → they are somebody here whatever the link does.
+    const d = await person('staff', '0400 906 014')
+    const k5 = await kid('Max', team.id)
+    await link(k5, d.id)
+    const { error: rErr } = await admin.from('club_roles').insert({ academy_id: DEMO_ACADEMY, profile_id: d.id, role: 'treasurer', granted_by: owner.session.user.id })
+    if (rErr) throw new Error(`role: ${rErr.message}`)
+    await unlink(k5, d.id)
+    st = await left(d)
+    check(st.member === 'active' && st.squads.length === 0, 'a committee member who was also a parent → stays a member (out of the child’s squad, which only the link put them in)', JSON.stringify(st))
+
+    // a deleted child takes its link, and what the link made, with it.
+    await admin.from('players').delete().eq('id', k1)
+    st = await left(a)
+    check(st.member === null && st.squads.length === 0 && st.seats === 0, 'a deleted child → the parent it alone tied to the club is gone too')
+
+    check((await owner.client.rpc('claim_membership', { p_academy: DEMO_ACADEMY, p_profile: a.id })).error != null, 'no browser can say a membership is held in its own right — only the server’s own writers')
+    const { count: marked } = await admin.from('academy_members').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('via_family', true).not('profile_id', 'in', `(${[a, b, c, d].map((x) => x.id).join(',')})`)
+    const { data: mine } = await admin.from('academy_members').select('profile_id').eq('academy_id', DEMO_ACADEMY).eq('via_family', true)
+    const made = new Set((await Promise.all(PEOPLE.map((n) => accountId(admin, MAIL(n)).catch(() => null)))).filter(Boolean))
+    check((mine ?? []).every((r) => made.has(r.profile_id)), `nobody in the demo but this suite’s own people is marked (${marked} others counted before the suite’s own are taken out)`)
   }
 } catch (e) {
   s.bad(`the suite stopped: ${e.stack ?? e.message}`)

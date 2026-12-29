@@ -10407,6 +10407,114 @@ begin
     insert into rls_results values (3791,'the people who run the club see every job by day with who is on it, and who has done what this year (0379)', r3791);
   end;
 
+  -- 0607: a family link taken away takes what it made. Everything here is rolled back.
+  declare
+    r6070 text; r6071 text; r6072 text;
+    U8T constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    f_k1 uuid; f_k2 uuid; f_other uuid; f_ok boolean; f_seats integer; f_seats_after integer; f_note text := '';
+  begin
+    begin
+      select id into f_other from public.teams where academy_id = ACAD_A and status = 'active' and id <> U8T order by created_at limit 1;
+      delete from public.channel_members where profile_id = OUTSIDER and academy_id = ACAD_A;
+      delete from public.team_members where profile_id = OUTSIDER and academy_id = ACAD_A;
+      delete from public.academy_members where profile_id = OUTSIDER and academy_id = ACAD_A;
+      insert into public.players (academy_id, team_id, full_name, dob) values (ACAD_A, U8T, 'Rls Probe Unlink One', current_date - interval '8 years') returning id into f_k1;
+      insert into public.players (academy_id, team_id, full_name, dob) values (ACAD_A, U8T, 'Rls Probe Unlink Two', current_date - interval '8 years') returning id into f_k2;
+
+      -- 6070: link → a marked member with seats; two children, one unlinked → stays; the last unlinked → gone, seats and all; linked again → settled again.
+      insert into public.player_guardians (academy_id, player_id, profile_id, relationship) values (ACAD_A, f_k1, OUTSIDER, 'parent'), (ACAD_A, f_k2, OUTSIDER, 'parent');
+      select count(*) into f_seats from public.channel_members where profile_id = OUTSIDER and academy_id = ACAD_A;
+      f_ok := (select via_family from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER)
+              and (select via_family from public.team_members where team_id = U8T and profile_id = OUTSIDER) and f_seats >= 1;
+      if not f_ok then f_note := f_note || ' not marked or no seat;'; end if;
+      delete from public.player_guardians where player_id = f_k1 and profile_id = OUTSIDER;
+      if not exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER)
+         or not exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER and status = 'active') then
+        f_ok := false; f_note := f_note || ' went with a sibling still linked;';
+      end if;
+      delete from public.player_guardians where player_id = f_k2 and profile_id = OUTSIDER;
+      select count(*) into f_seats_after from public.channel_members where profile_id = OUTSIDER and academy_id = ACAD_A;
+      if exists (select 1 from public.team_members where profile_id = OUTSIDER and academy_id = ACAD_A)
+         or exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER) or f_seats_after <> 0 then
+        f_ok := false; f_note := f_note || ' left behind after the last link (seats ' || f_seats_after || ');';
+      end if;
+      insert into public.player_guardians (academy_id, player_id, profile_id, relationship) values (ACAD_A, f_k1, OUTSIDER, 'parent');
+      if not exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER and via_family)
+         or not exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER and status = 'active' and via_family) then
+        f_ok := false; f_note := f_note || ' not settled again on re-link;';
+      end if;
+      r6070 := case when f_ok then 'PASS' else 'FAIL (' || f_note || ')' end;
+
+      -- 6071: the child moves squad → the old squad's place goes, the new one's is made, the club stays; the child is deleted → everything goes.
+      f_ok := true; f_note := '';
+      update public.players set team_id = f_other where id = f_k1;
+      if exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER)
+         or not exists (select 1 from public.team_members where team_id = f_other and profile_id = OUTSIDER and via_family)
+         or not exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER) then
+        f_ok := false; f_note := f_note || ' a squad move;';
+      end if;
+      delete from public.players where id = f_k1;
+      if exists (select 1 from public.team_members where profile_id = OUTSIDER and academy_id = ACAD_A)
+         or exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER)
+         or exists (select 1 from public.channel_members where profile_id = OUTSIDER and academy_id = ACAD_A) then
+        f_ok := false; f_note := f_note || ' a deleted child;';
+      end if;
+      r6071 := case when f_ok and f_other is not null then 'PASS' else 'FAIL (' || f_note || ')' end;
+
+      -- 6072: never touched — a membership held in its own right (made before the link; given a hat after; a place given by the club),
+      -- an existing demo parent's unmarked rows, and a person the club removed.
+      f_ok := true; f_note := '';
+      insert into public.academy_members (academy_id, profile_id, role, status) values (ACAD_A, OUTSIDER, 'parent', 'active');     -- joined some other way
+      insert into public.player_guardians (academy_id, player_id, profile_id, relationship) values (ACAD_A, f_k2, OUTSIDER, 'parent');
+      delete from public.player_guardians where player_id = f_k2 and profile_id = OUTSIDER;
+      if not exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER and status = 'active' and not via_family) then
+        f_ok := false; f_note := f_note || ' a member who joined another way;';
+      end if;
+      if exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER) then
+        f_ok := false; f_note := f_note || ' their family-made squad place stayed;';
+      end if;
+      -- family-made, then put in the squad by the club (an insert that meets the row), then a committee role: both keep them.
+      delete from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER;
+      insert into public.player_guardians (academy_id, player_id, profile_id, relationship) values (ACAD_A, f_k2, OUTSIDER, 'parent');
+      insert into public.team_members (academy_id, team_id, profile_id, role) values (ACAD_A, U8T, OUTSIDER, 'parent') on conflict (team_id, profile_id) do nothing;
+      delete from public.player_guardians where player_id = f_k2 and profile_id = OUTSIDER;
+      if not exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER and not via_family)
+         or not exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER and status = 'active') then
+        f_ok := false; f_note := f_note || ' a place the club gave;';
+      end if;
+      -- the demo parent's own rows were made before 0607: unmarked, and an unlink leaves them.
+      if exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = PARENT and via_family)
+         or exists (select 1 from public.team_members where academy_id = ACAD_A and via_family and profile_id <> OUTSIDER) then
+        f_ok := false; f_note := f_note || ' an existing row is marked;';
+      end if;
+      -- a person the club removed stays removed, and is not deleted.
+      delete from public.team_members where profile_id = OUTSIDER and academy_id = ACAD_A;
+      delete from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER;
+      insert into public.player_guardians (academy_id, player_id, profile_id, relationship) values (ACAD_A, f_k2, OUTSIDER, 'parent');
+      update public.academy_members set status = 'removed' where academy_id = ACAD_A and profile_id = OUTSIDER;
+      delete from public.player_guardians where player_id = f_k2 and profile_id = OUTSIDER;
+      if not exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER and status = 'removed') then
+        f_ok := false; f_note := f_note || ' a person the club removed;';
+      end if;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.claim_membership(ACAD_A, OUTSIDER); f_ok := false; f_note := f_note || ' claim_membership open to a browser;'; exception when insufficient_privilege then null; end;
+      execute 'reset role';
+      r6072 := case when f_ok then 'PASS' else 'FAIL (' || f_note || ')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r6072 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r6070 := coalesce(r6070, 'FAIL (not reached)'); r6071 := coalesce(r6071, 'FAIL (not reached)'); r6072 := coalesce(r6072, 'FAIL (not reached)');
+    insert into rls_results values (6070,'a family link makes a marked membership with its chat seats; with two children, unlinking one changes nothing; unlinking the last takes the squad place, the club membership and every seat; linking again settles them again (0607)', r6070);
+    insert into rls_results values (6071,'a child who moves squad takes the family''s place in the old squad with them and the club membership stays; a deleted child takes everything its link made (0607)', r6071);
+    insert into rls_results values (6072,'never touched by an unlink: a membership held in its own right, a place the club gave, every row made before 0607, and a person the club removed; no browser can clear the marker (0607)', r6072);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

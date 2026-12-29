@@ -28,6 +28,9 @@ export async function addHat(
     .maybeSingle()
   if (already) {
     const roles = Array.from(new Set<Hat>([...((already.roles ?? []) as Hat[]), m.hat]))
+    // 0607: a membership a family link made is now held in its own right, so
+    // taking the link away later does not take the membership with it.
+    await admin.rpc('claim_membership' as never, { p_academy: m.academyId, p_profile: m.profileId } as never)
     return admin
       .from('academy_members')
       .update({ roles, status: 'active' })
@@ -59,7 +62,12 @@ export async function joinTeam(
     .eq('team_id', m.teamId)
     .eq('profile_id', m.profileId)
     .maybeSingle()
-  if (row && RANK[row.role as Hat] >= RANK[m.role]) return { error: null }
+  if (row && RANK[row.role as Hat] >= RANK[m.role]) {
+    // 0607: the place is there already (their child's squad put them in it);
+    // being put in by the club makes it theirs whatever happens to the link.
+    await admin.rpc('claim_membership' as never, { p_academy: m.academyId, p_profile: m.profileId, p_team: m.teamId } as never)
+    return { error: null }
+  }
   return admin
     .from('team_members')
     .upsert({ academy_id: m.academyId, team_id: m.teamId, profile_id: m.profileId, role: m.role }, { onConflict: 'team_id,profile_id' })

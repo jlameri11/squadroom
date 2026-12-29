@@ -139,27 +139,29 @@ head('4. A child in another academy is not in this list')
   // my_academy() scopes the whole function, so this is really asserting that
   // the children join did not reach around it — the one join in 0114 that
   // could have been written against players alone.
-  const { data: other } = await admin
-    .from('players')
-    .select('id, academy_id')
-    .neq('academy_id', DEMO_ACADEMY)
-    .limit(1)
-    .maybeSingle()
+  // A child in a club where Sam holds NOTHING today — no membership, squad
+  // place or chat seat. Since 0607 taking the link away clears every seat the
+  // person has in that club, and a suite removes only what it made: a club
+  // where Sam already has a row of any kind is not this suite's to use.
+  let other = null
+  const { data: clubs } = await admin.from('academies').select('id').neq('id', DEMO_ACADEMY).neq('id', '4e524946-4100-4000-8000-000000000001' /* the real NRIFA club: never read */).order('id')
+  for (const club of clubs ?? []) {
+    const holds = await Promise.all(['academy_members', 'team_members', 'channel_members'].map(async (t) =>
+      (await admin.from(t).select('id', { count: 'exact', head: true }).eq('academy_id', club.id).eq('profile_id', sam.id)).count ?? 0))
+    if (holds.some((n) => n > 0)) continue
+    const { data: child } = await admin.from('players').select('id, academy_id').eq('academy_id', club.id).limit(1).maybeSingle()
+    if (child) { other = child; break }
+  }
 
   if (!other) {
     ok('(no second academy with players to check)')
   } else {
     // Since 0355 (hiro 6) a guardian link makes the parent a member of that
-    // club and of the child's squads; what was not there before is taken away
-    // again, so Sam is left in one club.
-    const before = async (table) => new Set(((await admin.from(table).select('id').eq('academy_id', other.academy_id).eq('profile_id', sam.id)).data ?? []).map((r) => r.id))
-    const [hadClub, hadSquads] = [await before('academy_members'), await before('team_members')]
-    const tidy = async () => {
-      for (const [table, had] of [['team_members', hadSquads], ['academy_members', hadClub]]) {
-        const now = [...(await before(table))].filter((id) => !had.has(id))
-        if (now.length) await admin.from(table).delete().in('id', now)
-      }
-    }
+    // club and of the child's squads, and since 0607 taking the link away
+    // takes back what it made. So this only counts: what Sam has in that club
+    // before the link and after it is gone must be the same.
+    const count = async (table) => ((await admin.from(table).select('id', { count: 'exact', head: true }).eq('academy_id', other.academy_id).eq('profile_id', sam.id)).count ?? 0)
+    const had = { club: await count('academy_members'), squads: await count('team_members'), seats: await count('channel_members') }
     const { error: linkError } = await admin.from('player_guardians').insert({
       academy_id: other.academy_id,
       player_id: other.id,
@@ -179,7 +181,10 @@ head('4. A child in another academy is not in this list')
         .delete()
         .eq('player_id', other.id)
         .eq('profile_id', sam.id)
-      await tidy()
+      const now = { club: await count('academy_members'), squads: await count('team_members'), seats: await count('channel_members') }
+      now.club === had.club && now.squads === had.squads && now.seats === had.seats
+        ? ok('taking the link away took back the membership, the squad place and the chat seats it made (0607)')
+        : bad(`the link left something behind in the other club: before ${JSON.stringify(had)}, after ${JSON.stringify(now)}`)
     }
   }
 }
