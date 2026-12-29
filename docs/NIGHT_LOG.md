@@ -21,6 +21,34 @@ cancelled at Stripe.
 
 ---
 
+**29 Dec 2026 (Tue), 10:05 pm: every hiro item is merged; NOT deployed yet, one thing needs Joey.**
+
+- Main (`cd979e5` plus two suite corrections) now holds all 37 hiro items:
+  team management 17–20 and 22–24 (0600–0606) and the club side 3–7 and 14
+  (0346, 0352, 0355, 0358, 0379). 394 migrations replay from empty; 407
+  database checks pass. Parity: 3 ahead, 33 level, 1 behind (by choice).
+- Full suite on it, in three runs because the database dropped out twice
+  more (9:02 pm and about 9:45 pm, under a minute each, Cloudflare 521):
+  236 suites; 233 green; **3 red for one cause** (security-attack,
+  organisations, notices).
+- The cause is a leftover, not a hole. `test-family-view` links the demo
+  parent Sam to a child of another club to prove that child stays out of
+  his list. Since hiro 6 (0355) a guardian link also makes the parent a
+  member of that club and squad, and the suite removed only the link. Sam
+  has been a member of Inner West FC (U8 Red) since 8:20 pm, so the three
+  suites rightly say he reads a second club. The suite now removes what
+  the trigger adds (run twice, green, demo left as found).
+- **Needs Joey:** deleting Sam's two leftover rows was declined by the
+  permission layer, so they are still there: `academy_members`
+  `6fbb184b-8faa-457a-8ccf-8574eced3c6c` and `team_members`
+  `2fb294e5-dfe1-45fc-9235-82ea1a840cbd` (profile `…00b1`, Inner West
+  `…0a0009`). Once they are gone, re-run those three suites, then deploy.
+  The live site is still the 7:30 pm deploy (`389b98f`).
+- A product point the leftover shows: taking a guardian link away does not
+  take the club membership away again. Joey's to decide.
+- `test-reminders` now accepts the club's name in front of a reminder's
+  title, which is hiro 19 when a club has switched it on.
+
 **What's new, 29 Dec 2026 (Tue), third deploy at about 7:30 pm, for Joey.**
 - The new look is live: the new typefaces and tokens on every screen, and on
   a screen 1024px or wider the white side-menu desk for five kinds of person

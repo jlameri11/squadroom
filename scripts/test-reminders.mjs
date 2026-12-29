@@ -25,7 +25,8 @@ const { data: q1 } = await admin.from('notification_queue')
   .select('profile_id, title, body, dedupe_key')
   .eq('kind','event_reminder').contains('payload', { event_id: EV })
 q1.length > 0 ? ok(`${q1.length} queued for the U8 team`) : bad('nothing queued')
-q1[0]?.title.startsWith('Tomorrow: ') ? ok(`titled "${q1[0].title}"`) : bad(`title: ${q1[0]?.title}`)
+// With `branded_alerts` on (hiro 19; test:all lends it) the club's name stands in front.
+;/^(Demo Academy: )?Tomorrow: /.test(q1[0]?.title ?? '') ? ok(`titled "${q1[0].title}"`) : bad(`title: ${q1[0]?.title}`)
 q1[0]?.body?.includes('arrive') ? ok(`body has the arrival time: "${q1[0].body}"`) : bad(`body: ${q1[0]?.body}`)
 
 // Every assertion below counts rows FOR THIS EVENT. They used to count every

@@ -149,6 +149,17 @@ head('4. A child in another academy is not in this list')
   if (!other) {
     ok('(no second academy with players to check)')
   } else {
+    // Since 0355 (hiro 6) a guardian link makes the parent a member of that
+    // club and of the child's squads; what was not there before is taken away
+    // again, so Sam is left in one club.
+    const before = async (table) => new Set(((await admin.from(table).select('id').eq('academy_id', other.academy_id).eq('profile_id', sam.id)).data ?? []).map((r) => r.id))
+    const [hadClub, hadSquads] = [await before('academy_members'), await before('team_members')]
+    const tidy = async () => {
+      for (const [table, had] of [['team_members', hadSquads], ['academy_members', hadClub]]) {
+        const now = [...(await before(table))].filter((id) => !had.has(id))
+        if (now.length) await admin.from(table).delete().in('id', now)
+      }
+    }
     const { error: linkError } = await admin.from('player_guardians').insert({
       academy_id: other.academy_id,
       player_id: other.id,
@@ -168,6 +179,7 @@ head('4. A child in another academy is not in this list')
         .delete()
         .eq('player_id', other.id)
         .eq('profile_id', sam.id)
+      await tidy()
     }
   }
 }
