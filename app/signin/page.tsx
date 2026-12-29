@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { AccountCard, AccountField, AccountFrame, PRIMARY_BUTTON, primaryStyle } from '@/components/account/frame'
 import { PasswordField } from '@/components/account/password-field'
 import { CodeStep } from '@/components/account/code-step'
+import { OtherWaysIn } from '@/components/account/other-ways'
 
 type Mode = 'password' | 'code' | 'forgot'
 
@@ -195,6 +196,8 @@ function SignInInner() {
             </button>
           )}
         </div>
+        {/* 0530: a passkey, and Apple or Google where they are set up. Nothing is drawn where none is. */}
+        {mode === 'password' && <OtherWaysIn next={next} />}
       </AccountCard>
       <p className="mt-4 text-center text-sm" style={{ color: 'var(--bar-ink)', opacity: 0.85 }}>
         New here?{' '}

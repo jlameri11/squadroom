@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import { createClient, getUserId } from '@/lib/supabase/server'
 import { AppShellPage } from '@/components/shell-page'
 import { SupportInbox } from './support-inbox'
@@ -55,6 +56,9 @@ export default async function PlatformPage() {
 
       {/* 0450: what a team pays for Coach Pro. A placeholder until Joey prices it. */}
       <CoachProPrice />
+
+      {/* 0520: Squadroom's own billing. The page answers one account; everyone else finds nothing there. */}
+      <p className="mt-7 text-sm"><Link href="/platform/billing" className="tap font-semibold underline" data-platform-billing-link>Billing: organisations, plans and revenue</Link></p>
 
       <h2 className="mt-7 text-xs font-semibold uppercase tracking-wide text-ink-2">
         Organisations

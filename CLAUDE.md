@@ -1555,3 +1555,147 @@ one and is meant to reach hundreds of academies.
 - **Leaderboards are the club's choice of audience, and the youngest have none (hiro item 21, 22 Dec 2026; 0400; switch `leaderboards`, free).** Nothing stored but two settings on `academies`: `leaderboards_audience` ('staff' by default, or 'team': a squad's own families see their own squad's board) and `leaderboards_min_age` (default 10, so U6–U9 have none — for staff too, who are told why: taking part, not who scored most). Numbers are `event_player_stats` plus the goals of a game whose stats are not saved yet (`event_ticker`), so a board moves live and nothing is counted twice at full time. Never anon, never another club, never another squad's families. `scripts/test-hiro-21-leaderboards.mjs`.
 - **A career record is one read (hiro item 34, 22 Dec 2026; 0480; switch `career_record`, Coach Pro).** `player_career(player)`: a row a season and squad from `event_player_stats` by the game's squad and that squad's season — the player's row follows them through rollover, so nothing is copied — with cards from the league sheet for a league game and from the board or the result check for a club game (the greater, never the sum). Staff and the child's own family (`family_may_read`). `scripts/test-hiro-34-career-record.mjs`.
 - **The coach dashboard only reads (hiro item 35, 22 Dec 2026; 0483; switch `coach_dashboard`, Coach Pro).** `coach_dashboard(team)` gives a row a player from what each feature already keeps, and a column only where that feature is on for the team (`has`); **a helper that answers null is still one row in a FROM clause — `(select … from app_private.fn(x) h where h is not null)`** (0466 and 0484 both fixed a flag that marked everybody); a new Coach Pro feature that wants a column adds it there and to `app/admin/teams/[teamId]/dashboard/dashboard-screen.tsx`. A squad's Coach Pro screens share one gate, `components/pro-team-gate.tsx` (`ProTeamGate`, `ProEntry`). `scripts/test-hiro-35-coach-dashboard.mjs`.
+- **Squadroom bills clubs and academies, and it is DORMANT (master brief,
+  22 Dec 2026, AGENT 3 a; 0520–0521; `docs/BILLING.md`).** This is the
+  billing the Pricing rule above said not to build yet: Joey's brief of 22 Dec
+  asked for it, behind `platform_settings.billing_live` (false). While it is
+  false — and for every organisation outside the pilot (`billing_pilot`: the
+  organisations billing is on for alone, which is how Joey tries it on one
+  club and how a suite proves it on a demo club: `scripts/_billing.mjs`
+  `pilotBilling`; **a suite never sets `billing_live`**) — nobody is billed,
+  nothing is queued, shown or limited. Ask `app_private.billing_applies(org)`
+  (on for it, and not free: clubs and academies pay; leagues, organisers and
+  schools are free unless `org_billing.free` says otherwise). Per active
+  team, monthly or yearly, card or BECS, on Squadroom's OWN Stripe account
+  through `app/api/billing/*` and `lib/billing/*` — test keys only
+  (`billingStripe()`), no `stripeAccount`, nothing shared with `lib/stripe`,
+  `app/api/payments` or a payment request: **a parent never pays Squadroom
+  for anything core and a club's bill can never be a line on a family's
+  invoice.** Prices, the free start (30 days, no card), the legal name and
+  the ABN are settings and PLACEHOLDERS until Joey sets them on
+  `/platform/billing`, which answers `joeylameri@outlook.com` alone
+  (`app_private.is_billing_admin`: a platform admin AND that sign-in
+  address). A club's state (`org_billing`, closed to every browser) is
+  written only by `billing_record` (service role, from the subscription and
+  invoices READ BACK from Stripe: the confirm route, the webhook with its own
+  secret `STRIPE_BILLING_WEBHOOK_SECRET`, the daily sweep). Owners and the
+  Treasurer run it (`may_run_billing`; More → Billing; cancel any time).
+  **Overdue never touches a family.** Reminders at 1, 7 and 14 days, seven
+  days' notice from day 23, and from day 30 — only if that notice is seven
+  days old — club SET-UP is read-only: one trigger function
+  (`refuse_when_billing_read_only`) on seven tables (teams, programs,
+  academy_extras, club_roles, venues, competitions, academies' settings),
+  refusing only the people who run the club, with one sentence (`SQ402`).
+  Never attach it to anything a family or a coach on the sideline writes
+  (messages, events, RSVPs, attendance, reports, registrations, join
+  requests, payments, players, members); `test-billing-rules` fails if the
+  list grows that way. A screen knows a club is billed from a MARKER row
+  `billing` in `academy_extras` (no new request; not a switch, not in
+  `EXTRAS`, never read by the database). Tax invoices are our own page over
+  Stripe's invoice (`taxInvoice()`), GST-inclusive, and say so while the ABN
+  is a placeholder. **Coach Pro's billing changed with it (0521; this
+  replaces "past_due is off" above):** seven days' grace on a failed card
+  (`team_coach_pro.past_due_since`), a team that ends or is deleted queues
+  its subscription's cancellation (`billing_jobs`, done by
+  `lib/billing/jobs.ts` — the database cannot call Stripe), and an owner or
+  Treasurer of a paying club adds Coach Pro as a line on the club's bill
+  (`source = 'bill'`). `scripts/test-billing-rules.mjs`,
+  `test-billing-club.mjs`; by hand `test-billing-local.mjs` (Joey's side,
+  local database) and `test-billing-stripe.mjs` (Stripe test clocks).
+- **Analysis Pro for one child, and it is NOT ON SALE (Joey, 20 Dec 2026 and
+  the master brief, AGENT 3 b; 0523; `docs/ANALYSIS_PRO.md`).** Two ways to
+  have it: the club's (a team's Coach Pro: free to that team's families) and
+  the parent's (one child, monthly or per season, when the team has none).
+  **Ask ONE helper and nothing else: `app_private.analysis_pro_for(player)`**
+  = the team has Coach Pro OR the child has a live row in
+  `child_analysis_pro`, whichever shop it came from (`source`: stripe, apple,
+  google, comp — never asked by a reader, so web, iPhone and Android are one
+  entitlement). 0455's `board_readable(event, player)` asks it for one child
+  on that team (with no child named it is 0455's answer). So does 0471's
+  `family_may_read(player, feature)` (0524): the two shared gates a family's
+  read of a Coach Pro feature goes through, and the only two the helper is in
+  — both still need the club's switch for that feature. What a family
+  reads (`child_analysis`, `child_game_timeline`) checks two things: is this
+  their child (`is_guardian_of`), and the helper — and names no other child.
+  **Nothing core is locked and nothing that was free was narrowed**: every
+  function and screen of it is new, and the paywall is `<AnalysisProLine>`
+  (`components/analysis-pro-line.tsx`): one calm line and Upgrade, in the
+  place the thing would be, never a sheet, dialog or overlay. A parent's
+  purchase is on Squadroom's own account (`app/api/analysis-pro/*`,
+  `lib/analysis-pro/*`; test keys only; cards only; no child's name sent to
+  a shop) and shares nothing with a club's fees. Which child a receipt is
+  for is the **intent** (`analysis_pro_intent` → `analysis_pro_intents`),
+  carried through the shop (Stripe's metadata, Apple's `appAccountToken`,
+  Google's obfuscated account id); an entitlement is written only by
+  `analysis_pro_record` (service role) from a subscription READ BACK from
+  Stripe, a signature verified offline to Apple's root
+  (`lib/analysis-pro/apple-verify.ts`; the message's own root is never
+  trusted) or Google's answer about a purchase token (only its SHA-256 is
+  kept). In the apps Upgrade is the shop's own purchase, never a link to the
+  website's checkout (`lib/adapters/purchases.ts`: an interface to a plugin
+  that is NOT installed — Apple and Google are built server-side and have
+  never met a real receipt). A shop holds one subscription a product, so the
+  store products are "child slots" 1–4 (`docs/APP_STORE.md` §8). **No double
+  paying**: a team getting Coach Pro (a trigger on `team_coach_pro`) queues
+  each paying child's web subscription for a pro-rata refund and
+  cancellation (`billing_jobs` `end_analysis_pro`, `lib/analysis-pro/jobs.ts`,
+  `proRataRefund`: the unused seconds, rounded down) and tells a store buyer
+  how to cancel; the messages say "your child", never a name (they are
+  pushed). A family's own game log (`family_children`, `family_games`,
+  `family_game_events`; typed or live on the match board's `derive()`) is
+  for a child at any club or none, holds no club's data and is read by that
+  account alone. On sale = `analysis_pro_live`, or a club's families in
+  `analysis_pro_pilot` (Joey's, on `/platform/billing`; a suite uses
+  `scripts/_analysis-pro.mjs` and never puts it on sale); More's row rides
+  on the `analysis_pro` MARKER in `academy_extras` (as billing's does). A
+  new kind of notification is added with
+  `app_private.allow_notification_kind('x')` (0520), never by re-typing the
+  list. `scripts/test-analysis-pro-rules.mjs`, `test-analysis-pro.mjs`; by
+  hand `test-analysis-pro-stripe.mjs`.
+- **Sign-in: passkeys, Apple and Google, and a code for everyone (master
+  brief, 22 Dec 2026, AGENT 3 c; 0530; `docs/SIGN_IN.md`).** Four ways in
+  beside the password, and ONE rule over all of them: **they are the first
+  step — nothing here mints a two-step pass, trusts a device or raises a
+  session**, so an owner, admin or league staff member meets the six-digit
+  code afterwards exactly as before (`test-sign-in-rules` fails if a file of
+  this path names one). **A passkey** (WebAuthn; Face ID, Touch ID or a
+  fingerprint is how the device agrees to use it) is verified by our own
+  code, `lib/sign-in/webauthn.ts` (no library, no app imports: the suite
+  plays the authenticator): our challenge (spent BEFORE anything is checked,
+  five minutes), our origin and name, the person VERIFIED by the device
+  (always required), the signature by the public key kept in `passkeys`, a
+  counter that does not go backwards; then a session minted on the server,
+  as the emailed code's is. Added from Settings → Sign-in & security
+  (`app/settings/passkeys.tsx`), used from "Sign in with a passkey"
+  (`components/account/other-ways.tsx`). In the phone app Face ID sign-in IS
+  the passkey (not a saved session unlocked by a face: that proves nothing
+  to the server) and needs the Associated Domains click and
+  `/.well-known/apple-app-site-association`: built, never run on a device.
+  **Apple and Google** are Supabase Auth's, and their buttons are drawn only
+  where the deployment says they are set up (`AUTH_APPLE_ENABLED`,
+  `AUTH_GOOGLE_ENABLED` → `/api/auth/providers`): Google never without
+  Apple, never inside the app's web view; switching a provider on is Joey's
+  clicks, never a script's — nothing changes a Supabase project's auth
+  settings. **Nobody gets a second account**: a provider's sign-in comes
+  back through `/auth/callback` to `/auth/landed`, which (`oauthLanding`,
+  `lib/sign-in/rules.ts`) ADOPTS a mobile-made account whose club-given
+  address (`account_emails`) the provider has just proved (the address
+  becomes its sign-in, as proving it by code does; the empty account the
+  sign-in made is removed), ties the sign-in as an ALIAS (`sign_in_aliases`)
+  to an account that reads and has proved that address, sends a newcomer to
+  `/auth/finish` (names, a mobile, the terms; a mobile on somebody's account
+  is never taken over) — where "I already have a Squadroom account" joins
+  the sign-in to that account by its emailed code (Apple's hidden email
+  matches nothing by itself). Only an account made by that very sign-in,
+  minutes old and holding nothing is ever folded into another, and who made
+  it is read from `app_metadata` (Supabase's), never from anything a person
+  writes. **"Email me a code instead"** is on Sign in for every account with
+  an address and now on the two-step wall beside a code that went by text
+  (`POST /api/two-step/send {via:'email'}`; a demo account's code is still
+  only shown). A person with a passkey or a provider is not asked to make up
+  a password (`PasswordGate` asks `my_sign_in`). Children's rules are
+  unchanged: a provider or a passkey signs an account in and joins nothing.
+  `scripts/test-sign-in-rules.mjs`, `scripts/test-sign-in.mjs` (a passkey in
+  Chrome with a virtual authenticator; provider-made accounts through the
+  admin API — the round trip through Apple and Google themselves has never
+  run).

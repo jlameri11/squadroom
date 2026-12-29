@@ -9244,6 +9244,320 @@ begin
     insert into rls_results values (4830,'the coach dashboard needs the club''s switch AND the team''s Coach Pro and is the squad''s coach''s; a parent, another club and a stranger read nothing; a column exists only for a feature the team has, and reads what that feature keeps (0483)', r4830);
   end;
 
+  -- 0520–0521: Squadroom bills clubs and academies (the master brief of 22 Dec,
+  -- AGENT 3 a). Dormant until billing is on; the five tables are the server's;
+  -- only the billing admin turns it on, deals and reads revenue; a club more
+  -- than thirty days overdue with its notice given is read-only for the people
+  -- who run it on the set-up tables and for nobody else; Coach Pro has seven
+  -- days' grace on a failed card and a team that ends queues its cancellation.
+  declare
+    r5200 text := 'FAIL (did not finish)'; r5201 text := 'FAIL (did not finish)'; r5202 text := 'FAIL (did not finish)';
+    r5203 text := 'FAIL (did not finish)'; r5204 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    SENT constant text := 'Club set-up is read-only: the club''s Squadroom bill is over 30 days overdue. Pay it in More → Billing. Families are not affected.';
+    v_owner uuid; v_closed int := 0; v_refused int := 0; v_open int := 0; v_n int; v_t text; v_code text; v_msg text; v_ch uuid; v_ok boolean; v_kid uuid; v_ev uuid;
+  begin
+    begin
+      select m.profile_id into v_owner from public.academy_members m where m.academy_id = ACAD_A and m.status = 'active' and 'owner' = any (m.roles)
+         and not exists (select 1 from public.platform_admins pa where pa.profile_id = m.profile_id) order by m.profile_id limit 1;
+
+      -- 5200: the tables say nobody, and the server's writers answer no browser session.
+      perform set_config('request.jwt.claims', json_build_object('sub',v_owner,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      foreach v_t in array array['org_billing', 'org_billing_invoices', 'org_billing_reminders', 'org_billing_history', 'billing_jobs'] loop
+        begin
+          execute format('select count(*) from public.%I', v_t) into v_n;
+          if v_n = 0 then v_closed := v_closed + 1; end if;
+        exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      end loop;
+      begin perform public.billing_record(ACAD_A, '{"status":"active","subscription":"sub_x"}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.billing_invoice_record(ACAD_A, '{"stripe_invoice_id":"in_x"}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.coach_pro_bill(U8, true, v_owner); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.queue_billing_reminders(); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.billing_refresh_markers(); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      r5200 := case when v_closed = 5 and v_refused = 5 then 'PASS' else 'FAIL (tables closed '||v_closed||' of 5, server functions refused '||v_refused||' of 5)' end;
+
+      -- 5201: dormant. Rows that say "31 days unpaid, notice given" limit nothing while billing is off.
+      delete from public.platform_settings where key = 'billing_pilot';
+      update public.platform_settings set value = 'false'::jsonb where key = 'billing_live';
+      insert into public.org_billing (academy_id, status, unpaid_since, trial_ends_at) values (ACAD_A, 'past_due', now() - interval '31 days', now() - interval '60 days')
+        on conflict (academy_id) do update set status = 'past_due', unpaid_since = now() - interval '31 days', trial_ends_at = now() - interval '60 days';
+      insert into public.org_billing_reminders (academy_id, episode, step, sent_at) values (ACAD_A, ((now() - interval '31 days') at time zone 'utc')::date, 'notice', now() - interval '9 days')
+        on conflict do nothing;
+      v_ok := not app_private.billing_applies(ACAD_A) and not app_private.billing_read_only(ACAD_A)
+              and not exists (select 1 from public.academies a where app_private.billing_applies(a.id))
+              and public.queue_billing_reminders() = 0;
+      perform set_config('request.jwt.claims', json_build_object('sub',v_owner,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      v_ok := v_ok and public.billing_state(ACAD_A) -> 'standing' ->> 'phase' = 'off' and public.billing_notice(ACAD_A) is null
+              and not ('billing' = any (public.extras_on(ACAD_A)));
+      insert into public.venues (academy_id, name) values (ACAD_A, 'RLS billing probe ground');
+      execute 'reset role';
+      r5201 := case when v_ok then 'PASS' else 'FAIL (with billing off something applied, was read-only, queued or showed)' end;
+
+      -- 5202: the pilot puts this club (alone) under billing; it is read-only — for those who run it, on set-up, and nothing else.
+      insert into public.platform_settings (key, value) values ('billing_pilot', jsonb_build_object(ACAD_A::text, now() - interval '90 days'))
+        on conflict (key) do update set value = excluded.value;
+      perform app_private.billing_mark(null);
+      v_ok := app_private.billing_applies(ACAD_A) and not app_private.billing_applies(ACAD_B) and app_private.billing_read_only(ACAD_A) and not app_private.billing_read_only(ACAD_B);
+      v_refused := 0;
+      perform set_config('request.jwt.claims', json_build_object('sub',v_owner,'role','authenticated','aal','aal2')::text, true);
+      execute 'set local role authenticated';
+      begin insert into public.teams (academy_id, name, age_group) values (ACAD_A, 'RLS billing probe', 'U8');
+      exception when others then get stacked diagnostics v_code = returned_sqlstate, v_msg = message_text; if v_code = 'SQ402' and v_msg = SENT then v_refused := v_refused + 1; end if; end;
+      begin update public.teams set name = name || ' x' where id = U8;
+      exception when others then get stacked diagnostics v_code = returned_sqlstate; if v_code = 'SQ402' then v_refused := v_refused + 1; end if; end;
+      begin insert into public.programs (academy_id, name) values (ACAD_A, 'RLS billing probe');
+      exception when others then get stacked diagnostics v_code = returned_sqlstate; if v_code = 'SQ402' then v_refused := v_refused + 1; end if; end;
+      begin perform public.set_extra(ACAD_A, 'kit', true);
+      exception when others then get stacked diagnostics v_code = returned_sqlstate; if v_code = 'SQ402' then v_refused := v_refused + 1; end if; end;
+      begin insert into public.club_roles (academy_id, profile_id, role, scope_kind) values (ACAD_A, PARENT, 'secretary', 'club');
+      exception when others then get stacked diagnostics v_code = returned_sqlstate; if v_code = 'SQ402' then v_refused := v_refused + 1; end if; end;
+      begin insert into public.venues (academy_id, name) values (ACAD_A, 'RLS billing probe ground 2');
+      exception when others then get stacked diagnostics v_code = returned_sqlstate; if v_code = 'SQ402' then v_refused := v_refused + 1; end if; end;
+      begin insert into public.competitions (organiser_id, name) values (ACAD_A, 'RLS billing probe cup');
+      exception when others then get stacked diagnostics v_code = returned_sqlstate; if v_code = 'SQ402' then v_refused := v_refused + 1; end if; end;
+      begin update public.academies set contact_email = 'rls-probe@squadroom-demo.test' where id = ACAD_A;
+      exception when others then get stacked diagnostics v_code = returned_sqlstate; if v_code = 'SQ402' then v_refused := v_refused + 1; end if; end;
+      begin perform public.set_extra(ACAD_A, 'billing', false);
+      exception when others then get stacked diagnostics v_code = returned_sqlstate; if v_code in ('SQ402', '22023') then v_refused := v_refused + 1; end if; end;
+      execute 'reset role';
+      -- A family: an answer for a game, a message in the team's chat, a concern for the Welfare officer. None is set-up; none is refused.
+      select c.id into v_ch from public.channels c where c.team_id = U8 and c.type = 'team' and c.status = 'active' limit 1;
+      select g.player_id into v_kid from public.player_guardians g join public.players p on p.id = g.player_id where g.profile_id = PARENT and p.team_id = U8 limit 1;
+      insert into public.events (academy_id, team_id, type, title, starts_at) values (ACAD_A, U8, 'training', 'RLS billing probe session', now() + interval '80 days') returning id into v_ev;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin insert into public.event_rsvps (academy_id, event_id, profile_id, player_id, status) values (ACAD_A, v_ev, PARENT, v_kid, 'yes'); v_open := v_open + 1; exception when others then null; end;
+      begin insert into public.messages (academy_id, channel_id, sender_id, body, status) values (ACAD_A, v_ch, PARENT, 'rls billing probe', 'published'); v_open := v_open + 1; exception when others then null; end;
+      begin perform public.file_conduct_report(ACAD_A, 'concern', 'RLS billing probe: a concern filed while the club is overdue.'); v_open := v_open + 1; exception when others then null; end;
+      begin perform public.my_payment_requests(ACAD_A); v_open := v_open + 1; exception when others then null; end;
+      v_ok := v_ok and public.billing_notice(ACAD_A) is null and public.billing_state(ACAD_A) is null;
+      execute 'reset role';
+      r5202 := case when v_ok and v_refused = 9 and v_open = 4 then 'PASS'
+                    else 'FAIL (premise '||coalesce(v_ok::text,'null')||'; the people who run the club refused on '||v_refused||' of 9 set-up writes; a family''s '||v_open||' of 4 writes went through)' end;
+
+      -- 5203: only the billing admin. A parent, another club's owner and a SECOND platform admin are all refused.
+      v_refused := 0;
+      insert into public.platform_admins (profile_id) values (OUTSIDER) on conflict do nothing;
+      foreach v_owner in array array[PARENT, OUTSIDER, v_owner] loop
+        perform set_config('request.jwt.claims', json_build_object('sub',v_owner,'role','authenticated','aal','aal2')::text, true);
+        execute 'set local role authenticated';
+        begin perform public.set_billing_setting('billing_live', 'true'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+        begin perform public.set_org_billing(ACAD_A, '{"free": true}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+        if public.platform_billing() is null and not public.i_am_billing_admin() then v_refused := v_refused + 1; end if;
+        execute 'reset role';
+      end loop;
+      r5203 := case when v_refused = 9 and (select value from public.platform_settings where key = 'billing_live') = 'false'::jsonb then 'PASS'
+                    else 'FAIL (refused '||v_refused||' of 9)' end;
+
+      -- 5204: Coach Pro's two billing decisions.
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      delete from public.team_coach_pro where team_id = U8;
+      perform public.coach_pro_record(U8, 'active', null, 'cus_rls', 'sub_rls_probe', null, now() + interval '20 days', false, 1000, 'aud', 'month');
+      perform public.coach_pro_record(U8, 'past_due', null, 'cus_rls', 'sub_rls_probe', null, now() + interval '20 days', false, 1000, 'aud', 'month');
+      v_ok := app_private.coach_pro_on(U8);
+      update public.team_coach_pro set past_due_since = now() - interval '7 days 1 minute' where team_id = U8;
+      v_ok := v_ok and not app_private.coach_pro_on(U8);
+      perform public.coach_pro_record(U8, 'active', null, 'cus_rls', 'sub_rls_probe', null, now() + interval '20 days', false, 1000, 'aud', 'month');
+      v_ok := v_ok and app_private.coach_pro_on(U8) and (select past_due_since is null from public.team_coach_pro where team_id = U8);
+      update public.teams set status = 'ended', ended_at = now() where id = U8;
+      r5204 := case when v_ok and not app_private.coach_pro_on(U8)
+                         and exists (select 1 from public.billing_jobs j where j.kind = 'cancel_coach_pro' and j.payload ->> 'subscription' = 'sub_rls_probe' and j.done_at is null) then 'PASS'
+                    else 'FAIL (grace '||coalesce(v_ok::text,'null')||'; after the team ended on='||app_private.coach_pro_on(U8)::text||', queued='||
+                         exists (select 1 from public.billing_jobs j where j.payload ->> 'subscription' = 'sub_rls_probe')::text||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r5204 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (5200,'club billing''s five tables are closed to every browser, an owner''s included, and the functions that record what Stripe said answer the server only (0520)', r5200);
+    insert into rls_results values (5201,'billing is dormant until it is on: no organisation is billed, nothing is queued, shown or read-only — even for a club whose rows say 31 days unpaid (0520)', r5201);
+    insert into rls_results values (5202,'a club 31+ days overdue with its notice given: the seven set-up tables refuse the people who run it with the sentence; a family''s answer, message, safeguarding report and fees are untouched, and a family is told nothing (0520)', r5202);
+    insert into rls_results values (5203,'only the billing admin turns billing on, gives a deal or reads revenue: a parent, a club''s owner and a second platform admin are refused (0520)', r5203);
+    insert into rls_results values (5204,'Coach Pro keeps working for seven days after a failed card and then is off; a team that ends is off and its subscription is queued to be cancelled at Stripe (0521)', r5204);
+  end;
+
+  -- 0523: Analysis Pro for one child (the master brief of 22 Dec, AGENT 3 b).
+  -- The six tables are the server's; a child's entitlement is given only by
+  -- the server (a verified purchase) or a comp; "Analysis Pro for this child"
+  -- is one helper — the team's Coach Pro or the child's own entitlement,
+  -- whichever shop it came from; only the child's guardian reads the numbers;
+  -- a family's own game log is that family's alone; a team getting Coach Pro
+  -- queues the web refund and tells a store buyer how to cancel.
+  declare
+    r5230 text := 'FAIL (did not finish)'; r5231 text := 'FAIL (did not finish)'; r5232 text := 'FAIL (did not finish)';
+    r5233 text := 'FAIL (did not finish)';
+    U8 constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    v_kid uuid; v_mate uuid; v_t text; v_n int; v_closed int := 0; v_refused int := 0; v_ok boolean; v_i uuid; v_own uuid; v_g uuid; v_ent uuid; v_j jsonb; v_code text;
+  begin
+    begin
+      select g.player_id into v_kid from public.player_guardians g join public.players p on p.id = g.player_id where g.profile_id = PARENT and p.team_id = U8 order by g.player_id limit 1;
+      select p.id into v_mate from public.players p where p.team_id = U8 and not exists (select 1 from public.player_guardians g where g.player_id = p.id and g.profile_id = PARENT) order by p.id limit 1;
+      delete from public.team_coach_pro where team_id = U8;
+      delete from public.child_analysis_pro where academy_id = ACAD_A;
+      delete from public.platform_settings where key = 'analysis_pro_pilot';
+      update public.platform_settings set value = 'false'::jsonb where key = 'analysis_pro_live';
+
+      -- 5230: closed tables, the server's writers, Joey's switch.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      foreach v_t in array array['family_children', 'child_analysis_pro', 'child_analysis_pro_history', 'analysis_pro_intents', 'family_games', 'family_game_events'] loop
+        begin
+          execute format('select count(*) from public.%I', v_t) into v_n;
+          if v_n = 0 then v_closed := v_closed + 1; end if;
+        exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      end loop;
+      begin perform public.analysis_pro_record('{"source":"stripe","status":"active"}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.analysis_pro_ended(gen_random_uuid(), 100); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.comp_analysis_pro('player', v_kid); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.analysis_pro_refresh_markers(); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.set_analysis_pro('{"live": true}'::jsonb); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      begin perform public.analysis_pro_intent('player', v_kid, 'month', 'web'); exception when insufficient_privilege then v_refused := v_refused + 1; end;
+      execute 'reset role';
+      r5230 := case when v_closed = 6 and v_refused = 6 and not app_private.analysis_pro_for(v_kid) then 'PASS'
+                    else 'FAIL (tables closed '||v_closed||' of 6; refused '||v_refused||' of 6 — the server''s four writers, Joey''s switch, and a purchase while not on sale)' end;
+
+      -- 5231: the one helper. The team's Coach Pro, or the child's own entitlement from any shop; nothing else.
+      insert into public.platform_settings (key, value) values ('analysis_pro_pilot', jsonb_build_object(ACAD_A::text, now())) on conflict (key) do update set value = excluded.value;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_i := (public.analysis_pro_intent('player', v_kid, 'month', 'apple') ->> 'intent')::uuid;
+      v_own := public.add_family_child('Rls', 'Probe FC');
+      execute 'reset role';
+      v_ok := not app_private.analysis_pro_for(v_kid);
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      v_j := public.analysis_pro_record(jsonb_build_object('intent', v_i, 'source', 'apple', 'status', 'active', 'plan', 'month', 'period_end', now() + interval '20 days',
+               'product_id', 'analysis_pro.child1.monthly', 'original_id', 'rls_probe_original'));
+      v_ent := (v_j ->> 'entitlement')::uuid;
+      v_ok := v_ok and v_j ->> 'action' = 'added' and app_private.analysis_pro_for(v_kid) and not app_private.analysis_pro_for(v_mate);
+      update public.child_analysis_pro set current_period_end = now() - interval '4 days' where id = v_ent;
+      v_ok := v_ok and not app_private.analysis_pro_for(v_kid);
+      update public.child_analysis_pro set current_period_end = now() + interval '20 days' where id = v_ent;
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+      v_ok := v_ok and app_private.analysis_pro_for(v_kid) and app_private.analysis_pro_for(v_mate)
+              and (select superseded_at is not null from public.child_analysis_pro where id = v_ent)
+              and exists (select 1 from public.notification_queue n where n.profile_id = PARENT and n.kind = 'analysis_pro' and n.body like '%Subscriptions%' and n.body not ilike '%'||(select split_part(full_name, ' ', 1) from public.players where id = v_kid)||'%');
+      delete from public.team_coach_pro where team_id = U8;
+      r5231 := case when v_ok then 'PASS' else 'FAIL (analysis_pro_for did not follow the entitlement, its end, the team''s Coach Pro, or the store buyer was not told without the child''s name)' end;
+
+      -- 5232: only the child's guardian reads; a parent buys only for their own; a web purchase is queued for refund when the team gets Coach Pro.
+      v_ok := true;
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_ok := v_ok and public.child_analysis(v_kid) is null and public.family_games_of('player', v_kid) is null and public.family_games_of('own', v_own) is null;
+      begin perform public.analysis_pro_intent('player', v_kid, 'month', 'web'); v_ok := false; exception when insufficient_privilege then null; end;
+      begin perform public.analysis_pro_intent('own', v_own, 'month', 'web'); v_ok := false; exception when insufficient_privilege then null; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_ok := v_ok and (public.child_analysis(v_kid) ->> 'on')::boolean and public.child_analysis(v_mate) is null;
+      begin perform public.analysis_pro_intent('player', v_mate, 'month', 'web'); v_ok := false; exception when insufficient_privilege then null; end;
+      begin perform public.analysis_pro_intent('player', v_kid, 'month', 'web'); v_ok := false; exception when insufficient_privilege then null; end;  -- already has it
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      update public.child_analysis_pro set source = 'stripe', stripe_subscription_id = 'sub_rls_ap', store_original_id = null, superseded_at = null where id = v_ent;
+      perform public.comp_coach_pro(U8, null, 'rls probe', true);
+      v_ok := v_ok and exists (select 1 from public.billing_jobs j where j.kind = 'end_analysis_pro' and j.payload ->> 'entitlement' = v_ent::text and j.done_at is null);
+      perform public.analysis_pro_ended(v_ent, 250);
+      v_ok := v_ok and (select status = 'cancelled' and refund_cents = 250 from public.child_analysis_pro where id = v_ent) and app_private.analysis_pro_for(v_kid);
+      r5232 := case when v_ok then 'PASS' else 'FAIL (a stranger read or bought; a parent read or bought for another''s child, or twice; or the web subscription was not queued, ended and refunded)' end;
+
+      -- 5233: the family's own log is that family's alone, and needs Analysis Pro to add to.
+      v_ok := true;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.log_family_game('own', v_own, '{"opponent":"Probe","played_on":"2026-12-01"}'::jsonb); v_ok := false; exception when insufficient_privilege then null; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+      perform public.comp_analysis_pro('own', v_own, null, 'rls probe', true);
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_g := public.log_family_game('own', v_own, '{"opponent":"Probe","played_on":"2026-12-01","minutes":30,"goals":1}'::jsonb);
+      perform public.family_game_event(v_g, gen_random_uuid(), 'kick_off', now() - interval '1 minute');
+      v_ok := v_ok and jsonb_array_length(public.family_games_of('own', v_own) -> 'games') = 1 and jsonb_array_length(public.family_game(v_g) -> 'events') = 1;
+      execute 'reset role';
+      foreach v_i in array array[COACH, OUTSIDER] loop
+        perform set_config('request.jwt.claims', json_build_object('sub',v_i,'role','authenticated','aal','aal2')::text, true);
+        execute 'set local role authenticated';
+        v_ok := v_ok and public.family_games_of('own', v_own) is null and public.family_game(v_g) is null;
+        begin perform public.family_game_event(v_g, gen_random_uuid(), 'goal_for', now()); v_ok := false; exception when insufficient_privilege then null; end;
+        begin perform public.delete_family_game(v_g); v_ok := false; exception when insufficient_privilege then null; end;
+        begin perform public.log_family_game('own', v_own, '{"opponent":"x","played_on":"2026-12-01"}'::jsonb); v_ok := false; exception when insufficient_privilege then null; end;
+        begin perform public.remove_family_child(v_own); v_ok := false; exception when insufficient_privilege then null; end;
+        execute 'reset role';
+      end loop;
+      r5233 := case when v_ok and exists (select 1 from public.family_games where id = v_g) then 'PASS' else 'FAIL (logged without Analysis Pro, or somebody outside the family read, wrote or removed it)' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r5233 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (5230,'Analysis Pro''s six tables are closed to every browser; a child''s entitlement is recorded, ended and comped by the server only; nobody but the billing admin puts it on sale, and nothing is sold while it is not (0523)', r5230);
+    insert into rls_results values (5231,'"Analysis Pro for this child" is one helper: the team''s Coach Pro or the child''s own entitlement, live, whichever shop; a team getting Coach Pro tells a store buyer how to cancel and never names the child (0523)', r5231);
+    insert into rls_results values (5232,'only a child''s own guardian reads the child''s numbers or buys for the child, once; a web subscription is queued for refund when the team gets Coach Pro, and the child keeps Analysis Pro through the team (0523)', r5232);
+    insert into rls_results values (5233,'a family''s own game log is that family''s alone: it needs Analysis Pro to add to, and a coach and another club read, write and remove nothing of it (0523)', r5233);
+  end;
+
+  -- 0530: passkeys and signing in with Google or Apple (the master brief of
+  -- 22 Dec, AGENT 3 c). The three tables are the server's; a person reads
+  -- their own ways in and removes their own passkey, nobody else's.
+  declare
+    r5300 text := 'FAIL (did not finish)'; r5301 text := 'FAIL (did not finish)';
+    v_t text; v_n int; v_closed int := 0; v_wrote int := 0; v_key uuid; v_ok boolean; v_j jsonb;
+  begin
+    begin
+      insert into public.passkeys (profile_id, credential_id, public_key, algorithm, device_name)
+      values (PARENT, 'rls-probe-credential-0001', repeat('A', 60), -7, 'RLS probe') returning id into v_key;
+      insert into public.passkey_challenges (challenge, purpose) values ('rls-probe-challenge', 'sign_in');
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      foreach v_t in array array['passkeys', 'passkey_challenges', 'sign_in_aliases'] loop
+        begin
+          execute format('select count(*) from public.%I', v_t) into v_n;
+          if v_n = 0 then v_closed := v_closed + 1; end if;
+        exception when insufficient_privilege then v_closed := v_closed + 1; end;
+      end loop;
+      begin insert into public.passkeys (profile_id, credential_id, public_key, algorithm) values (PARENT, 'rls-probe-credential-0002', repeat('B', 60), -7); v_wrote := v_wrote + 1; exception when others then null; end;
+      begin insert into public.sign_in_aliases (alias_id, profile_id, provider) values (PARENT, COACH, 'google'); v_wrote := v_wrote + 1; exception when others then null; end;
+      begin update public.passkeys set sign_count = 99 where id = v_key; get diagnostics v_n = row_count; v_wrote := v_wrote + v_n; exception when others then null; end;
+      v_j := public.my_sign_in();
+      execute 'reset role';
+      r5300 := case when v_closed = 3 and v_wrote = 0 and jsonb_array_length(v_j -> 'passkeys') = 1 and v_j -> 'passkeys' -> 0 ->> 'device_name' = 'RLS probe'
+                         and not (v_j::text like '%rls-probe-credential%') and not (v_j::text like '%AAAA%') then 'PASS'
+                    else 'FAIL (tables closed '||v_closed||' of 3; browser writes '||v_wrote||'; own passkeys '||coalesce(v_j::text,'null')||')' end;
+
+      v_ok := true;
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_ok := v_ok and jsonb_array_length(public.my_sign_in() -> 'passkeys') = 0;
+      begin perform public.remove_passkey(v_key); v_ok := false; exception when insufficient_privilege then null; end;
+      execute 'reset role';
+      v_ok := v_ok and exists (select 1 from public.passkeys where id = v_key);
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      v_ok := v_ok and public.remove_passkey(v_key);
+      execute 'reset role';
+      r5301 := case when v_ok and not exists (select 1 from public.passkeys where id = v_key) then 'PASS' else 'FAIL (somebody else read or removed a passkey, or its owner could not)' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r5301 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    insert into rls_results values (5300,'passkeys, their challenges and the sign-in aliases are closed to every browser: a person reads their own passkeys as a name and dates through my_sign_in, never a key or a credential id, and writes none (0530)', r5300);
+    insert into rls_results values (5301,'a passkey is removed by the person it signs in and by nobody else (0530)', r5301);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

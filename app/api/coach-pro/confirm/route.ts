@@ -3,6 +3,9 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { paidSessionSubscription, type SessionLike } from '@/lib/coach-pro-rules'
 import { coachProStripe, syncSubscription } from '@/lib/coach-pro-server'
+import { drainBillingJobs } from '@/lib/billing/jobs'
+import type { Db } from '@/lib/billing/server'
+import '@/lib/analysis-pro/jobs'
 
 /**
  * Back from Checkout (0450). The browser says only WHICH session; whether it
@@ -32,6 +35,9 @@ export async function POST(request: Request) {
   const subscription = paidSessionSubscription(session as unknown as SessionLike)
   if (!subscription) return NextResponse.json({ error: 'That payment has not gone through.' }, { status: 409 })
 
-  const { action, teamId } = await syncSubscription(s.stripe, createAdminClient(), subscription, session.id)
+  const admin = createAdminClient()
+  const { action, teamId } = await syncSubscription(s.stripe, admin, subscription, session.id)
+  // No double paying (0523): a child of this team whose parent pays for Analysis Pro on the web is refunded and ended now.
+  if (action === 'added') await drainBillingJobs(s.stripe, admin as unknown as Db, 20).catch(() => null)
   return NextResponse.json({ ok: teamId !== null && action !== 'no_team', team_id: teamId, action })
 }
