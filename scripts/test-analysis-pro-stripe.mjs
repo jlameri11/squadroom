@@ -21,7 +21,7 @@ import { createHmac } from 'node:crypto'
 import { signInBoth } from './_auth.mjs'
 import { DEMO_ACADEMY } from './_orgs.mjs'
 import { runSql } from './_sql.mjs'
-import { snapshotCoachPro, restoreCoachPro, lendCoachPro } from './_coach-pro.mjs'
+import { lendCoachPro } from './_coach-pro.mjs'
 import { pilotAnalysisPro, wipeAnalysisPro } from './_analysis-pro.mjs'
 import { proRataRefund } from '../lib/analysis-pro/rules.ts'
 
@@ -50,8 +50,24 @@ const check = (pass, yes, no) => (pass ? ok(yes) : bad(no ?? yes))
 const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const DAY = 86400
-const U8 = '00000000-0000-0000-0000-0000000d0008'
-const LEO = '00000000-0000-0000-0000-0000000e0001'
+// A squad and a child of the suite's own (the demo's U8s are lent Coach Pro by other suites on the shared database).
+const TAG = 'APE2E'
+let U8 = null
+let LEO = null
+async function removeSquad() {
+  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
+  for (const t of teams ?? []) {
+    await admin.from('team_coach_pro').delete().eq('team_id', t.id)
+    await admin.from('billing_jobs').delete().contains('payload', { team_id: t.id })
+  }
+  const { data: kids } = await admin.from('players').select('id').eq('academy_id', DEMO_ACADEMY).like('full_name', `% ${TAG}`)
+  for (const k of kids ?? []) {
+    await admin.from('player_guardians').delete().eq('player_id', k.id)
+    await admin.from('players').delete().eq('id', k.id)
+  }
+  for (const t of teams ?? []) await admin.from('teams').delete().eq('id', t.id)
+  await admin.from('activity_log').delete().eq('academy_id', DEMO_ACADEMY).or(`subject_name.like.${TAG}%,subject_name.like.% ${TAG}`)
+}
 
 {
   const probe = await fetch(`${BASE}/api/billing/webhook`, { method: 'POST', body: '{}' }).catch(() => null)
@@ -90,12 +106,14 @@ async function deliver(label) {
   console.log(`    ${label}: ${mine.length} events  ${answers.join('  ')}`)
 }
 
-const cpWas = await snapshotCoachPro(admin, U8)
 let endPilot = null
 let clock = null
 try {
   await wipeAnalysisPro(admin, { profiles: [me], academies: [DEMO_ACADEMY] })
-  await admin.from('team_coach_pro').delete().eq('team_id', U8)
+  await removeSquad()
+  U8 = (await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} squad`, age_group: 'U8' }).select('id').single()).data.id
+  LEO = (await admin.from('players').insert({ academy_id: DEMO_ACADEMY, team_id: U8, full_name: `Leo ${TAG}`, dob: '2018-05-05' }).select('id').single()).data.id
+  await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: LEO, profile_id: me })
   endPilot = await pilotAnalysisPro(admin, [DEMO_ACADEMY], { profiles: [me] })
 
   head('0. The checkout route, against Stripe (nothing is paid)')
@@ -167,7 +185,7 @@ try {
   }
 } finally {
   if (clock) await stripe.testHelpers.testClocks.del(clock.id).catch(() => null)
-  await restoreCoachPro(admin, U8, cpWas)
+  await removeSquad()
   if (endPilot) await endPilot()
   await wipeAnalysisPro(admin, { profiles: [me], academies: [DEMO_ACADEMY] })
   await admin.from('billing_jobs').delete().in('kind', ['end_analysis_pro', 'cancel_analysis_pro']).not('done_at', 'is', null)

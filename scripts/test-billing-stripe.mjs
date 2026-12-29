@@ -24,7 +24,6 @@ import { createHmac } from 'node:crypto'
 import { signInBoth } from './_auth.mjs'
 import { DEMO_ACADEMY } from './_orgs.mjs'
 import { runSql } from './_sql.mjs'
-import { snapshotCoachPro, restoreCoachPro } from './_coach-pro.mjs'
 import { pilotBilling, ageNotice } from './_billing.mjs'
 
 if (process.env.STRIPE_E2E !== '1') {
@@ -53,7 +52,6 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const DAY = 86400
 const TAG = 'BILLE2E'
-const U8 = '00000000-0000-0000-0000-0000000d0008'
 
 {
   const probe = await fetch(`${BASE}/api/billing/webhook`, { method: 'POST', body: '{}' }).catch(() => null)
@@ -106,7 +104,6 @@ async function advance(clock, to) {
   throw new Error('the test clock did not become ready in three minutes')
 }
 
-const cpWas = await snapshotCoachPro(admin, U8)
 const { count: TEAMS } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('status', 'active')
 let endPilot = null
 let clock = null
@@ -215,24 +212,32 @@ try {
     check(['started', 'past_due', 'recovered'].every((a) => hist.some((h) => h.action === a)), `the history kept it all: ${hist.map((h) => h.action).join(', ')}`)
   }
 
-  head('5. Coach Pro on the bill, and a team more')
+  head('5. A team more, and Coach Pro for it on the bill')
   {
-    await admin.from('team_coach_pro').delete().eq('team_id', U8)
-    const r = await api('/api/billing/coach-pro', { teamId: U8, on: true })
-    const s1 = await stripe.subscriptions.retrieve(sub.id)
-    const cp = s1.items.data.find((i) => i.metadata?.line === 'coach_pro')
-    const [g] = await runSql(`select app_private.coach_pro_on('${U8}') as on_`)
-    check(r.status === 200 && cp?.quantity === 1 && cp.price.unit_amount === 1000 && g.on_ === true, 'the owner adds Coach Pro for the U8s: a second line on the SAME subscription at Coach Pro’s price, and the team has it', `coach-pro route: ${r.status} ${JSON.stringify(r.data)}`)
-    check((await row()).coach_pro_teams === 1 && (await state()).coach_pro.on_bill === 1, 'recorded on the club’s row and shown on its page')
+    const key = { authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` }
+    // A squad of the suite's own (the demo's squads are lent Coach Pro by other suites on the shared database).
     const { data: t } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} new squad`, age_group: 'U9' }).select('id').single()
-    const d = await api('/api/billing/drain', {}, { authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` })
+    const d = await api('/api/billing/drain', {}, key)
+    const s1 = await stripe.subscriptions.retrieve(sub.id)
+    check(d.status === 200 && s1.items.data.find((i) => i.metadata?.line !== 'coach_pro').quantity === TEAMS + 1 && (await row()).teams_billed === TEAMS + 1, 'a team added: the queue brings the bill to one team more at Stripe (pro rata on the next invoice)', `drain ${d.status} ${JSON.stringify(d.data)}`)
+    const r = await api('/api/billing/coach-pro', { teamId: t.id, on: true })
     const s2 = await stripe.subscriptions.retrieve(sub.id)
-    check(d.status === 200 && s2.items.data.find((i) => i.metadata?.line !== 'coach_pro').quantity === TEAMS + 1 && (await row()).teams_billed === TEAMS + 1, 'a team added: the queue brings the bill to one team more at Stripe (pro rata on the next invoice)')
+    const cp = s2.items.data.find((i) => i.metadata?.line === 'coach_pro')
+    const { data: tc } = await admin.from('team_coach_pro').select('status, source, current_period_end').eq('team_id', t.id).maybeSingle()
+    const billEnd = (await row()).current_period_end
+    check(r.status === 200 && cp?.quantity === 1 && cp.price.unit_amount === 1000, 'the owner adds Coach Pro for that squad: a second line on the SAME subscription at Coach Pro’s price', `coach-pro route: ${r.status} ${JSON.stringify(r.data)}; line ${cp?.quantity} × ${cp?.price?.unit_amount}`)
+    check(tc?.status === 'active' && tc.source === 'bill' && new Date(tc.current_period_end).getTime() === new Date(billEnd).getTime(), 'the team has it on the bill, paid to the day the bill is paid to', JSON.stringify(tc))
+    // The test clock lives a hundred days in the past, so the bill's period has "ended" by the database's own
+    // clock. With the same row paid to a day ahead (as a real bill is), the one helper every screen asks says yes.
+    await admin.from('team_coach_pro').update({ current_period_end: new Date(Date.now() + 7 * 86400e3).toISOString() }).eq('team_id', t.id)
+    const [g] = await runSql(`select app_private.coach_pro_on('${t.id}') as on_`)
+    check(g.on_ === true, 'and coach_pro_on says yes for a team whose Coach Pro is on the bill')
+    check((await row()).coach_pro_teams === 1 && (await state()).coach_pro.on_bill === 1, 'recorded on the club’s row and shown on its page')
+    const off = await api('/api/billing/coach-pro', { teamId: t.id, on: false })
     await admin.from('teams').delete().eq('id', t.id)
-    const off = await api('/api/billing/coach-pro', { teamId: U8, on: false })
-    await api('/api/billing/drain', {}, { authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` })
+    await api('/api/billing/drain', {}, key)
     const s3 = await stripe.subscriptions.retrieve(sub.id)
-    check(off.status === 200 && !s3.items.data.some((i) => i.metadata?.line === 'coach_pro') && s3.items.data[0].quantity === TEAMS, 'Coach Pro taken off and the team gone: the bill is back to the club’s teams and one line')
+    check(off.status === 200 && !s3.items.data.some((i) => i.metadata?.line === 'coach_pro') && s3.items.data[0].quantity === TEAMS, 'Coach Pro taken off and the squad gone: the bill is back to the club’s teams and one line')
     await deliver('quantities')
   }
 
@@ -274,7 +279,6 @@ try {
   await admin.from('venues').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
   await admin.from('teams').delete().eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
   await admin.from('activity_log').delete().eq('academy_id', DEMO_ACADEMY).like('subject_name', `${TAG}%`)
-  await restoreCoachPro(admin, U8, cpWas)
   if (endPilot) await endPilot()
   await admin.from('billing_jobs').delete().contains('payload', { academy_id: DEMO_ACADEMY })
 }
