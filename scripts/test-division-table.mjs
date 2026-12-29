@@ -165,9 +165,11 @@ try {
     await page.waitForFunction(() => document.body.innerText.includes('Which column is which?'), { timeout: 20000 }).catch(() => null)
     const division = await page.$$eval('label', (ls) => { const l = ls.find((x) => x.textContent?.trim().startsWith('Division')); return l?.querySelector('select')?.value ?? null })
     division === 'Division' ? ok('the Division column is suggested on its own') : bad(`division mapped to ${division}`)
-    await page.waitForFunction(() => /games? read/.test(document.body.innerText), { timeout: 10000 }).catch(() => null)
+    await page.waitForFunction(() => /games? read/i.test(document.body.innerText), { timeout: 10000 }).catch(() => null)
     let t = await text(page)
-    t.includes('2 games read, 1 not imported') ? ok('"2 games read, 1 not imported"') : bad(`summary: ${t.slice(t.indexOf('games read') - 20, t.indexOf('games read') + 60)}`)
+    // A heading is in capitals by CSS since the look.
+    const read = /2 games read, 1 not imported/i.test(t)
+    read ? ok('"2 games read, 1 not imported"') : bad(`summary: ${t.slice(t.search(/games read/i) - 20, t.search(/games read/i) + 60)}`)
     ;/1 × Another club.s game — kept for the division table, not imported/.test(t) ? ok("and why: another club's game, kept for the table") : bad(`the reason is not said: ${t.slice(Math.max(0, t.indexOf('not imported') - 80), t.indexOf('not imported') + 120).replace(/\n/g, ' | ')}`)
     const checked = await clickButton(page, /^Check the changes/)
     checked ? ok(`"${checked}"`) : bad('no Check the changes button')

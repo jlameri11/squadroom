@@ -128,7 +128,7 @@ try {
     })
     await page.waitForSelector('[data-offer-kind]', { timeout: 15000 }).catch(() => null)
     let t = await text(page)
-    t.includes('2027 season') && t.includes('Mia has a place in U9 Navy for 2027') ? ok('"Mia has a place in U9 Navy for 2027", under "2027 season"') : bad(`heading: ${t.slice(0, 200)}`)
+    t.toLowerCase().includes('2027 season') && t.toLowerCase().includes('mia has a place in u9 navy for 2027') ? ok('"Mia has a place in U9 Navy for 2027", under "2027 season"') : bad(`heading: ${t.slice(0, 200)}`)
     t.includes('Accept and pay') && t.includes("Mia won't be back") ? ok('"Accept and pay" and "Mia won\'t be back"') : bad('the two answers are not there')
     t.includes('After the date, the club can give it to someone else') ? ok('it says what the date means') : bad('no word about the date')
     ;(await bothThemes(page, 'offer')) ? ok('fits 375px, light and dark') : bad('wider than the phone')
@@ -309,7 +309,7 @@ async function endToEnd() {
   {
     const { context, page } = await open(parent, `/offer/${(await offerOf(cal)).id}`)
     await page.waitForSelector('[data-offer-kind="returning"]', { timeout: 15000 }).catch(() => null)
-    ;(await text(page)).includes('Cal has a place in') && (await fits(page)) ? ok("Cal's real offer opens at 375px") : bad('the real offer page did not show')
+    ;(await text(page)).toLowerCase().includes('cal has a place in') && (await fits(page)) ? ok("Cal's real offer opens at 375px") : bad('the real offer page did not show')
     await context.close()
   }
 }

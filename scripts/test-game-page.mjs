@@ -143,7 +143,9 @@ try {
     await page.goto(`${BASE}/calendar`, { waitUntil: 'networkidle2', timeout: 90000 })
     await page.waitForFunction(() => !document.querySelector('[data-skeleton]'), { timeout: 30000 }).catch(() => null)
     const text = await page.evaluate(() => document.body.innerText)
-    text.includes('2:20 pm') && !/3:20\s?am/i.test(text) ? ok('the Fixtures list on a phone set to UTC: 2:20 pm') : bad('the Fixtures list does not show the 2:20 pm kick-off on a UTC phone')
+    // A time is in the scoreboard's capitals by CSS since the look (innerText follows it).
+    const shown = /2:20\s?pm/i.test(text) && !/3:20\s?am/i.test(text)
+    shown ? ok('the Fixtures list on a phone set to UTC: 2:20 pm') : bad('the Fixtures list does not show the 2:20 pm kick-off on a UTC phone')
     await context.close()
   }
   {

@@ -177,7 +177,7 @@ try {
     await page.goto(`${BASE}/join/sheet/${link.code}`, { waitUntil: 'networkidle2', timeout: 90000 })
     await page.waitForSelector('[data-join-sheet]', { timeout: 20000 }).catch(() => null)
     const sheet = await page.$eval('[data-join-sheet]', (e) => e.innerText.replace(/\s+/g, ' ')).catch(() => '')
-    sheet.includes(link.code) && sheet.includes(TEAM) ? ok(`the sheet names the squad and carries the code ${link.code}`) : bad(`sheet: ${sheet.slice(0, 200) || 'missing'}`)
+    sheet.includes(link.code) && sheet.toLowerCase().includes(TEAM.toLowerCase()) ? ok(`the sheet names the squad and carries the code ${link.code}`) : bad(`sheet: ${sheet.slice(0, 200) || 'missing'}`)
     const svg = await page.$('[data-join-sheet] svg')
     svg ? ok('with the QR') : bad('no QR on the sheet')
     ;/birthday/i.test(sheet) ? ok("and the step: your children's names and birthdays as the club has them") : bad(`steps: ${sheet.slice(0, 200)}`)

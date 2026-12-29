@@ -58,6 +58,8 @@ if (SHOTS) mkdirSync('.shots/simple', { recursive: true })
 const SPL = '00000000-0000-0000-0000-0000000a0003'
 const LEAGUE_OWNER = '3ec941d6-6d58-456e-99c6-b7898c0dfc10' // organiser@squadroom-demo.test (docs/DEMO.md) — never Joey's own account
 const TAG = 'TOURNLINK'
+// A heading, a time and a team's name in a heading are in capitals by CSS since the look: words are compared without case.
+const inc = (t, s) => String(t ?? '').toLowerCase().includes(String(s).toLowerCase())
 const SLUG = 'tournlink-cup'
 const TZ = 'Australia/Sydney'
 const COACH_EMAIL = 'tournlink.coach@squadroom-demo.test'
@@ -158,7 +160,7 @@ try {
       check(c0 === null && l0 === null && (h0 ?? []).length === 0, 'a stranger asking the database by the address it will have gets nothing — no match centre, no team link, no team')
       const before = await open(teamLink)
       const says = await text(before.page)
-      check(/Nothing here/.test(says) && !says.includes(TAG) && !(await before.page.$('[data-team-header], [data-follow], [data-claim], [data-public-fixture]')), 'and the team\'s link, typed in before Publish, opens "Nothing here" — no Follow, no "This is my team"', says.slice(0, 160))
+      check(/Nothing here/i.test(says) && !inc(says, TAG) && !(await before.page.$('[data-team-header], [data-follow], [data-claim], [data-public-fixture]')), 'and the team\'s link, typed in before Publish, opens "Nothing here" — no Follow, no "This is my team"', says.slice(0, 160))
       await before.context.close()
       const ics = await fetch(`${BASE}/c/${DRAFT_SLUG}/calendar/${reds}.ics`)
       check(ics.status === 404, 'nor is there a calendar file', `calendar answered ${ics.status}`)
@@ -191,7 +193,7 @@ try {
     try {
       await page.waitForSelector(`[data-team-header="${E.Lions}"]`, { timeout: 30000 })
       const header = await text(page, '[data-team-header]')
-      check(/U10 · GROUP A/i.test(header) && header.includes(`Follow ${TAG} Lions`), 'the link opens on the team: "U10 · Group A", a big "Follow TOURNLINK Lions"', `header: ${header}`)
+      check(/U10 · GROUP A/i.test(header) && inc(header, `Follow ${TAG} Lions`), 'the link opens on the team: "U10 · Group A", a big "Follow TOURNLINK Lions"', `header: ${header}`)
       check(Boolean(await page.$(`[data-claim="${E.Lions}"]`)), 'and the quieter "This is my team"')
       check(await fits(page), 'the header fits 375px')
       await shot(page, 'follow-header', 'light')
@@ -200,9 +202,9 @@ try {
       await page.waitForSelector(`[data-team-view="${E.Lions}"]`, { timeout: 15000 })
       const next = await text(page, '[data-next-game]')
       const want = kickOff(at('09:00'), TZ)
-      check(next.includes(`v ${TAG} Tigers`) && next.includes(want) && /Field 1/.test(next), `one tap: the next game — v Tigers, ${want}, Field 1 (venue time)`, `next game: ${next}`)
+      check(inc(next, `v ${TAG} Tigers`) && inc(next, want) && /Field 1/.test(next), `one tap: the next game — v Tigers, ${want}, Field 1 (venue time)`, `next game: ${next}`)
       const later = await page.$$eval('[data-team-game]', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')))
-      check(later.length === 1 && later[0].includes(`v ${TAG} Hawks`) && later[0].includes(kickOff(at('09:40'), TZ)), 'its other game listed: v Hawks at 9:40 am', `games: ${JSON.stringify(later)}`)
+      check(later.length === 1 && inc(later[0], `v ${TAG} Hawks`) && inc(later[0], kickOff(at('09:40'), TZ)), 'its other game listed: v Hawks at 9:40 am', `games: ${JSON.stringify(later)}`)
       const rows = await page.$$eval('[data-team-ladder-row]', (els) => els.map((e) => ({ us: e.getAttribute('data-us') === '1', text: e.innerText.replace(/\s+/g, ' ') })))
       check(rows.length === 3 && rows.filter((r) => r.us).length === 1 && rows.find((r) => r.us).text.includes(`${TAG} Lions`), "its group's ladder — three teams, its own row picked out", `ladder: ${JSON.stringify(rows)}`)
       const order = await page.evaluate(() => ['[data-next-game]', '[data-add-calendar]', '[data-team-games]', '[data-team-ladder-row]', '[data-get-notifications]'].map((s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1))
@@ -277,7 +279,7 @@ try {
     try {
       await page.waitForSelector('[data-claim-pending]', { timeout: 30000 })
       const says = await text(page)
-      check(/WAITING/i.test(says) && says.includes(`${TAG} Lions`), 'signed up: the claim is made without another tap, and it waits', says.slice(0, 160))
+      check(/WAITING/i.test(says) && inc(says, `${TAG} Lions`), 'signed up: the claim is made without another tap, and it waits', says.slice(0, 160))
       check(await fits(page), 'the waiting page fits 375px')
       await shot(page, 'claim-pending', 'light')
       if (SHOTS) {
@@ -351,7 +353,7 @@ try {
       await page.waitForSelector('[data-claim-done]', { timeout: 40000 })
       teamId = await page.$eval('[data-claim-done]', (el) => el.getAttribute('data-claim-done'))
       const says = await text(page)
-      check(Boolean(await page.$('[data-add-players]')) && Boolean(await page.$('[data-invite-parents]')) && /Add players/.test(says) && /Invite parents/.test(says), 'the coach lands on the team: "Add players" and "Invite parents"', says.slice(0, 200))
+      check(Boolean(await page.$('[data-add-players]')) && Boolean(await page.$('[data-invite-parents]')) && /Add players/i.test(says) && /Invite parents/i.test(says), 'the coach lands on the team: "Add players" and "Invite parents"', says.slice(0, 200))
       check(await fits(page), "the coach's landing fits 375px")
       await shot(page, 'coach-landing', 'light')
       const { data: mine } = await admin.from('competition_entries').select('academy_id, team_id').eq('id', E.Lions).single()
@@ -522,7 +524,7 @@ try {
       const next = await text(fan.page, '[data-next-game]')
       check(results.length === 2 && results.some((r) => /Tigers 3–0 W/.test(r)) && results.some((r) => /Hawks 1–0 W/.test(r)), "the follower's page shows the results: 3–0 W, 1–0 W", JSON.stringify(results))
       check(us.points === '6' && us.position === '1', 'the ladder: first, on 6 points', JSON.stringify(us))
-      check(next.includes(`v ${TAG} Wolves`) && next.includes(kickOff(at('11:00'), TZ)), 'and the next game is the Final, v Wolves at 11:00 am', next)
+      check(inc(next, `v ${TAG} Wolves`) && inc(next, kickOff(at('11:00'), TZ)), 'and the next game is the Final, v Wolves at 11:00 am', next)
       const res = await fetch(`${BASE}/c/${SLUG}/calendar/${E.Lions}.ics`)
       check(((await res.text()).match(/BEGIN:VEVENT/g) ?? []).length === 3, 'the calendar file now has the Final too')
     } catch (e) {
