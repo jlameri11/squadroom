@@ -49,6 +49,59 @@ cancelled at Stripe.
 - `test-reminders` now accepts the club's name in front of a reminder's
   title, which is hiro 19 when a club has switched it on.
 
+**What's new, 30 Dec 2026 (Wed), deployed at about 3:10 am, for Joey.**
+
+- **Live now** (`dd79d74`): every hiro item (the last two merges: team
+  management 17–20 and 22–24, the club side 3–7 and 14), the Register fix
+  at 375px, the sweep's fixes, and Joey's 30 Dec decisions below.
+- **A family link taken away takes what it made** (0607): the squad place
+  and, once the last link in that club is gone, the club membership and
+  its chat seats, unless the person holds it in their own right (joined by
+  code, a hat, a committee role, a player). Applies to links made from now
+  on; no existing row was marked or removed. Chosen by the builder, for
+  Joey to know: a child who moves squad takes the family's place in the
+  old squad with them; a committee member who is also a parent stays a
+  member but leaves the child's squad.
+- **Coach Pro** (0608): a failed card keeps Coach Pro for seven days and
+  the gate ends it from the stored day by itself; the people who manage
+  the team read the day it stops, with a new **Update card**. A team that
+  is ended or deleted has its subscription cancelled at once (no refund),
+  queued in the same transaction and retried. Real Stripe test mode: 13
+  by-hand checks on a test clock. Not exercised: the Coach Pro webhook's
+  endpoint, Stripe's hosted card page, `resyncCoachPro`. Needs Joey: the
+  Coach Pro webhook endpoint and its secret are still not set up
+  (`docs/COACH_PRO.md`); until then a failed card is heard by the daily
+  sweep, up to a day late.
+- **The four small things:** a long name wraps to two lines in the desk
+  rail; Chat's search reads "Search anything"; results to enter is one
+  number on Home and desk (45; the desk had counted a list capped at 40);
+  an owner reads "Owner" everywhere (an admin "Admin": the secretary had
+  read "Owner" on the desk, the same fault the other way).
+- **Two real faults the overnight run found, both fixed:**
+  a concussion dated today was refused before 11 am Sydney, because the
+  database measured "today" in UTC, and the form offered the UTC day
+  (0609: the club's own day); and a move of players said no parent joined
+  a chat once 0607 was in (0610).
+- **One assertion is red and was deployed with, on Joey's "deploy, don't
+  stop to ask":** security-attack "Demo Academy parent: 3 leaks". It is
+  Sam's seat in Inner West's "Club Notices" chat, the third row of the
+  29 Dec leftover (`channel_members`
+  `decff614-6a2c-4211-998b-4385fdea7e6d`); the suite reads exactly that
+  chat, its member list and its 3 messages. Joey named two rows to delete
+  (done); the permission layer declined this third. **Needs Joey to name
+  it.** No real person is affected: Sam is a demo account, Inner West a
+  demo club.
+- **The database went away four more times** (9:02 pm, about 9:45 pm,
+  2:03–2:26 am, about 2:55 am); during the 23-minute one the live site's
+  own probe timed out, so the live site was down for its users. Supabase
+  said "healthy" throughout. A run cut off this way leaves what a suite
+  had lent (the demo coach's clearance from test-no-signal: that suite now
+  removes its own).
+- Not seen: the Register on the live site with my own eyes (fixed and
+  viewed locally); the full suite as one unbroken run (it ran in pieces
+  around the outages: 147, then 95, then the ones cut off).
+- Session stopped about 3:20 am: Joey's 30 Dec list is done and live.
+
 **29 Dec 2026 (Tue), 10:55 pm: the sweep, and a broken Register found.**
 
 - **The Register on a game's page was laid out sideways at 375px** (the
@@ -1586,6 +1639,7 @@ Exact steps are in NEEDS JOEY below.
 
 | Date | What | Outcome |
 |---|---|---|
+| 30 Dec 2026 (Wed), about 3:10 am Sydney | **All 37 hiro items and Joey's 30 Dec decisions** at `dd79d74`: team management 17–20, 22–24 (0600–0606), the club side 3–7, 14 (0346–0379), the Register at 375px, the sweep's fixes, a family link taken away takes what it made (0607), Coach Pro's seven days and cancel on a team that goes (0608), a knock today by the club's day (0609), a move's count of parents (0610), the four small fixes. | Full suite in pieces around four database outages: 238 suites, all green except one accepted assertion (security-attack, Sam's leftover chat seat in demo club Inner West, awaiting Joey's word to delete). 398 migrations replay from empty; 415 database checks. Build and secret scan clean. `check-live` failed twice straight after the deploy (the Home had not drawn inside its 20 s wait), green on the third run with the Home in 4.3 s; `check-real-nrifa` green. |
 | 29 Dec 2026 (Tue), about 7:30 pm Sydney | **The look** at `389b98f`: tokens, typefaces, icons, the white side-menu desk for five kinds of person, the coach and organiser Homes of the 23 Dec designs, the KPI row (0550), the desk wired to events, highlights, Analysis Pro, the teen Home and a coach's league position (0551). | Full suite in two halves (the first stopped at the demo snapshot when the database became unreachable, 5:29–6:34 pm): 227 suites; 210 green as run, 17 green after suite corrections for capital headings (1,026 assertions re-run, no app file changed). 382 migrations applied; 386 database checks. Build and secret scan clean; `check-live` green after its own name check was made case-blind; `check-real-nrifa` green. |
 | 29 Dec 2026 (Tue), about 4:10 pm Sydney | **Four agent branches merged** at `2d7ef29`: club admin (hiro 10–13, 15, 16, 36; 0367–0385, 0486–0487), Coach Pro's features (hiro 21, 28–35; 0400, 0462–0484), money and sign-in (billing dormant, Analysis Pro not on sale, passkeys, Apple/Google hidden; 0520–0530), people and events (three ways in, host an event, player accounts 13+ off by default, highlights; 0560–0581), and 0582 (a refusal's advice restored). All behind switches except the three ways in and events, which are core. | Full suite: 226 suites, 7,065 assertions; 204 suites green in the run, the other 22 green on a second run (17 unchanged, 5 after fixes: one migration, four suite corrections). 380 migrations replay from empty; 385 database checks. Build and secret scan clean; `check-live` green; `check-real-nrifa` green. |
 | 29 Dec 2026 (Tue), about 12:45 pm Sydney | **Everything finished since 7 Dec** at `97b924a`: hiro 1 (clubs ↔ competitions, 0340–0341), hiro 2 (live today by ground, 0343), Coach Pro itself (0450–0451, test mode), the match board and time on field (hiro 25–26, 0453–0458), the line-up planner (hiro 27, 0459–0461), Code of Conduct and deposits (hiro 9, 0364–0366), trials to offers (hiro 8, 0361–0363), and the Club desk (0338, the first design: the left rail). Every one is off until a club adds it; the desk shows at 1024px and wider for the people who run a club or league | Full suite green on 22 Dec on this commit (197 suites in two halves, 160 then 37, all passing; a Supabase timeout cut the run twice; pay-now and stripe-e2e are by hand). Desk checks: the real Open-Meteo call, the desk as Treasurer, Secretary, Registrar, Welfare officer and President, the two-step wall at 1440, the production build and secret scan. `check-live` green; `check-real-nrifa` green. The tree did not change between the run and the deploy |
