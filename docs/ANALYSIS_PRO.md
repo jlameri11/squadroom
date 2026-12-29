@@ -30,11 +30,10 @@ club's families — on `/platform/billing` → Analysis Pro for parents.
 | Minutes, goals, assists, cards (game by game, this season, all time) | built | `/analysis/player/{id}` · `child_analysis(player)` |
 | A game's timeline for one child (their goal, assist, card, on/off; no other child named) | built | same screen · `child_game_timeline(event, player)` |
 | Sideline match logging by a parent, typed or live, incl. a child whose club is not on Squadroom | built | `/analysis/{kind}/{id}`, `/analysis/log/{game}` · `family_games_of`, `log_family_game`, `family_game_event` … |
-| Season and career record | the totals above; the full record is Agent 2's `career_record` — gate its family reader with `analysis_pro_for` |
-| Development plan view | Agent 2's `idp` — gate its family reader with `analysis_pro_for` |
+| Development plan view, fitness testing, training load, season and career record | **wired** (0524): Agent 2's family reads all go through `app_private.family_may_read(player, feature)` (0471), which now answers yes where the club has the feature switched on and the child has Analysis Pro. The screens are Agent 2's | `family_may_read` |
 | Highlights reel | Agent 5's highlights — "full reel with Analysis Pro": gate with `analysis_pro_for` |
 
-For those three, a builder uses, in the database
+The helper goes in exactly two shared gates — `family_may_read` (0471, widened in 0524) and `board_readable` (0455, widened in 0523) — and nowhere else. For highlights (and anything new), a builder uses, in the database
 `if not app_private.analysis_pro_for(p_player) then … end if;` and on the
 screen, where the thing would be:
 

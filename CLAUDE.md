@@ -1410,7 +1410,10 @@ one and is meant to reach hundreds of academies.
   `child_analysis_pro`, whichever shop it came from (`source`: stripe, apple,
   google, comp — never asked by a reader, so web, iPhone and Android are one
   entitlement). 0455's `board_readable(event, player)` asks it for one child
-  on that team (with no child named it is 0455's answer). What a family
+  on that team (with no child named it is 0455's answer). So does 0471's
+  `family_may_read(player, feature)` (0524): the two shared gates a family's
+  read of a Coach Pro feature goes through, and the only two the helper is in
+  — both still need the club's switch for that feature. What a family
   reads (`child_analysis`, `child_game_timeline`) checks two things: is this
   their child (`is_guardian_of`), and the helper — and names no other child.
   **Nothing core is locked and nothing that was free was narrowed**: every
