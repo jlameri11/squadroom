@@ -191,14 +191,14 @@ CLAUDE.md binds everything. On top of it:
 | 14 | Club-wide rosters | `rosters` (existing) | 0379–0381 |
 | 15 | Squad-wide view | `squad_view` | 0382–0384 |
 | 16 | Season analysis | `season_analysis` | 0385–0387 |
-| 17 | Chat groups | `chat_groups` | 0388–0390 |
-| 18 | Attendance reasons | `attendance_reasons` | 0391–0393 |
-| 19 | Branded alerts | `branded_alerts` | 0394–0396 |
-| 20 | PotM voting | `potm_voting` | 0397–0399 |
+| 17 | Chat groups | `chat_groups` | 0600 |
+| 18 | Attendance reasons | `attendance_reasons` | 0601 |
+| 19 | Branded alerts | `branded_alerts` | 0602 |
+| 20 | PotM voting | `potm_voting` | 0603 |
 | 21 | Leaderboards | `leaderboards` | 0400–0402 |
-| 22 | Video and clips | `match_video` (existing) + `video_clips` | 0403–0405 |
-| 23 | Match kit | `match_kit` | 0406–0408 |
-| 24 | Official duties | `official_duties` | 0409–0411 |
+| 22 | Video and clips | `match_video` (existing) + `video_clips` | 0604 |
+| 23 | Match kit | `match_kit` | 0605 |
+| 24 | Official duties | `official_duties` | 0606 |
 | pro | Coach Pro itself | none: it is the add-on | 0450–0452 |
 | 25 | Match board | `match_board` (Pro) | 0453–0455 |
 | 26 | Time on field | `match_board` (Pro) | 0456–0458 |
@@ -242,6 +242,7 @@ CLAUDE.md binds everything. On top of it:
 | 21 | done 22 Dec | see git log | `test-hiro-21-leaderboards` (24) | 0400 `academies.leaderboards_audience` (staff / team) and `leaderboards_min_age` (default 10), `team_leaderboard(team)`, `club_leaderboards(academy)`, `set_leaderboards(academy, audience, min_age)`, `my_leaderboards(academy)`. Free club switch (key added at the end of the lists). Nothing stored: `event_player_stats` plus the goals of a game not saved yet (`event_ticker`). 0401–0402 unused. |
 | 34 | done 22 Dec | see git log | `test-hiro-34-career-record` (14) | 0480 `player_career(player)` (staff, or the family through `family_may_read`); nothing stored — `event_player_stats` by the game's squad and that squad's season; cards from the league sheet for a league game, the board or the result check for a club game. 0481–0482 unused. |
 | 35 | done 22 Dec | see git log | `test-hiro-35-coach-dashboard` (22) | 0483 `coach_dashboard(team)`: reads only, each column from its own feature's tables and helpers and only where that feature is on for the team. A club suspension is lifted from its chip (0462's function). 0484 corrects the stand-down flag (0483 flagged everybody). 0485 unused. |
+| 17 | done 29 Dec | see git log | `test-hiro-17-chat-rooms` (28) | 0600 `channels.audience` gains 'parents' and 'staff' (People's 0571 has 'players'); one room of each kind a squad (unique index); `team_rooms(team)`, `open_team_room(team, audience)`, `close_team_room(team, audience)` (archives, never deletes); members kept by a trigger on `team_members`; in a players' room only players and coaches write. Numbered 0600, not the table's 0388: it depends on 0571. The players' room with two cleared coaches is proved in test-rls 6000 (the demo has one coach who is not Joey). |
 
 ## What already exists (survey, 20 Dec 2026)
 
