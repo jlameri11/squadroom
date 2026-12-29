@@ -29,17 +29,17 @@ import { PreviewStep } from './preview'
  * time anything is public: the address is made there (0330), and the links
  * are where Publish lands (share-screen.tsx).
  */
-export function TournamentWizard({ onLeague }: { onLeague: () => void }) {
+export function TournamentWizard({ onLeague, onElsewhere }: { onLeague: () => void; onElsewhere?: () => void }) {
   const org = useCurrentOrg()
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col" data-tournament-wizard>
       <AppBar title="New tournament" back="/competitions" />
-      {org ? <WizardFor key={org.id} org={org} onLeague={onLeague} /> : <div className="p-4" data-skeleton><div className="card h-72 animate-pulse" /></div>}
+      {org ? <WizardFor key={org.id} org={org} onLeague={onLeague} onElsewhere={onElsewhere} /> : <div className="p-4" data-skeleton><div className="card h-72 animate-pulse" /></div>}
     </div>
   )
 }
 
-function WizardFor({ org, onLeague }: { org: CurrentOrg; onLeague: () => void }) {
+function WizardFor({ org, onLeague, onElsewhere }: { org: CurrentOrg; onLeague: () => void; onElsewhere?: () => void }) {
   const router = useRouter()
   // What was left here last time, if anything was: offered, never assumed.
   const [found] = useState(() => loadDraft(org.id))
@@ -178,7 +178,14 @@ function WizardFor({ org, onLeague }: { org: CurrentOrg; onLeague: () => void })
         )}
 
         {step === 0 && (
-          <button type="button" onClick={onLeague} className="tap mt-5 text-sm text-ink-2 underline underline-offset-4" data-league-instead>League season instead</button>
+          <div className="mt-5 flex flex-col items-start gap-2">
+            <button type="button" onClick={onLeague} className="tap text-sm text-ink-2 underline underline-offset-4" data-league-instead>League season instead</button>
+            {onElsewhere && (
+              <button type="button" onClick={onElsewhere} className="tap text-left text-sm text-ink-2 underline underline-offset-4" data-run-elsewhere>
+                On Dribl or another system? Keep it — use Squadroom to reach every club
+              </button>
+            )}
+          </div>
         )}
       </div>
 

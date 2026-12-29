@@ -13,6 +13,9 @@ import { TournamentWizard } from './wizard/wizard'
  */
 export default function NewCompetition() {
   const simple = useSimple()
-  const [league, setLeague] = useState(false)
-  return simple && !league ? <TournamentWizard onLeague={() => setLeague(true)} /> : <ClassicNewCompetition />
+  // Hiro item 4: "we run it elsewhere" (a league on Dribl or another system) is one tap from the wizard too.
+  const [league, setLeague] = useState<false | 'managed' | 'comms_only'>(false)
+  return simple && !league
+    ? <TournamentWizard onLeague={() => setLeague('managed')} onElsewhere={() => setLeague('comms_only')} />
+    : <ClassicNewCompetition initialMode={league || 'managed'} />
 }
