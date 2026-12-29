@@ -47,9 +47,11 @@ export default function Start() {
 
     setBusy(false)
     if (error) return setError(error.message)
-    // G-01: straight into the half-hour setup, looking at the new club.
+    // G-01: straight into the setup, looking at the new club. A club or an
+    // academy makes its first team and join link next (hiro item 3); a league
+    // has no squads of its own and goes to its set-up list.
     if (data) setOrg(data as unknown as string)
-    router.replace('/start/setup')
+    router.replace(type === 'league' ? '/start/setup' : '/start/team')
     router.refresh()
   }
 
