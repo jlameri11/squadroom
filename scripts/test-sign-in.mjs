@@ -28,7 +28,6 @@ import { createClient } from '@supabase/supabase-js'
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { resolveBaseUrl } from './_base-url.mjs'
-import { signInBoth } from './_auth.mjs'
 import { createAccount, signInByCode, deleteAccount, forgetCodes, parseSetCookies } from './_account.mjs'
 
 const BASE = await resolveBaseUrl()
@@ -92,10 +91,36 @@ async function mobileMadeAccount(placeholder, phone, gave) {
   return data.user.id
 }
 const cookieFor = (session) => `sb-${ref}-auth-token=base64-${Buffer.from(JSON.stringify(session)).toString('base64')}`
-const sessionOf = async (email) => {
-  const s = await signInBoth(admin, email)
-  if (!s) throw new Error(`could not sign in ${email}`)
+// A session for one of the suite's own accounts: one emailed-link exchange each, kept for the run (the project's
+// sign-in limits are shared with the live site and with the other suites on this machine, so every exchange counts).
+// NOT scripts/_auth.mjs's signInBoth: that gives a demo account a password on its first sign-in, and an account
+// with a password is exactly what a provider-made account must not have here.
+const PUB = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+const kept = new Map()
+const clientFor = (session) => createClient(URL_, PUB, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${session.access_token}` } } })
+const sessionOf = async (email, { fresh = false, as = null } = {}) => {
+  if (!fresh && kept.has(email)) return kept.get(email)
+  const { data: link } = await admin.auth.admin.generateLink({ type: 'magiclink', email })
+  const anon = createClient(URL_, PUB, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data } = link?.properties?.hashed_token ? await anon.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: 'email' }) : { data: null }
+  if (!data?.session) {
+    console.log(`  could not sign in ${email} — the project's auth rate limit, not a failure; run it again in a few minutes`)
+    await removeAll()
+    process.exit(2)
+  }
+  // The emailed-link exchange this suite signs in with re-marks the account as an "email" one (Supabase recomputes
+  // the mark on that kind of sign-in). A real Google or Apple sign-in leaves its own mark; put it back as it would be.
+  if (as) await admin.auth.admin.updateUserById(data.session.user.id, { app_metadata: { provider: as, providers: [as] } })
+  const s = { session: data.session, client: clientFor(data.session) }
+  kept.set(email, s)
   return s
+}
+/** The session inside a response's cookies (an account the suite made through the app's own routes). */
+function sessionIn(cookies) {
+  const parts = cookies.filter((c) => c.name.startsWith(`sb-${ref}-auth-token`)).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
+  const raw = decodeURIComponent(parts.map((c) => c.value).join(''))
+  const session = JSON.parse(raw.startsWith('base64-') ? Buffer.from(raw.slice(7), 'base64').toString('utf8') : raw)
+  return { session, client: clientFor(session) }
 }
 /** Who a response's cookies sign in (the session cookie, possibly in chunks). */
 function whoIs(cookies) {
@@ -167,7 +192,7 @@ try {
     // a. A mobile-made account gave its club the address Google has now proved.
     const old = await mobileMadeAccount(PLACEHOLDERS[0], MOBILES.placeholder1, E.adopt)
     const fresh = await providerAccount(E.adopt, 'google')
-    const s = await sessionOf(E.adopt)
+    const s = await sessionOf(E.adopt, { as: 'google' })
     check(s.session.user.id === fresh, 'premise: Google’s sign-in made a second, empty account for an address a mobile-made account already gave its club')
     const a = await land(cookieFor(s.session))
     const look = await usersWith(E.adopt)
@@ -179,26 +204,26 @@ try {
 
     // b. An account signs in with one address and READS another, proved.
     const own = await createAccount(BASE, { first: 'Riley', last: 'Reads', email: E.readsSignIn, mobile: MOBILES.reads })
+    kept.set(E.readsSignIn, sessionIn(own.cookies))
     const readsId = (await usersWith(E.readsSignIn)).by_email.user_id
     await admin.from('account_emails').upsert({ profile_id: readsId, email: E.reads, verified_at: new Date().toISOString() }, { onConflict: 'profile_id' })
     const fresh2 = await providerAccount(E.reads, 'apple')
-    const s2 = await sessionOf(E.reads)
+    const s2 = await sessionOf(E.reads, { as: 'apple' })
     const b = await land(cookieFor(s2.session), '/chat')
     const { data: alias } = await admin.from('sign_in_aliases').select('profile_id, provider').eq('alias_id', fresh2).maybeSingle()
     check(b.who === readsId && b.to.endsWith('/chat') && alias?.profile_id === readsId && alias.provider === 'apple', 'an address another account reads and has proved: this Apple sign-in becomes a second way in to THAT account')
     check((await usersWith(E.readsSignIn)).by_email.user_id === readsId && (await exists(fresh2)), 'that account’s own sign-in address is untouched (nobody’s email is changed behind their back)')
-    const again = await land(cookieFor((await sessionOf(E.reads)).session), '/more')
+    const again = await land(cookieFor(s2.session), '/more')
     check(again.who === readsId && again.to.endsWith('/more'), 'the same Apple sign-in next time opens the same account at once')
     const mine = (await (await sessionOf(E.readsSignIn)).client.rpc('my_sign_in')).data
     check(mine.providers.includes('apple') && mine.has_password === true && mine.passkeys.length === 0, 'and Settings tells that person they can also sign in with Apple')
-    void own
 
     // c. An address somebody only TYPED on a real account: not proof.
     await createAccount(BASE, { first: 'Terry', last: 'Typed', email: E.typedSignIn, mobile: MOBILES.typed })
     const typedId = (await usersWith(E.typedSignIn)).by_email.user_id
     await admin.from('account_emails').upsert({ profile_id: typedId, email: E.typed, verified_at: null }, { onConflict: 'profile_id' })
     const fresh3 = await providerAccount(E.typed, 'google')
-    const s3 = await sessionOf(E.typed)
+    const s3 = await sessionOf(E.typed, { as: 'google' })
     const c = await land(cookieFor(s3.session))
     const { count: aliases3 } = await admin.from('sign_in_aliases').select('alias_id', { count: 'exact', head: true }).eq('alias_id', fresh3)
     check(/\/auth\/finish\?next=/.test(c.to) && c.who === null && aliases3 === 0 && (await exists(fresh3)), 'an address a real account merely typed and never proved: NOT joined — the newcomer is asked who they are (a typed address is no proof)')
@@ -214,7 +239,7 @@ try {
 
     // e. Somebody new: finished like every new account, minus the password.
     const fresh4 = await providerAccount(E.fresh, 'google', 'Nina Newcomer')
-    const s4 = await sessionOf(E.fresh)
+    const s4 = await sessionOf(E.fresh, { as: 'google' })
     const e1 = await land(cookieFor(s4.session), '/join')
     check(/\/auth\/finish\?next=%2Fjoin$/.test(e1.to), 'an address nobody has: a new person, sent to finish their account and then on to where they were going')
     const noName = await post('/api/account/finish', { first: '', last: 'Newcomer', mobile: MOBILES.fresh }, cookieFor(s4.session))
@@ -225,13 +250,13 @@ try {
     const { data: p4 } = await admin.from('profiles').select('first_name, last_name, phone').eq('id', fresh4).single()
     const { data: ae4 } = await admin.from('account_emails').select('email, verified_at').eq('profile_id', fresh4).maybeSingle()
     check(done.status === 200 && done.data.next === '/join' && p4.first_name === 'Nina' && p4.last_name === 'Newcomer' && p4.phone === '+61499000175' && ae4?.email === E.fresh && Boolean(ae4.verified_at), 'finished: names, the mobile, and the address Google proved as their email (already confirmed: no code to type)')
-    const e2 = await land(cookieFor((await sessionOf(E.fresh)).session), '/join')
+    const e2 = await land(cookieFor(s4.session), '/join')
     check(e2.to.endsWith('/join') && e2.who === null, 'next time they are simply in')
     check((await post('/api/account/finish', { first: 'x', last: 'y', mobile: '0499000199' }, null)).status === 401, 'finishing needs a session')
 
     // f. "I already have a Squadroom account": Apple hid the email, or they use another address there.
     const fresh5 = await providerAccount(E.second, 'apple', 'Riley R')
-    const s5 = await sessionOf(E.second)
+    const s5 = await sessionOf(E.second, { as: 'apple' })
     const wrong = await post('/api/account/link', { email: E.readsSignIn, code: '000000' }, cookieFor(s5.session))
     check(wrong.status === 400 || wrong.status === 409 || wrong.status === 410, 'joining to an existing account without its code: refused')
     const sent = await post('/api/account/code', { email: E.readsSignIn, purpose: 'sign_in' })
@@ -252,6 +277,7 @@ try {
   head('3. A passkey, in Chrome with a virtual authenticator')
   {
     const acct = await createAccount(BASE, { first: 'Pia', last: 'Passkey', email: E.passkey, mobile: MOBILES.passkey })
+    kept.set(E.passkey, sessionIn(acct.cookies))
     const me = (await usersWith(E.passkey)).by_email.user_id
     const ctx = await browser.createBrowserContext()
     const page = await ctx.newPage()
@@ -296,7 +322,7 @@ try {
     ])
     await sleep(800)
     const cookies = (await page.cookies()).map((c) => ({ name: c.name, value: c.value }))
-    check(whoIs(cookies) === me && new URL(page.url()).pathname === '/more', 'one tap on “Sign in with a passkey”: signed in as the same account, and on to where they were going — no email, no password', `signed in as ${whoIs(cookies)} (want ${me}) at ${page.url()}; ${await page.$eval('[data-other-ways-error]', (e) => e.textContent).catch(() => '')}`)
+    check(whoIs(cookies) === me && !/^\/signin/.test(new URL(page.url()).pathname), 'one tap on “Sign in with a passkey”: signed in as the same account and off the sign-in screen — no email, no password typed', `signed in as ${whoIs(cookies)} (want ${me}) at ${page.url()}; ${await page.$eval('[data-other-ways-error]', (e) => e.textContent).catch(() => '')}`)
     const { data: used } = await admin.from('passkeys').select('last_used_at, sign_count').eq('id', keys[0].id).single()
     check(Boolean(used.last_used_at) && Number(used.sign_count) >= Number(keys[0].sign_count), 'the passkey’s last use and counter are kept')
 

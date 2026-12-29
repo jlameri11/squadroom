@@ -233,7 +233,7 @@ export function PlatformBilling() {
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 lg:grid-cols-[minmax(0,2fr)_7rem_minmax(0,1.4fr)_5rem_6rem_minmax(0,1.3fr)_auto] lg:items-center">
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{o.name}</span>
-                  <span className="block truncate text-xs capitalize text-ink-3">{o.type} · /{o.slug}{o.pilot ? ' · pilot' : ''}</span>
+                  <span className="block truncate text-xs text-ink-3"><span className="capitalize">{o.type}</span> · /{o.slug}{o.pilot ? ' · pilot' : ''}</span>
                 </span>
                 <span className="justify-self-end rounded-full px-2.5 py-1 text-xs font-semibold lg:justify-self-start" style={toneStyle(phase.tone)} data-org-phase>{phase.label}</span>
                 <span className="min-w-0 text-ink-2" data-org-plan>

@@ -77,7 +77,8 @@ export async function lendAnalysisPro(admin, kind, id, { until = null, reason = 
 
 /** What a shop would report, recorded as the server records it (no shop is called). Returns the answer's { action, entitlement, double }. */
 export async function recordPurchase(admin, intent, source, over = {}) {
-  const now = Date.now()
+  // To the day, so the same purchase recorded twice is the same news.
+  const now = Math.floor(Date.now() / 86400000) * 86400000
   const { data, error } = await admin.rpc('analysis_pro_record', { p: {
     intent, source, status: 'active', plan: 'month',
     period_start: new Date(now).toISOString(), period_end: new Date(now + 30 * 86400000).toISOString(), cancel_at_period_end: false,

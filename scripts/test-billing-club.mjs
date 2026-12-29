@@ -420,44 +420,46 @@ try {
       'the tax invoice is made out to the club’s details, with the GST, and the seller’s identity marked a placeholder (Joey has not set it)')
     check((await rpc('parent', 'billing_invoice', { p_invoice: invId })).data === null && (await rpc('other', 'billing_invoice', { p_invoice: invId })).data === null, 'a parent and another club’s owner cannot open it')
 
-    // Coach Pro on the bill, and the two billing decisions.
-    await admin.from('team_coach_pro').delete().eq('team_id', U8)
-    const cp = await admin.rpc('coach_pro_bill', { p_team: U8, p_on: true, p_profile: idOf('owner') })
-    let [g] = await runSql(`select app_private.coach_pro_on('${U8}') as on_`)
+    // Coach Pro on the bill, and the two billing decisions — on a squad of the suite's own: the demo's squads are
+    // lent Coach Pro by other suites on the shared database, and this must not be moved under its feet.
+    const { data: proTeam } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} pro squad`, age_group: 'U8' }).select('id').single()
+    const PRO = proTeam.id
+    const cp = await admin.rpc('coach_pro_bill', { p_team: PRO, p_on: true, p_profile: idOf('owner') })
+    let [g] = await runSql(`select app_private.coach_pro_on('${PRO}') as on_`)
     check(cp.data === 'added' && g.on_ === true, 'Coach Pro for a team joins the club’s bill: it is on, with no subscription of its own')
-    check((await rpc('owner', 'coach_pro_bill', { p_team: U8, p_on: true })).error, 'only the server puts a team on the bill (the route asks who is asking first)')
+    check((await rpc('owner', 'coach_pro_bill', { p_team: PRO, p_on: true })).error, 'only the server puts a team on the bill (the route asks who is asking first)')
     s = await state('owner')
-    check(s.coach_pro.on_bill === 1 && s.coach_pro.teams.find((t) => t.id === U8)?.source === 'bill', 'the billing page counts it as a line of the bill')
+    check(s.coach_pro.on_bill === 1 && s.coach_pro.teams.find((t) => t.id === PRO)?.source === 'bill', 'the billing page counts it as a line of the bill')
     const { data: jobs } = await admin.from('billing_jobs').select('kind').contains('payload', { academy_id: DEMO_ACADEMY }).is('done_at', null)
     check(jobs.some((j) => j.kind === 'sync_club_bill'), 'and the bill is queued to be counted again at Stripe')
 
     const failedAt = new Date(Date.now() - 2 * 86400000).toISOString()
     const pd = await admin.rpc('billing_record', { p_academy: DEMO_ACADEMY, p: rec({ status: 'past_due', unpaid_since: failedAt }) })
-    ;[g] = await runSql(`select app_private.coach_pro_on('${U8}') as on_, (select status from public.team_coach_pro where team_id = '${U8}') as status`)
+    ;[g] = await runSql(`select app_private.coach_pro_on('${PRO}') as on_, (select status from public.team_coach_pro where team_id = '${PRO}') as status`)
     s = await state('owner')
     check(pd.data === 'past_due' && s.standing.phase === 'unpaid' && s.standing.why === 'payment_failed' && s.standing.days === 2, 'a failed payment: the club is two days overdue (counted from the invoice’s day, not from today)')
     check(g.status === 'past_due' && g.on_ === true, 'DECISION 1 — Coach Pro keeps working for seven days after a failed payment')
-    await admin.from('team_coach_pro').update({ past_due_since: new Date(Date.now() - 8 * 86400000).toISOString() }).eq('team_id', U8)
-    ;[g] = await runSql(`select app_private.coach_pro_on('${U8}') as on_`)
+    await admin.from('team_coach_pro').update({ past_due_since: new Date(Date.now() - 8 * 86400000).toISOString() }).eq('team_id', PRO)
+    ;[g] = await runSql(`select app_private.coach_pro_on('${PRO}') as on_`)
     check(g.on_ === false, 'and is off from the eighth day until it is paid')
     const back = await admin.rpc('billing_record', { p_academy: DEMO_ACADEMY, p: rec() })
-    ;[g] = await runSql(`select app_private.coach_pro_on('${U8}') as on_, (select past_due_since from public.team_coach_pro where team_id = '${U8}') as since`)
+    ;[g] = await runSql(`select app_private.coach_pro_on('${PRO}') as on_, (select past_due_since from public.team_coach_pro where team_id = '${PRO}') as since`)
     check(back.data === 'recovered' && g.on_ === true && g.since === null && (await state('owner')).standing.phase === 'active', 'paid again: the club is active and Coach Pro is back on, its grace clock cleared')
 
     // The same grace for a team that buys Coach Pro by itself (0450's writer).
-    await admin.from('team_coach_pro').delete().eq('team_id', U8)
-    const own = (status, end_) => admin.rpc('coach_pro_record', { p_team: U8, p_status: status, p_profile: idOf('coach'), p_customer: 'cus_suite_2', p_subscription: 'sub_suite_cp', p_session: null, p_period_end: end_, p_cancel_at_period_end: false, p_price_cents: 1000, p_currency: 'aud', p_interval: 'month' })
+    await admin.from('team_coach_pro').delete().eq('team_id', PRO)
+    const own = (status, end_) => admin.rpc('coach_pro_record', { p_team: PRO, p_status: status, p_profile: idOf('coach'), p_customer: 'cus_suite_2', p_subscription: 'sub_suite_cp', p_session: null, p_period_end: end_, p_cancel_at_period_end: false, p_price_cents: 1000, p_currency: 'aud', p_interval: 'month' })
     await own('active', end)
     await own('past_due', end)
-    ;[g] = await runSql(`select app_private.coach_pro_on('${U8}') as on_, (select past_due_since is not null from public.team_coach_pro where team_id = '${U8}') as since`)
+    ;[g] = await runSql(`select app_private.coach_pro_on('${PRO}') as on_, (select past_due_since is not null from public.team_coach_pro where team_id = '${PRO}') as since`)
     check(g.on_ === true && g.since === true, 'a team’s own subscription whose card fails: still on (it used to switch off at once)')
-    const { data: first } = await admin.from('team_coach_pro').select('past_due_since').eq('team_id', U8).single()
+    const { data: first } = await admin.from('team_coach_pro').select('past_due_since').eq('team_id', PRO).single()
     await sleep(1100)
     await own('past_due', end)
-    const { data: again } = await admin.from('team_coach_pro').select('past_due_since').eq('team_id', U8).single()
+    const { data: again } = await admin.from('team_coach_pro').select('past_due_since').eq('team_id', PRO).single()
     check(first.past_due_since === again.past_due_since, 'Stripe retrying the card does not restart the seven days')
-    await admin.from('team_coach_pro').update({ past_due_since: new Date(Date.now() - 7.1 * 86400000).toISOString() }).eq('team_id', U8)
-    ;[g] = await runSql(`select app_private.coach_pro_on('${U8}') as on_`)
+    await admin.from('team_coach_pro').update({ past_due_since: new Date(Date.now() - 7.1 * 86400000).toISOString() }).eq('team_id', PRO)
+    ;[g] = await runSql(`select app_private.coach_pro_on('${PRO}') as on_`)
     check(g.on_ === false, 'seven days on, it is off')
 
     // DECISION 2: a deleted or ended team's subscription is cancelled at Stripe.
@@ -474,7 +476,8 @@ try {
     const { data: j2 } = await admin.from('billing_jobs').select('kind, payload').eq('dedupe_key', 'cancel_coach_pro:sub_suite_deleted').maybeSingle()
     check(j2?.kind === 'cancel_coach_pro' && j2.payload.reason === 'team_deleted' && j2.payload.subscription === 'sub_suite_deleted', 'a team that is DELETED: the queue row outlives it and still names the subscription to cancel')
     await admin.from('teams').delete().eq('id', t.id)
-    await admin.from('team_coach_pro').delete().eq('team_id', U8)
+    await admin.from('team_coach_pro').delete().eq('team_id', PRO)
+    await admin.from('teams').delete().eq('id', PRO)
 
     const cancel = await admin.rpc('billing_record', { p_academy: DEMO_ACADEMY, p: rec({ cancel_at_period_end: true }) })
     s = await state('owner')
@@ -548,6 +551,9 @@ try {
       return { ctx, page }
     }
     const go = async (page, path, wait) => {
+      // Another suite on the shared database may strip a demo club's features while it looks at the bare club
+      // (scripts/_extras.mjs `bare`), and the marker rides there: put right before every page that reads it.
+      await admin.rpc('billing_refresh_markers')
       await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 60000 }).catch(() => null)
       if (wait) await page.waitForSelector(wait, { timeout: 20000 }).catch(() => null)
       await sleep(700)
@@ -591,7 +597,7 @@ try {
     await both('owner', '/more/billing', '[data-billing-screen]', 'billing-free-start')
     {
       const { ctx, page } = await pageFor('owner')
-      await go(page, '/more', '[data-more-row]')
+      await go(page, '/more', '[data-more-row="billing"]')
       const rows = await moreRows(page)
       check(rows.includes('billing') && !(await page.$('[data-billing-banner]')), 'More, in the free start: a Billing row for the owner, and no banner (nothing is owed)')
       await go(page, '/more/billing', '[data-billing-screen]')
@@ -668,7 +674,8 @@ try {
         const p = await pageFor('owner', theme, width)
         await p.page.setRequestInterception(true)
         p.page.on('request', (r) => {
-          if (r.url().includes('/rest/v1/rpc/platform_billing')) r.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(fixture) })
+          const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+          if (r.url().includes('/rest/v1/rpc/platform_billing')) r.respond(r.method() === 'OPTIONS' ? { status: 204, headers: cors } : { status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(fixture) })
           else r.continue()
         })
         await go(p.page, '/platform/billing', '[data-platform-billing]')

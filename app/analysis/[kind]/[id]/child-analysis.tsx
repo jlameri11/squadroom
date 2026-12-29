@@ -197,14 +197,14 @@ export function ChildAnalysis({ kind, id }: { kind: 'player' | 'own'; id: string
         </p>
       )}
       {ent?.ended_reason === 'team_has_coach_pro' && ent.mine && (
-        <p className="card mt-3 p-3.5 text-sm" data-pro-refunded>
+        <p className="card mt-3 p-3.5 text-sm first:mt-0" data-pro-refunded>
           <span className="text-ink-2">Your subscription ended when the team got Coach Pro{ent.refund_cents ? `, and ${dollars(ent.refund_cents)} for the unused time was refunded to your card` : ''}.</span>
         </p>
       )}
 
       {/* THE PAYWALL: one calm line and Upgrade. Never a pop-up. */}
       {!on && (
-        <div data-paywall>
+        <div className="mt-3" data-paywall>
           <AnalysisProLine name={name} note={sale?.on_sale ? null : 'It is not on sale yet.'} />
           {sale?.on_sale && pro?.refusal === null && (
             <div className="card mt-3 p-4 text-sm" data-upgrade>
@@ -244,7 +244,7 @@ export function ChildAnalysis({ kind, id }: { kind: 'player' | 'own'; id: string
             ))}
           </dl>
           <p className="mt-2 px-1 text-sm text-ink-2" data-career-totals>
-            All time: {club.career?.games ?? 0} {club.career?.games === 1 ? 'game' : 'games'} · {club.career?.minutes ?? 0} minutes · {club.career?.goals ?? 0} goals · {club.career?.assists ?? 0} assists
+            All time: {club.career?.games ?? 0} {club.career?.games === 1 ? 'game' : 'games'} · {club.career?.minutes ?? 0} minutes · {club.career?.goals ?? 0} {club.career?.goals === 1 ? 'goal' : 'goals'} · {club.career?.assists ?? 0} {club.career?.assists === 1 ? 'assist' : 'assists'}
           </p>
 
           <div className="sect mt-6"><h2 className="eyebrow">Games</h2></div>

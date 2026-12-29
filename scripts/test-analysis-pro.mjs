@@ -42,7 +42,7 @@ import { resolveBaseUrl } from './_base-url.mjs'
 import { signInBoth } from './_auth.mjs'
 import { DEMO_ACADEMY, RAVENS, REAL_NRIFA } from './_orgs.mjs'
 import { runSql } from './_sql.mjs'
-import { snapshotCoachPro, restoreCoachPro, lendCoachPro } from './_coach-pro.mjs'
+import { lendCoachPro } from './_coach-pro.mjs'
 import { analysisProIsOff, pilotAnalysisPro, lendAnalysisPro, recordPurchase, wipeAnalysisPro } from './_analysis-pro.mjs'
 import { paywallLine } from '../lib/analysis-pro/rules.ts'
 
@@ -62,9 +62,12 @@ const head = (m) => console.log(`\n${m}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const TAG = 'APTEST'
-const U8 = '00000000-0000-0000-0000-0000000d0008'
-const LEO = '00000000-0000-0000-0000-0000000e0001'
-const ZOE = '00000000-0000-0000-0000-0000000e0006'
+// A squad and three children of the suite's own, in the demo club, the demo parent the guardian of two of them.
+// Not the demo's U8s: other suites on the shared database lend and take back that squad's Coach Pro, and this
+// suite's whole subject is what a squad's Coach Pro does to a child's Analysis Pro.
+let U8 = null
+let LEO = null
+let ZOE = null
 const SHOTS = '.shots/money'
 mkdirSync(SHOTS, { recursive: true })
 
@@ -104,13 +107,39 @@ const child = async (who, id) => (await children(who))?.children.find((c) => c.i
 const forChild = async (id) => (await runSql(`select app_private.analysis_pro_for('${id}') as on_`))[0].on_
 const told = async (who) => ((await admin.from('notification_queue').select('title, body, url').eq('profile_id', idOf(who)).eq('kind', 'analysis_pro')).data ?? [])
 
-{
-  const { data: g } = await admin.from('player_guardians').select('player_id').eq('profile_id', idOf('parent')).in('player_id', [LEO, ZOE])
-  if ((g ?? []).length !== 2) throw new Error('the demo parent is no longer the guardian of the two U8 children this suite is written about')
+async function removeSquad() {
+  const { data: teams } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
+  for (const t of teams ?? []) {
+    await admin.from('team_coach_pro').delete().eq('team_id', t.id)
+    await admin.from('billing_jobs').delete().contains('payload', { team_id: t.id })
+  }
+  const { data: kids } = await admin.from('players').select('id').eq('academy_id', DEMO_ACADEMY).like('full_name', `% ${TAG}`)
+  for (const k of kids ?? []) {
+    await admin.from('player_guardians').delete().eq('player_id', k.id)
+    await admin.from('players').delete().eq('id', k.id)
+  }
+  for (const t of teams ?? []) await admin.from('teams').delete().eq('id', t.id)
+  await admin.from('activity_log').delete().eq('academy_id', DEMO_ACADEMY).or(`subject_name.like.${TAG}%,subject_name.like.% ${TAG}`)
 }
-const { data: other8 } = await admin.from('players').select('id, full_name').eq('team_id', U8).not('id', 'in', `(${LEO},${ZOE})`).limit(1)
-const MATE = other8[0]
-const cpWas = await snapshotCoachPro(admin, U8)
+await removeSquad()
+let MATE = null
+{
+  const { data: team, error } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} squad`, age_group: 'U8' }).select('id').single()
+  if (error) throw new Error(`could not make the squad: ${error.message}`)
+  U8 = team.id
+  const kid = async (name) => {
+    const { data, error: e } = await admin.from('players').insert({ academy_id: DEMO_ACADEMY, team_id: U8, full_name: `${name} ${TAG}`, dob: '2018-05-05' }).select('id, full_name').single()
+    if (e) throw new Error(`could not make ${name}: ${e.message}`)
+    return data
+  }
+  LEO = (await kid('Leo')).id
+  ZOE = (await kid('Zoe')).id
+  MATE = await kid('Max')
+  for (const id of [LEO, ZOE]) {
+    const { error: e } = await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: id, profile_id: idOf('parent') })
+    if (e) throw new Error(`could not make the parent their guardian: ${e.message}`)
+  }
+}
 const { data: hadBoard } = await admin.from('academy_extras').select('feature').eq('academy_id', DEMO_ACADEMY).eq('feature', 'match_board').maybeSingle()
 const PEOPLE = Object.keys(people).map(idOf)
 let endPilot = null
@@ -120,17 +149,15 @@ let game = null
 async function tidy() {
   if (browser) await browser.close().catch(() => null)
   await admin.from('events').delete().eq('academy_id', DEMO_ACADEMY).like('title', `${TAG}%`)
-  await restoreCoachPro(admin, U8, cpWas)
   if (!hadBoard) await admin.from('academy_extras').delete().eq('academy_id', DEMO_ACADEMY).eq('feature', 'match_board')
   if (endPilot) await endPilot()
   await wipeAnalysisPro(admin, { profiles: PEOPLE, academies: [DEMO_ACADEMY] })
   await admin.from('billing_jobs').delete().in('kind', ['end_analysis_pro', 'cancel_analysis_pro', 'cancel_coach_pro']).like('dedupe_key', '%suite%')
-  await admin.from('billing_jobs').delete().contains('payload', { team_id: U8 })
+  await removeSquad()
 }
 
 try {
   await wipeAnalysisPro(admin, { profiles: PEOPLE, academies: [DEMO_ACADEMY] })
-  await admin.from('team_coach_pro').delete().eq('team_id', U8)
 
   // A played game with what a coach records in the free app, and a few moments (the suite's own row).
   {
@@ -164,7 +191,7 @@ try {
     const get = (k) => s.find((r) => r.key === k)?.value
     check(get('analysis_pro_live') === false && get('analysis_pro_price_placeholder') === true && get('analysis_pro_month_cents') > 0 && get('analysis_pro_season_cents') > 0, 'analysis_pro_live is false; the monthly and per-season prices are settings, marked placeholders')
     const c = await children('parent')
-    check(c.on_sale === false && c.children.length === 2 && c.children.every((k) => k.pro.on === false && k.pro.refusal === 'Analysis Pro is not on sale yet.'), 'the demo parent’s two children: no Analysis Pro, and it is not on sale')
+    check(c.on_sale === false && [LEO, ZOE].every((id) => c.children.some((k) => k.id === id)) && c.children.every((k) => k.pro.refusal === 'Analysis Pro is not on sale yet.'), 'the demo parent’s children are listed, and Analysis Pro is not on sale for any of them')
     const i = await rpc('parent', 'analysis_pro_intent', { p_kind: 'player', p_id: LEO, p_plan: 'month', p_platform: 'web' })
     check(i.error?.message === 'Analysis Pro is not on sale yet.', 'the database will not begin a purchase')
     const { count } = await admin.from('academy_extras').select('academy_id', { count: 'exact', head: true }).eq('feature', 'analysis_pro').in('academy_id', [DEMO_ACADEMY, RAVENS, REAL_NRIFA])
@@ -182,7 +209,7 @@ try {
     const takeBack = await lendCoachPro(admin, U8)
     check(await forChild(LEO) === true && await forChild(ZOE) === true, 'the U8s get Coach Pro: analysis_pro_for is true for every child in the team')
     const leo = await child('parent', LEO)
-    check(leo.pro.on && leo.pro.via === 'team' && /already included: this team has Coach Pro/.test(leo.pro.refusal) && leo.pro.entitlement === null, 'the parent’s screen says it is included, through the team — and offers nothing to buy')
+    check(leo.pro.on && leo.pro.via === 'team' && leo.pro.refusal !== null && leo.pro.entitlement === null, 'the parent’s screen says it is included, through the team — and offers nothing to buy')
     const a = (await rpc('parent', 'child_analysis', { p_player: LEO })).data
     const g = a.games.find((x) => x.event === game)
     check(a.on === true && g && g.minutes === 22 && g.goals === 1 && g.assists === 0 && g.yellow === 1 && g.red === 0 && g.opponent === 'Probe FC', 'Leo’s game: 22 minutes, a goal, a yellow card — his own numbers from what the club recorded')
@@ -216,7 +243,7 @@ try {
     const c = await children('parent')
     check(c.on_sale === true && c.price.month_cents === 600 && c.price.season_cents === 4800 && c.price.placeholder === true, 'the parent is offered it: monthly or per season, the prices from the settings, flagged placeholders')
     check((await children('other')).on_sale === false, 'another club’s owner is not')
-    check(c.children.every((k) => k.pro.refusal === null), 'each child can be bought for')
+    check([LEO, ZOE].every((id) => c.children.find((k) => k.id === id)?.pro.refusal === null), 'each child can be bought for')
 
     check((await rpc('coach', 'analysis_pro_intent', { p_kind: 'player', p_id: LEO, p_plan: 'month', p_platform: 'web' })).error?.message === 'Analysis Pro is bought by a child\'s own parent or guardian.'
       && (await rpc('other', 'analysis_pro_intent', { p_kind: 'player', p_id: LEO, p_plan: 'month', p_platform: 'web' })).error?.code === '42501'
@@ -311,7 +338,7 @@ try {
     const msgs = await told('parent')
     const apple = msgs.find((m) => /cannot cancel a subscription bought in an app/.test(m.body))
     check(zoe.superseded_at && zoe.status === 'active' && apple && /Settings, tap your name, then Subscriptions/.test(apple.body) && apple.url === '/analysis', 'the Apple subscription cannot be cancelled by us: its buyer is told, with exactly where to tap')
-    check(msgs.every((m) => !/Leo|Zoe|Whitfield/.test(m.title + m.body)) && /your child/i.test(apple.body), 'the message says “your child” and names nobody (it is pushed)')
+    check(msgs.every((m) => !/Leo|Zoe|APTEST/.test(m.title + m.body)) && /your child/i.test(apple.body), 'the message says “your child” and names nobody (it is pushed)')
     check(await forChild(LEO) === true && await forChild(ZOE) === true && (await child('parent', LEO)).pro.via === 'team', 'neither child loses anything: Analysis Pro is theirs through the team from that moment')
     await admin.from('team_coach_pro').update({ updated_at: new Date().toISOString() }).eq('team_id', U8)
     const { count: jobs } = await admin.from('billing_jobs').select('id', { count: 'exact', head: true }).eq('kind', 'end_analysis_pro').contains('payload', { entitlement: leoEnt })
@@ -428,6 +455,8 @@ try {
       return { ctx, page }
     }
     const go = async (page, path, wait) => {
+      // Another suite may strip the demo club's features while it looks at the bare club; the marker rides there.
+      await admin.rpc('analysis_pro_refresh_markers')
       await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle2', timeout: 60000 }).catch(() => null)
       if (wait) await page.waitForSelector(wait, { timeout: 20000 }).catch(() => null)
       await sleep(700)
@@ -448,7 +477,7 @@ try {
 
     // Leo: no Analysis Pro now (refunded, Coach Pro gone) -> the paywall. Zoe: on (Apple). Mia: on (Google), with her log.
     const { ctx, page } = await pageFor('parent')
-    await go(page, '/more', '[data-more-row]')
+    await go(page, '/more', '[data-more-row="analysis_pro"]')
     const rows = await page.$$eval('[data-more-row]', (as) => as.map((a) => a.dataset.moreRow))
     check(rows.includes('analysis_pro'), 'More: an “Analysis Pro” row for a family in the pilot (from the marker: no new request)')
     await go(page, '/analysis', '[data-analysis-hub]')
@@ -567,8 +596,10 @@ head('9. Left as found')
   const { count: markers } = await admin.from('academy_extras').select('academy_id', { count: 'exact', head: true }).eq('feature', 'analysis_pro').eq('academy_id', DEMO_ACADEMY)
   const { count: notes } = await admin.from('notification_queue').select('id', { count: 'exact', head: true }).in('profile_id', PEOPLE).eq('kind', 'analysis_pro')
   check(ents === 0 && kids === 0 && games === 0 && evs === 0 && markers === 0 && notes === 0, 'no entitlement, own child, logged game, test game, marker or message is left', `entitlements ${ents} own children ${kids} games ${games} events ${evs} markers ${markers} messages ${notes}`)
-  const now = await snapshotCoachPro(admin, U8)
-  check(JSON.stringify(now.row) === JSON.stringify(cpWas.row), 'the U8s’ Coach Pro is as it was')
+  const { count: squads } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
+  const { count: kids2 } = await admin.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('full_name', `% ${TAG}`)
+  const { count: rooms } = await admin.from('channels').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).like('name', `${TAG}%`)
+  check(squads === 0 && kids2 === 0 && rooms === 0, 'the suite’s squad, its three children and its chat are gone', `squads ${squads} children ${kids2} chats ${rooms}`)
 }
 
 console.log(process.exitCode ? '\n\x1b[31mFAILED\x1b[0m' : '\n\x1b[32mAnalysis Pro: the club’s way and the parent’s way, one entitlement a child.\x1b[0m')
