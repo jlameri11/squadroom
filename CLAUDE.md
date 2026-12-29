@@ -1449,3 +1449,19 @@ one and is meant to reach hundreds of academies.
   `app_private.reel_on(player)`: the team's Coach Pro, or
   `app_private.analysis_pro_for(player)` the day that function exists.
   `scripts/test-people-04-player-highlights.mjs`.
+- **Three things the people suites taught on the shared database (Agent 5,
+  29 Dec 2026; 0573–0574).** A trigger declared `UPDATE OF role` does not
+  fire for an update that names only `roles` — and since 0237 the hats ARE
+  the `roles` array (`addHat` writes it), so a refusal on memberships must
+  name both columns (0573 found a 14-year-old's account could be given the
+  coach's hat). **A sub-query written inside a policy runs under the
+  reader's own row policy**: `not exists (select … from player_highlights)`
+  in a storage policy read a row the reader could not see as "no row", and
+  let a hidden clip's file through to the family that uploaded it — ask
+  such a question through a definer helper (`highlight_file_claimed`).
+  And storage deletes only an object the caller may also SELECT, quietly
+  doing nothing otherwise: after a row is gone, something must still let
+  its remover see the file (`staff_of_highlight_file`). Before re-creating
+  a function, compare the database's body with the definition yours is
+  based on (`.shots/cmp-fns.mjs` did it by name): 0571's contact card was
+  first based on 0040 and would have dropped 0337's block rule.
