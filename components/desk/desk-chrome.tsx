@@ -174,7 +174,8 @@ function SideMenu({ kind, data }: { kind: DeskKind; data: DeskData }) {
           )}
         </span>
         <span className="min-w-0">
-          <span className="display block truncate text-xl leading-none" data-desk-club>{name || ' '}</span>
+          {/* A long name takes a second line, the two balanced, and is cut only past that; a short one is the one line it was. */}
+          <span className="display line-clamp-2 break-words text-xl leading-none [text-wrap:balance]" data-desk-club>{name || ' '}</span>
           <span className="mt-1 block truncate text-xs text-ink-3">{under}</span>
         </span>
       </div>
