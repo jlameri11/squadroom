@@ -60,6 +60,15 @@ export function SetupChecklist() {
     })()
   }, [load])
 
+  // Hiro item 3: a new owner has no powers until two-step sign-in is done, so
+  // the first answer here is null. The wall above this page takes the code;
+  // ask again until the list answers, so they are not left on a refusal.
+  useEffect(() => {
+    if (p !== null) return
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 4000)
+    return () => clearInterval(timer)
+  }, [p, load])
+
   async function saveColour(c: string) {
     if (!p) return
     setBusy('colour')

@@ -254,6 +254,29 @@ create trigger profiles_honour_family_invites
   after insert on public.profiles
   for each row execute function public.honour_family_invites_for_profile();
 
+-- The sign-in address itself: an account is made first and proved a moment
+-- later by its emailed code (0272), which is an UPDATE of auth.users — after
+-- the profile exists. So the proving is watched where it happens (as 0214
+-- watches the same columns to keep `account_emails` in step).
+create or replace function public.honour_family_invites_for_sign_in()
+returns trigger
+language plpgsql security definer set search_path = public as $fn$
+begin
+  if new.email is not null and new.email_confirmed_at is not null
+     and (tg_op = 'INSERT' or old.email_confirmed_at is null or old.email is distinct from new.email) then
+    perform app_private.honour_family_invites(new.id);
+  end if;
+  return new;
+end;
+$fn$;
+revoke all on function public.honour_family_invites_for_sign_in() from public, anon, authenticated;
+
+-- Named to sort after 0002's profile-making trigger (on_auth_user_created): the profile must exist first.
+drop trigger if exists on_auth_user_proved_family on auth.users;
+create trigger on_auth_user_proved_family
+  after insert or update of email, email_confirmed_at on auth.users
+  for each row execute function public.honour_family_invites_for_sign_in();
+
 /**
  * The parents in a club's file. `p_rows`: [{ full_name, dob, gender?,
  * guardian_name?, guardian_email, guardian_phone?, relationship? }] — the
