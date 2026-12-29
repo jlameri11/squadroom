@@ -950,7 +950,11 @@ one and is meant to reach hundreds of academies.
   one pure function (`lib/desk/menu.ts`: a screen that does not exist is
   absent, never a dead link); a coach and a parent at 1024px+ no longer get
   the phone layout. A family's and a coach's desktop Home read only what
-  their phone Home reads. The player's Home is a typed contract
+  their phone Home reads (a coach's also asks `attendance_summary`). The
+  KPI row under the club's and the league's band is `desk_kpis` (0550,
+  SECURITY INVOKER): each number with the period before, NULL where the
+  reader may not see — a dash on the screen — and a trend only when both
+  periods measured something. The player's Home is a typed contract
   (`lib/desk/player.ts`) with a staff-only preview at
   `/desk/preview/player`. `scripts/test-look.mjs`, `scripts/test-desk.mjs`,
   `scripts/look-shots.mjs`.

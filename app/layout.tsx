@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, Barlow_Condensed } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 import { HashSession } from '@/components/hash-session'
 import { NativePushTaps } from '@/components/native-push-taps'
@@ -15,23 +15,29 @@ import { ThemeController } from '@/components/theme-controller'
 import { SimpleSwitch } from '@/components/simple-switch'
 import { DeskMount } from '@/components/desk/desk-mount'
 
-// The look (22 Dec 2026): Inter for everything read as prose, self-hosted by
-// next/font (no request to Google from a phone, and a fallback sized to match
-// so nothing shifts when it arrives).
-const inter = Inter({
+// The look (22 Dec 2026): Inter for everything read as prose, Barlow Condensed
+// 700 in capitals for headings, scores, times and big numbers (a condensed
+// face holds "U8s NRIFA SPL Team" in a phone-width column without shrinking).
+// Both are FILES IN THE REPOSITORY (app/fonts), served by next/font/local: no
+// request to Google from a phone, none from a build either (a build that
+// could not reach Google silently shipped Arial), and a fallback sized to
+// match so nothing shifts when they arrive.
+const inter = localFont({
+  src: './fonts/Inter-100-900-latin.woff2',
   variable: '--font-inter',
-  subsets: ['latin'],
+  weight: '100 900',
   display: 'swap',
+  adjustFontFallback: 'Arial',
 })
 
-// Headings, scores, times and big numbers: Barlow Condensed 700, in capitals.
-// A condensed face holds "U8s NRIFA SPL Team" in a phone-width column
-// without having to shrink it.
-const barlow = Barlow_Condensed({
+const barlow = localFont({
+  src: [
+    { path: './fonts/BarlowCondensed-600-latin.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/BarlowCondensed-700-latin.woff2', weight: '700', style: 'normal' },
+  ],
   variable: '--font-barlow',
-  subsets: ['latin'],
-  weight: ['600', '700'],
   display: 'swap',
+  adjustFontFallback: 'Arial',
 })
 
 export const metadata: Metadata = {

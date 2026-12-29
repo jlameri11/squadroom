@@ -105,9 +105,11 @@ token that flips, a hex in a screen (test-look counts them).
   2.75rem, `text-hero` 3.5rem).
 - **Inter** for everything read as prose, and for small labels (`.eyebrow`:
   0.6875rem, 600, tracked, capitals; `.tag`, `.typechip`, `.badge`).
-- Both through `next/font` in `app/layout.tsx`: self-hosted (no request to
-  Google from a phone), `display: swap` with a metric-matched fallback, so
-  nothing shifts when they arrive.
+- Both are files in the repository (`app/fonts`, latin, woff2, OFL), loaded
+  by `next/font/local` in `app/layout.tsx`: no request to Google from a
+  phone or from a build (a build that could not reach Google silently
+  shipped Arial), `display: swap` with a metric-matched fallback, so nothing
+  shifts when they arrive.
 - Every size is rem (`scripts/test-text-size.mjs`); nothing sets a size on
   the root.
 
@@ -189,9 +191,10 @@ reaches a screen under 1024px.
 
 ![The club's page](design/dashboard-club.png)
 
-Designs: `design/dashboard-club.dc.html`, `dashboard-parent.dc.html`,
-`dashboard-player.dc.html` (authoritative; `club-desk*.dc.html` are
-superseded). Under 1024px nothing here exists: every rule is inside
+Designs: `design/dashboard-club.dc.html` (with the KPI row of 23 Dec),
+`dashboard-coach.dc.html`, `dashboard-organiser.dc.html`,
+`dashboard-parent.dc.html`, `dashboard-player.dc.html` (authoritative;
+`club-desk*.dc.html` are superseded). Under 1024px nothing here exists: every rule is inside
 `@media (min-width: 1024px)` and `html[data-desk]`, the code is an
 `import()` made only when the frame is showing, and phones keep their bottom
 tabs exactly as they are.
@@ -204,18 +207,62 @@ which is `lib/desk/use-desk.ts`; the items are one pure function,
 
 | Who (`DeskKind`) | Menu | Home (`app/desk/`) |
 |---|---|---|
-| `club` — owner, admin, committee | This week · Chat · Teams & people · Fixtures · Join requests (who may decide them) · Money (who may see it) · Competitions · *Coaching:* Coach Pro · Settings · "You're also … Switch" | `desk-home.tsx`: the band, "3 jobs. 6 sessions. 2 games.", seven day tiles, To do, Club health, Scoreboard, Club chat |
-| `coach` — coach, manager, coordinator | the club menu **trimmed**: no Money, no Join requests, no "Do anything"; Coach Pro when the club added a Pro feature | `coach-desk.tsx`: their squads on the band, To do (who has not answered, with Nudge), Who's coming (a ring a squad), Scoreboard, Latest chat |
-| `league` — organiser | This weekend · Chat · Clubs & teams · Fixtures · Results · Referees (when added) · Competitions · Settings | `league-desk.tsx`: the band, To do, Clubs entered, League chat, This weekend by ground as scoreboard rows |
+| `club` — owner, admin, committee | This week · Chat · Teams & people · Fixtures · Join requests (who may decide them) · Money (who may see it) · Competitions · *Coaching:* Coach Pro · Settings · "You're also … Switch" | `desk-home.tsx`: the band, "3 jobs. 6 sessions. 2 games.", seven day tiles; the KPI row; To do, Club health, Scoreboard, Club chat |
+| `coach` — coach, manager, coordinator | *My team:* Today · Squad · Chat · Fixtures · Attendance (their next session's page) · *Coach Pro:* Match board (the next game's, when added) and, as their screens arrive, Highlights · Development · Playbook · Settings. Headed by the coach, not the club; no "Do anything" | `coach-desk.tsx`: the band ("Training tonight. Game Sunday."), a note when it is within three hours, the KPI row, the next session's attendance with Nudge, the next game, Highlights to review (a hook), My squads when there are several |
+| `league` — organiser | *Competition:* This weekend · Draw · Results · Referees (when added) · Clubs · Notices · Discipline (when added) · Chat · *Events:* Tournaments · Settings | `league-desk.tsx`: the band ("54 games this weekend.", grounds and clubs), the KPI row, Needs you, the weekend by ground, the competitions |
 | `family` — parent, adult player | Home · Fixtures · Chat · My family · Payments · Settings · "Your clubs … Find another" | `family-desk.tsx`: a column per child (the next thing, Going / Out), To do, Latest chat |
 | `player` — a player's own login (13+) | Home · Fixtures · Team chat · (My stats · Highlights · Development · Training log when their screens exist) · Settings. **Dark**, whatever the theme | `player-desk.tsx`, from `PlayerDeskData` |
 
+![A coach's Home](design/dashboard-coach.png)
+
+![The organiser's Home](design/dashboard-organiser.png)
+
+### The KPI row
+
+`Kpi` in `app/desk/desk-parts.tsx`: a label, the number in the scoreboard's
+face, and one line — a trend against the period before, or a plain fact.
+**Real data only.** A number the reader may not see, or with nothing to
+measure, is a dash with its reason; a trend is drawn only when BOTH periods
+measured something; nothing is estimated.
+
+The club's and the league's come from one reader, **`desk_kpis`
+(0550, SECURITY INVOKER** like `desk_club`: counted under the caller's own
+policies, null where they may not see, answered only to the people who run
+the organisation; test-rls 5500):
+
+| Tile | The number | The trend |
+|---|---|---|
+| Active players | children in an active squad now | "▲ N this month": added in the last 30 days (a player who left is gone from the table, so "a month ago" cannot be counted) |
+| Answered this week | children answered for / expected, Monday to Sunday | points on last week, when last week had anything to answer |
+| Fees collected | paid this calendar month so far (`payments.paid_at`) | % on the SAME number of days of last month, when anything was paid then |
+| Training attendance | present or late / marked, this week's sessions so far | points on last week, when both weeks had a session marked |
+| Results in (league) | games finished in the last 7 days with a result / played | points on the 7 days before |
+| Referees appointed (league) | this weekend's games with a referee / all (from the games the page already holds) | "N games uncovered" |
+| Entry fees paid (league) | entries paid / with a fee | what is still to come |
+| Last notice seen (league) | — | a dash: the count lives on the notice ("Seen by N of M"); not gathered for this page yet |
+
+A coach's tiles are their phone Home's data plus the app's own
+`attendance_summary`: Coming (going / squad), Attendance over ten weeks.
+"Minutes shared fairly" and "League position" are dashes that say where the
+number lives (the match board's season minutes, the team's table) until
+Agent 2's functions are wired in.
+
 Decisions made here (the brief left them open):
 
-- **A coach on a desktop is club staff for their teams** and gets the club
-  menu cut to what is theirs. Their Home is their phone Home's own data
-  (`simple_home`'s `coach.squads`), laid out wide — `desk_club` answers only
-  the people who run the club, and no migration was added to change that.
+- **A coach's desktop is `design/dashboard-coach`** (it arrived on 23 Dec and
+  replaced the first cut, the club menu trimmed). Their Home is their phone
+  Home's own data (`simple_home`'s `coach.squads`), laid out wide —
+  `desk_club` answers only the people who run the club. Two departures from
+  the drawing: the register's ticks stay on the session's own page ("Take
+  attendance" opens it), where a tap is kept with no signal; and the next
+  game's panel shows who is coming and opens the planner and the match
+  board rather than drawing a pitch (a plan is private to its own screen).
+- **The league's menu follows `design/dashboard-organiser`**, with two
+  honest differences: Draw and Results are two doors to one screen (the
+  competition's Run tab), and there is no separate Entry fees item (they
+  are on Clubs). Chat is kept: the league's rooms have no other door on a
+  desktop. The design's rain note and "Close ground" are the club's own
+  (grounds and their map pins are a club's); a league's page has neither.
 - **"Settings" opens More** (`/more`): on a desktop it is the one door to
   everything that is not a menu item (Me, Club settings, Safety, Add
   features). The app bar's own More button is hidden there, as before.
@@ -228,14 +275,16 @@ Decisions made here (the brief left them open):
   three): the desk already read it and the suite proves it.
 - **An item whose screen does not exist is absent, never a dead link.**
   Waiting (`WAITING` in `lib/desk/menu.ts`), switched on by passing its
-  address in `facts.has`: `events` (club, coach: Agent 5), `following`
-  (family: no signed-in Following screen yet), `stats`, `highlights`,
-  `development`, `training_log` (player: Agents 2 and 5).
+  address in `facts.has`: `events` (club: Agent 5), `following` (family: no
+  signed-in Following screen yet), `review`, `coach_development`, `playbook`
+  (coach: Agents 5 and 2), `stats`, `highlights`, `development`,
+  `training_log` (player: Agents 2 and 5).
 
 ### The numbers
 
 Nothing on a desktop Home is asked for the desk except the club's and the
-league's own (`desk_club`, `desk_league`, 0338). A family's and a coach's are
+league's own (`desk_club`, `desk_league`, 0338; `desk_kpis`, 0550) and a
+coach's attendance figure (`attendance_summary`, the squad page's own). A family's and a coach's are
 the requests their phone Home and Chat tab already make, so a desktop can
 never show a number the phone does not. The headline is counted, not
 written: jobs = the rows of To do; sessions and games = this week's events

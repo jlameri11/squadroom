@@ -183,7 +183,7 @@ try {
   made.program = (await must(admin.from('programs').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} Clinic`, status: 'open' }).select('id').single(), 'program')).id
   made.registration = (await must(admin.from('program_registrations').insert({ academy_id: DEMO_ACADEMY, program_id: made.program, player_id: made.player, status: 'pending', submitted_by: ownerId }).select('id').single(), 'registration')).id
   const { data: demoPendingBefore } = await admin.from('program_registrations').select('id').eq('academy_id', DEMO_ACADEMY).eq('status', 'pending').neq('program_id', made.program)
-  const { data: owner } = await (await signInBoth(admin, OWNER)).client.rpc('desk_club', { p_academy: DEMO_ACADEMY })
+  let { data: owner } = await (await signInBoth(admin, OWNER)).client.rpc('desk_club', { p_academy: DEMO_ACADEMY })
 
   // ================================================================ owner
   for (const width of [1440, 1024]) {
@@ -193,6 +193,8 @@ try {
     await admin.from('events').update({ cancelled_at: null, cancellation_reason: null, cancellation_note: null }).eq('id', made.game)
     const { ctx, page } = await pageFor(OWNER, DEMO_ACADEMY, { width, forecast: 80 })
     await desk(page)
+    // Asked again beside each pass: other suites share this database, and the page is compared with what is true NOW.
+    owner = (await (await signInBoth(admin, OWNER)).client.rpc('desk_club', { p_academy: DEMO_ACADEMY })).data
     check((await page.$('[data-desk-rail="club"]')) !== null && (await page.$('[data-desk-home="club"]')) !== null, 'the desk: the rail and This week', 'no desk for the owner')
     check((await page.evaluate(() => document.documentElement.dataset.desk)) === 'club', 'html says it is the desk (the CSS hangs off it)')
     const labels = await railLabels(page)
@@ -208,7 +210,7 @@ try {
     const railBg = await page.$eval('[data-desk-rail]', (el) => getComputedStyle(el).backgroundColor)
     check(railBg === (await token('--surface')) && railBg === 'rgb(255, 255, 255)', 'the side menu is white', `the side menu is ${railBg}`)
     const lit = await page.$eval('[data-desk-nav="home"]', (a) => ({ bar: getComputedStyle(a).borderLeftColor, width: getComputedStyle(a).borderLeftWidth, font: getComputedStyle(a).fontFamily, upper: getComputedStyle(a).textTransform }))
-    check(lit.bar === (await token('--highlight')) && lit.width === '4px' && /Barlow Condensed/i.test(lit.font) && lit.upper === 'uppercase', `the current item carries a 4px bar of the club’s colour (${lit.bar}), in condensed capitals`, `current item: ${JSON.stringify(lit)}`)
+    check(lit.bar === (await token('--highlight')) && lit.width === '4px' && /barlow/i.test(lit.font) && lit.upper === 'uppercase', `the current item carries a 4px bar of the club’s colour (${lit.bar}), in condensed capitals`, `current item: ${JSON.stringify(lit)}`)
     const countStyle = await page.$eval('[data-desk-nav="registrations"] [data-desk-count]', (el) => getComputedStyle(el).backgroundColor).catch(() => null)
     check(countStyle === null || countStyle === (await token('--ink')), 'a count in the menu is black, not orange', `the count is ${countStyle}`)
 
@@ -220,13 +222,27 @@ try {
     const band = await page.$eval('[data-desk-band="club"]', (el) => getComputedStyle(el).backgroundColor).catch(() => null)
     check(band === (await token('--bar')), `the band is the club’s own colour (${band})`, `the band is ${band}`)
     const said = await page.$eval('[data-desk-needs-line]', (el) => ({ sessions: Number(el.getAttribute('data-desk-sessions')), games: Number(el.getAttribute('data-desk-games')) }))
-    const onThisWeek = (owner?.week ?? []).filter((e) => !e.called_off)
+    const mondayOf = plus(today, -((dowOf(today) + 6) % 7))
+    const onThisWeek = (owner?.week ?? []).filter((e) => !e.called_off && sydney(new Date(e.starts_at)) <= plus(mondayOf, 6))
     check(said.sessions === onThisWeek.filter((e) => e.type === 'training').length && said.games === onThisWeek.filter((e) => e.type === 'match' || e.type === 'tournament').length, `the line is counted from the week: ${said.sessions} sessions, ${said.games} games`, `the line says ${JSON.stringify(said)}`)
     const needsLine = Number(await page.$eval('[data-desk-needs-line]', (el) => el.getAttribute('data-desk-needs-line')))
     const needsShown = await page.$$eval('[data-desk-need]:not([data-desk-rain])', (els) => els.length)
     const numbers = await page.$$eval('.desk-job-num', (els) => els.map((e) => e.textContent).join())
     check(numbers.startsWith('1,2,3'), `To do is numbered: ${numbers}`, `To do numbers: ${numbers}`)
     check(needsLine === needsShown && needsLine >= 3, `one line: ${needsLine} things need you — and ${needsShown} are listed`, `the line says ${needsLine}, the list has ${needsShown}`)
+
+    // The KPI row (0550): real numbers or a dash, a trend only with both periods measured.
+    const { data: kp } = await (await signInBoth(admin, OWNER)).client.rpc('desk_kpis', { p_academy: DEMO_ACADEMY })
+    await page.waitForSelector('[data-desk-kpi="players"][data-desk-kpi-value]:not([data-desk-kpi-value="none"])', { timeout: 15000 }).catch(() => null)
+    const kpis = await page.$$eval('[data-desk-kpi]', (els) => els.map((e) => ({ id: e.getAttribute('data-desk-kpi'), value: e.getAttribute('data-desk-kpi-value'), trend: e.getAttribute('data-desk-kpi-trend'), text: e.innerText })))
+    check(kpis.map((k) => k.id).join() === 'players,answered,fees,attendance', 'the KPI row: active players, answered this week, fees collected, training attendance', `the KPI row: ${kpis.map((k) => k.id).join()}`)
+    const kOf = (id) => kpis.find((k) => k.id === id)
+    check(kOf('players')?.value === String(kp?.players?.now), `active players is the database's count (${kOf('players')?.value})`, `players tile ${JSON.stringify(kOf('players'))} against ${JSON.stringify(kp?.players)}`)
+    const att = kp?.attendance
+    check(att?.this?.marked > 0 ? /^\d+%$/.test(kOf('attendance')?.value ?? '') : kOf('attendance')?.value === 'none' && kOf('attendance').text.includes('—'), att?.this?.marked > 0 ? 'training attendance is a percentage of the children marked' : 'no session marked this week: a dash and its reason, never a number', `attendance tile ${JSON.stringify(kOf('attendance'))} against ${JSON.stringify(att)}`)
+    const bothAnswered = kp?.answered?.this?.expected > 0 && kp?.answered?.last?.expected > 0
+    check(bothAnswered ? Boolean(kOf('answered')?.trend) : !kOf('answered')?.trend, bothAnswered ? `answered carries a trend against last week (${kOf('answered')?.trend})` : 'no trend where last week cannot be measured', `answered tile ${JSON.stringify(kOf('answered'))} against ${JSON.stringify(kp?.answered)}`)
+    check(kp?.fees?.last_cents > 0 ? Boolean(kOf('fees')?.trend) : !kOf('fees')?.trend, kp?.fees?.last_cents > 0 ? 'fees collected carries a trend against the same days of last month' : 'nothing was collected in the same days of last month: no trend is shown', `fees tile ${JSON.stringify(kOf('fees'))} against ${JSON.stringify(kp?.fees)}`)
 
     // The board
     const days = await page.$$eval('[data-desk-day]', (els) => els.map((e) => e.getAttribute('data-desk-day')))
@@ -473,16 +489,24 @@ try {
     const labels = await railLabels(page)
     const { data: extras } = await admin.from('academy_extras').select('feature').eq('academy_id', DEMO_LEAGUE)
     const refs = (extras ?? []).some((x) => x.feature === 'referees')
-    const want = ['This weekend', 'Chat', 'Clubs & teams', 'Fixtures', 'Results', ...(refs ? ['Referees'] : []), 'Competitions', 'Settings']
+    const disc = await page.$('[data-desk-nav="discipline"]') !== null
+    const want = ['This weekend', 'Draw', 'Results', ...(refs ? ['Referees'] : []), 'Clubs', 'Notices', ...(disc ? ['Discipline'] : []), 'Chat', 'Tournaments', 'Settings']
     check(labels.join() === want.join(), `the rail: ${labels.join(' · ')}`, `the rail reads ${labels.join(' · ')}, wanted ${want.join(' · ')}`)
     const league = (await (await signInBoth(admin, ORGANISER)).client.rpc('desk_league', { p_academy: DEMO_LEAGUE })).data
     const count = Number(await page.$eval('[data-desk-nav="results"] [data-desk-count]', (el) => el.getAttribute('data-desk-count')).catch(() => 0))
     check(count === (league?.results ?? []).length, `Results carries the number waiting (${count})`, `Results says ${count}, the database ${(league?.results ?? []).length}`)
     const weekend = Number(await page.$eval('[data-desk-weekend]', (el) => el.getAttribute('data-desk-weekend')))
     const grounds = await page.$$eval('[data-desk-ground]', (els) => els.map((e) => ({ ground: e.getAttribute('data-desk-ground'), games: e.querySelectorAll('[data-desk-game]').length })))
-    check(grounds.reduce((n, g) => n + g.games, 0) === weekend, weekend > 0 ? `this weekend by ground: ${grounds.map((g) => `${g.ground} (${g.games})`).join(', ')}` : 'no games this weekend, and it says so', `weekend ${weekend}, grounds ${JSON.stringify(grounds)}`)
+    // The busiest three grounds, five games each, and a door to the rest (design/dashboard-organiser).
+    const listed = grounds.reduce((n, g) => n + g.games, 0)
+    check(weekend === 0 ? listed === 0 : listed > 0 && listed <= weekend && grounds.length <= 3 && grounds.every((g) => g.games <= 5) && (await page.$('[data-desk-look="draw"]')) !== null, weekend > 0 ? `this weekend by ground: ${grounds.map((g) => `${g.ground} (${g.games})`).join(', ')}` : 'no games this weekend, and it says so', `weekend ${weekend}, grounds ${JSON.stringify(grounds)}`)
     const entered = await page.$$eval('[data-desk-entered] [data-desk-competition]', (els) => els.map((e) => ({ href: e.getAttribute('href'), text: e.innerText })))
-    check(entered.length === (league?.entered ?? []).length && entered.every((e) => /\d+ clubs?/.test(e.text) && e.href.endsWith('?tab=clubs')), `clubs entered: ${entered.map((e) => e.text.replace(/\n/g, ' · ')).join(' | ')}`, `clubs entered: ${JSON.stringify(entered)}`)
+    check(entered.length === Math.min((league?.entered ?? []).length, 4) && entered.every((e) => /\d+\s+clubs?/i.test(e.text) && e.href.endsWith('?tab=clubs')), `clubs entered: ${entered.map((e) => e.text.replace(/\n/g, ' · ')).join(' | ')}`, `clubs entered: ${JSON.stringify(entered)}`)
+    const lk = (await (await signInBoth(admin, ORGANISER)).client.rpc('desk_kpis', { p_academy: DEMO_LEAGUE })).data
+    const tiles = await page.$$eval('[data-desk-kpi]', (els) => els.map((e) => ({ id: e.getAttribute('data-desk-kpi'), value: e.getAttribute('data-desk-kpi-value'), text: e.innerText })))
+    const resTile = tiles.find((t) => t.id === 'results')
+    check(tiles.map((t) => t.id).join() === 'results,referees,entry_fees,notice' && (lk?.results?.this?.total > 0 ? resTile?.value === `${lk.results.this.in}/${lk.results.this.total}` : resTile?.value === 'none'), `the league's KPI row: results in ${resTile?.value === 'none' ? 'a dash' : resTile?.value}, each a real count or a dash`, `the league's tiles: ${JSON.stringify(tiles)} against ${JSON.stringify(lk)}`)
+    check(tiles.every((t) => t.value !== 'none' || t.text.includes('—')), 'a tile with nothing to measure is a dash with its reason')
     if ((league?.results ?? []).length > 0) {
       const before = await admin.from('fixtures').select('status, home_score, away_score').eq('id', league.results[0].id).single()
       await click(page, '[data-desk-do="results"]')
@@ -511,7 +535,7 @@ try {
   // ========================================================== not the desk
   head('A coach and a parent at 1440px: their own menus (the look, 22 Dec 2026)')
   for (const [who, email, kind, want] of [
-    ['coach', COACH, 'coach', ['This week', 'Chat', 'Teams & people', 'Fixtures', 'Competitions']],
+    ['coach', COACH, 'coach', ['Today', 'Squad', 'Chat', 'Fixtures']],
     ['parent', PARENT, 'family', ['Home', 'Fixtures', 'Chat', 'My family', 'Payments', 'Settings']],
   ]) {
     const { ctx, page, requests } = await pageFor(email, null, { width: 1440 })
@@ -531,7 +555,7 @@ try {
     }))
     check(s.home === kind && s.menu === kind, `a ${who}: the ${s.name?.toLowerCase()} and their own Home`, `a ${who} at 1440: ${JSON.stringify(s)}`)
     // A coach's menu also carries Coach Pro where the club added a Pro feature, and Settings last.
-    const shown = who === 'coach' ? s.labels.filter((l) => l !== 'Coach Pro' && l !== 'Settings') : s.labels
+    const shown = who === 'coach' ? s.labels.filter((l) => !['Attendance', 'Match board', 'Coach Pro', 'Settings'].includes(l)) : s.labels
     check(shown.join() === want.join() && s.labels.includes('Settings'), `its items: ${s.labels.join(' · ')}`, `a ${who}'s menu reads ${s.labels.join(' · ')}`)
     check(!s.labels.includes('Money') && !s.labels.includes('Join requests') && !s.top, `no Money, no Join requests, no Do anything for a ${who}`, `a ${who} was offered ${s.labels.join(' · ')}${s.top ? ' and the Do anything bar' : ''}`)
     check(s.bg === 'rgb(255, 255, 255)' && s.tabs === 'none' && s.sideways <= 0, 'the menu is white, the tab bar gives way to it, nothing scrolls sideways', `menu ${s.bg}, tabs ${s.tabs}, sideways ${s.sideways}`)

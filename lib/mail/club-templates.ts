@@ -124,7 +124,7 @@ function inkFor(hex: string): string {
   const n = parseInt(m[1], 16)
   const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
   const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
-  return L > 0.45 ? '#101012' : '#ffffff'
+  return L > 0.45 ? '#0B0B0C' : '#ffffff'
 }
 
 /**
@@ -147,14 +147,14 @@ export function renderClubEmail(p: {
   const subject = tidy(fillTemplate(tpl.subject, fields, true)).replace(/\s*\n\s*/g, ' ').slice(0, 150) || `A message from ${p.club.name}`
   const body = tidy(fillTemplate(tpl.body, fields))
   const button = CLUB_EMAIL_KINDS.find((k) => k.kind === p.kind)?.button ?? null
-  const colour = /^#?[0-9a-f]{6}$/i.test((p.club.primary_colour ?? '').trim()) ? `#${(p.club.primary_colour as string).trim().replace(/^#/, '')}` : '#101012'
+  const colour = /^#?[0-9a-f]{6}$/i.test((p.club.primary_colour ?? '').trim()) ? `#${(p.club.primary_colour as string).trim().replace(/^#/, '')}` : '#0B0B0C'
   const ink = inkFor(colour)
   const logo = p.club.logo_url ? (/^https?:\/\//i.test(p.club.logo_url) ? p.club.logo_url : `${(p.site ?? '').replace(/\/$/, '')}${p.club.logo_url.startsWith('/') ? '' : '/'}${p.club.logo_url}`) : null
 
   const text = body + (p.link && button ? `\n\n${button}: ${p.link}` : '') + `\n\nSent by ${p.club.name} through Squadroom.`
   const paragraphs = body
     .split(/\n{2,}/)
-    .map((para) => `<p style="margin:0 0 14px;font-size:16px;line-height:24px;color:#101012">${esc(para).replace(/\n/g, '<br>')}</p>`)
+    .map((para) => `<p style="margin:0 0 14px;font-size:16px;line-height:24px;color:#0B0B0C">${esc(para).replace(/\n/g, '<br>')}</p>`)
     .join('')
   const html =
     `<div style="background:#f4f4f5;padding:24px 12px;font-family:system-ui,-apple-system,'Segoe UI',sans-serif">` +

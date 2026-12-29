@@ -12,11 +12,12 @@
 //      has 4–6px corners and no shadow, dark mode stands on true black.
 //   5. Every club colour reads (scripts/look-contrast.mjs).
 //   6. Motion is 150ms, and off under prefers-reduced-motion.
-//   7. Desktop: the three menus by who is looking, at 1440 — club staff,
-//      a coach (the club menu, trimmed), a parent (the family menu), the
-//      player preview (the dark menu) — and no menu on a phone.
-//   8. A phone's words are the same before and after (when both sets of
-//      scripts/look-shots.mjs are on disk).
+//   7. Desktop: the menus by who is looking, at 1440 — club staff, a coach,
+//      a league's organiser, a parent (the family menu), the player preview
+//      (the dark menu) — and no menu on a phone.
+//   8. A phone's words are the same with the look and without it: every
+//      phone screen opened on the main checkout's server (OLD_URL, default
+//      :3000) and on this one, side by side (scripts/look-shots.mjs words).
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -156,7 +157,7 @@ try {
       }
     })
     ;/Inter/i.test(f.body) && f.loaded.some((n) => /Inter/i.test(n)) ? ok('the body is Inter, and it is loaded') : bad(`body font ${f.body}; loaded ${f.loaded.join(', ')}`)
-    ;/Barlow Condensed/i.test(f.title) && f.loaded.some((n) => /Barlow Condensed/i.test(n)) && f.upper === 'uppercase' && Number(f.weight) >= 700 ? ok('a heading is Barlow Condensed 700 in capitals, and it is loaded') : bad(`heading ${f.title} ${f.weight} ${f.upper}; loaded ${f.loaded.join(', ')}`)
+    ;/barlow/i.test(f.title) && f.loaded.some((n) => /barlow/i.test(n)) && f.upper === 'uppercase' && Number(f.weight) >= 700 ? ok('a heading is Barlow Condensed 700 in capitals, and it is loaded') : bad(`heading ${f.title} ${f.weight} ${f.upper}; loaded ${f.loaded.join(', ')}`)
     const outside = requests.filter((u) => /fonts\.(googleapis|gstatic)\.com/.test(u))
     outside.length === 0 ? ok('no font is fetched from Google: next/font serves them from this site') : bad(`fonts fetched from outside: ${outside.slice(0, 2).join(', ')}`)
     f.radius >= 4 && f.radius <= 6 && (f.shadow === 'none' || !/\d+px \d+px [1-9]\d*px/.test(f.shadow)) ? ok(`a card has ${f.radius}px corners and no shadow`) : bad(`a card: radius ${f.radius}px, shadow ${f.shadow}`)
@@ -197,14 +198,16 @@ try {
     const labels = (kind, facts) => deskMenu(kind, facts).flatMap((s) => s.items.map((i) => i.label)).join(' · ')
     const club = labels('club', { registrations: true, money: true })
     club === 'This week · Chat · Teams & people · Fixtures · Join requests · Money · Competitions · Coach Pro · Settings' ? ok(`the club menu: ${club}`) : bad(`the club menu reads ${club}`)
-    const coach = labels('coach', {})
-    !/Money|Join requests/.test(coach) && coach.startsWith('This week · Chat · Teams & people · Fixtures') ? ok(`a coach's is the club menu, trimmed: ${coach}`) : bad(`a coach's menu reads ${coach}`)
+    const coach = labels('coach', { nextEvent: 'e', nextGame: 'g', matchBoard: true })
+    coach === 'Today · Squad · Chat · Fixtures · Attendance · Match board · Settings' ? ok(`the coach menu: ${coach} (Highlights, Development and Playbook wait for their screens)`) : bad(`a coach's menu reads ${coach}`)
+    const league = labels('league', { referees: true, discipline: true })
+    league === 'This weekend · Draw · Results · Referees · Clubs · Notices · Discipline · Chat · Tournaments · Settings' ? ok(`the league menu: ${league}`) : bad(`the league menu reads ${league}`)
     const family = labels('family', {})
     family === 'Home · Fixtures · Chat · My family · Payments · Settings' ? ok(`the family menu: ${family} (Following waits for its screen)`) : bad(`the family menu reads ${family}`)
     const player = labels('player', { has: { stats: '/x', highlights: '/x', development: '/x', training_log: '/x' } })
     player === 'Home · Fixtures · Team chat · My stats · Highlights · Development · Training log · Settings' ? ok(`the player menu, once its screens exist: ${player}`) : bad(`the player menu reads ${player}`)
     const bare = labels('player', {})
-    bare === 'Home · Fixtures · Team chat · Settings' ? ok(`and today, with ${Object.keys(WAITING).length} screens still being built, nothing is a dead link: ${bare}`) : bad(`the player menu without its screens reads ${bare}`)
+    bare === 'Home · Fixtures · Team chat · Settings' ? ok(`and today, with its four screens still being built (${Object.keys(WAITING).length} waiting in all), nothing is a dead link: ${bare}`) : bad(`the player menu without its screens reads ${bare}`)
 
     for (const [who, email, org, kind] of [['the owner', OWNER, DEMO_ACADEMY, 'club'], ['a coach', COACH, DEMO_ACADEMY, 'coach'], ['a parent', PARENT, DEMO_ACADEMY, 'family'], ['the organiser', ORGANISER, DEMO_LEAGUE, 'league']]) {
       const s = await open(email, org, { width: 1440 })
@@ -232,9 +235,16 @@ try {
 }
 
 head('8. A phone\'s words')
-if (existsSync(join(ROOT, '.shots/look/before')) && existsSync(join(ROOT, '.shots/look/after'))) {
-  const r = spawnSync(process.execPath, ['--env-file=.env.local', 'scripts/look-shots.mjs', 'pairs'], { cwd: ROOT, encoding: 'utf8' })
-  const last = r.stdout.trim().split('\n').pop()
-  r.status === 0 ? ok(last) : bad(`${last}\n${r.stdout.split('\n').filter((l) => l.includes('✗')).slice(0, 8).join('\n')}`)
-} else note('no before/after sets on disk (scripts/look-shots.mjs before|after): not compared here')
+{
+  // Side by side with the app WITHOUT the look (the main checkout's server), the same person at the same
+  // moment: the shared demo moves under a before/after a week apart, and this does not care.
+  const OLD = (process.env.OLD_URL ?? 'http://localhost:3000').replace(/\/+$/, '')
+  const up = OLD !== BASE && (await fetch(`${OLD}/signin`, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(8000) }).then(() => true).catch(() => false))
+  if (!up) note(`nothing without the look answers at ${OLD} (set OLD_URL): the words were not compared in this run`)
+  else {
+    const r = spawnSync(process.execPath, ['--env-file=.env.local', 'scripts/look-shots.mjs', 'words'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, BASE_URL: BASE, OLD_URL: OLD } })
+    const last = r.stdout.trim().split('\n').pop()
+    r.status === 0 ? ok(last) : bad(`${last}\n${r.stdout.split('\n').filter((l) => l.includes('✗') || l.includes('only w')).slice(0, 12).join('\n')}`)
+  }
+}
 console.log(process.exitCode ? '' : '\n  \x1b[32mthe look holds\x1b[0m\n')

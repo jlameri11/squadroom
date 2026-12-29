@@ -27,15 +27,44 @@ export function headline(parts: [number, string, string][]): string {
  * day tiles. `plain` is the same heading on the page instead of on the
  * club's colour (a family's and a player's Home).
  */
-export function Band({ tz, headline, plain, children, ...rest }: { tz: string; headline: string; plain?: boolean; children?: React.ReactNode } & Data) {
+export function Band({ tz, headline, plain, also, sub, children, ...rest }: { tz: string; headline: string; plain?: boolean; /** After the date ("Round 6"). */ also?: string | null; /** One quiet line under the headline. */ sub?: string | null; children?: React.ReactNode } & Data) {
   return (
     <section className={plain ? 'desk-band desk-band-plain' : 'desk-band matchday'} data-desk-greeting data-desk-band={plain ? 'plain' : 'club'}>
-      <div className="eyebrow" style={plain ? undefined : { color: 'inherit', opacity: 0.75 }} data-desk-date>{today(tz)}</div>
+      <div className="eyebrow" style={plain ? undefined : { color: 'inherit', opacity: 0.75 }} data-desk-date>{today(tz)}{also ? ` · ${also}` : ''}</div>
       <h1 className="desk-headline" {...rest}>{headline}</h1>
+      {sub && <div className="desk-band-sub" data-desk-band-sub>{sub}</div>}
       {children}
     </section>
   )
 }
+
+/**
+ * One tile of the KPI row: a label, the number in the scoreboard's face, and
+ * one line under it — a trend against the period before (`up` / `down`), or
+ * a plain fact. With nothing to measure the number is a dash and the line
+ * says why; a trend is passed only when both periods measured something.
+ */
+export type Trend = { dir: 'up' | 'down' | 'flat'; text: string }
+export function Kpi({ id, label, value, trend, note }: { id: string; label: string; value: string | null; trend?: Trend | null; note?: string | null }) {
+  return (
+    <div className="desk-kpi" data-desk-kpi={id} data-desk-kpi-value={value ?? 'none'} data-desk-kpi-trend={trend?.dir}>
+      <div className="eyebrow">{label}</div>
+      <div className="score desk-kpi-v">{value ?? '—'}</div>
+      {trend ? (
+        <div className={`desk-kpi-t desk-kpi-${trend.dir}`}>{trend.dir === 'up' ? '▲ ' : trend.dir === 'down' ? '▼ ' : ''}{trend.text}</div>
+      ) : note ? (
+        <div className="desk-kpi-t desk-kpi-flat">{note}</div>
+      ) : null}
+    </div>
+  )
+}
+/** A change in percentage points, as a trend: null when there is nothing to compare. */
+export function points(now: number | null, before: number | null, than: string): Trend | null {
+  if (now == null || before == null) return null
+  const d = now - before
+  return d === 0 ? { dir: 'flat', text: `Level with ${than}` } : { dir: d > 0 ? 'up' : 'down', text: `${Math.abs(d)} ${Math.abs(d) === 1 ? 'pt' : 'pts'} on ${than}` }
+}
+export const pct = (a: number, b: number): number | null => (b > 0 ? Math.round((a / b) * 100) : null)
 
 /** A key panel: white, ruled, a 4px rule along the top (the club's with `club`). */
 export function Box({ title, label, action, club, wide, children, ...rest }: { title?: string; label: string; action?: React.ReactNode; club?: boolean; wide?: boolean; children: React.ReactNode } & Data) {

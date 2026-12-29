@@ -91,7 +91,7 @@ export function askDesk(task: DeskTask) {
 }
 
 // --------------------------------------------------------------- side menu
-const MENU_NAME: Record<DeskKind, string> = { club: 'Club menu', coach: 'Club menu', league: 'League menu', family: 'Family menu', player: 'Player menu' }
+const MENU_NAME: Record<DeskKind, string> = { club: 'Club menu', coach: 'Coach menu', league: 'League menu', family: 'Family menu', player: 'Player menu' }
 
 function SideMenu({ kind, data }: { kind: DeskKind; data: DeskData }) {
   const pathname = usePathname()
@@ -105,6 +105,7 @@ function SideMenu({ kind, data }: { kind: DeskKind; data: DeskData }) {
     facts.competition = data.games.state === 'ready' ? data.games.data.current ?? data.games.data.competitions[0]?.id ?? null : home?.organiser?.current ?? null
     facts.results = data.league?.results.length ?? home?.organiser?.results?.count ?? 0
     facts.referees = data.on('referees')
+    facts.discipline = data.on('discipline')
     facts.noReferee = weekend.filter((g) => !g.has_referee).length
   } else if (kind === 'club') {
     const areas = home?.owner?.access?.areas ?? []
@@ -113,6 +114,10 @@ function SideMenu({ kind, data }: { kind: DeskKind; data: DeskData }) {
     facts.registrations = Boolean(home?.owner?.may_register)
   } else if (kind === 'coach') {
     facts.coachPro = PRO_FEATURES.some((f) => data.on(f.key))
+    const coming = (home?.coach?.squads ?? []).map((q) => q.event).filter((e): e is NonNullable<typeof e> => Boolean(e)).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+    facts.nextEvent = coming[0]?.id ?? null
+    facts.nextGame = coming.find((e) => e.type !== 'training')?.id ?? null
+    facts.matchBoard = data.on('match_board')
   } else if (kind === 'family') {
     facts.fees = home?.parent?.todo?.find((t) => t.kind === 'fees')?.count ?? 0
   } else {
@@ -126,12 +131,13 @@ function SideMenu({ kind, data }: { kind: DeskKind; data: DeskData }) {
   const current = sample ? 'home' : currentItem(sections, pathname)
 
   // Who the menu is: the club (its crest) for the people who run it, the person for a family, the player's own name.
-  const personal = kind === 'family' || kind === 'player'
+  const personal = kind === 'family' || kind === 'player' || kind === 'coach'
   const name = sample ? sample.player.full_name : personal ? home?.me?.name ?? '' : academy?.name ?? ''
   const initials = sample?.player.number != null ? String(sample.player.number) : name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
   const under = sample
     ? [sample.player.team_name, sample.player.position].filter(Boolean).join(' · ')
-    : !home ? ' ' : personal ? [hatWord(home.persona), academy?.name].filter(Boolean).join(' · ') : hatWord(home.persona)
+    : !home ? ' ' : kind === 'coach' ? [home.coach?.squads?.[0]?.team_name ?? hatWord(home.persona), academy?.name].filter(Boolean).join(' · ')
+      : personal ? [hatWord(home.persona), academy?.name].filter(Boolean).join(' · ') : hatWord(home.persona)
 
   // "You're also …": another hat here, one tap away (the lean app's one-tap switch).
   const hats = sample ? [] : (home?.hats ?? []).filter((h) => h !== home?.persona)
@@ -151,7 +157,7 @@ function SideMenu({ kind, data }: { kind: DeskKind; data: DeskData }) {
   return (
     <nav aria-label={MENU_NAME[kind]} data-desk-rail={kind} data-desk-menu={kind} className="desk-menu">
       <div className="desk-menu-head">
-        <span className={`display desk-menu-crest${personal && kind === 'family' ? ' desk-menu-crest-person' : ''}`} data-desk-crest>
+        <span className={`display desk-menu-crest${kind === 'family' || kind === 'coach' ? ' desk-menu-crest-person' : ''}`} data-desk-crest>
           {!personal && academy?.logo_url ? (
             // eslint-disable-next-line @next/next/no-img-element -- a club's own file from its bucket, any format
             <img src={academy.logo_url} alt="" className="h-full w-full bg-white object-contain p-0.5" data-club-logo />

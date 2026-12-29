@@ -8,6 +8,12 @@
 // (.shots/look/pair-*.png) and lists every PHONE screen whose words changed
 // (the look is visual only: a phone's words may not move).
 //
+// `words` is the proof that the look is visual only, and it does not depend
+// on what the shared demo happens to hold: every phone screen is opened on
+// the app WITHOUT the look (OLD_URL, the main checkout's server, default
+// :3000) and on this one, the same person at the same moment, and the words
+// are compared (dates, times, counts, capitals and emoji-turned-icons aside).
+//
 // Read-only: demo accounts, demo organisations, nothing written anywhere.
 // The game each person opens is chosen once (`before`) and kept in
 // .shots/look/games.json so `after` opens the same one.
@@ -18,7 +24,7 @@ import { signInBoth } from './_auth.mjs'
 import { DEMO_ACADEMY, DEMO_LEAGUE } from './_orgs.mjs'
 
 const MODE = process.argv[2]
-if (!['before', 'after', 'pairs'].includes(MODE)) { console.error('say before, after or pairs'); process.exit(1) }
+if (!['before', 'after', 'pairs', 'words'].includes(MODE)) { console.error('say before, after, pairs or words'); process.exit(1) }
 const ROOT = '.shots/look'
 const BASE = (process.env.BASE_URL ?? 'http://localhost:3104').replace(/\/+$/, '')
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -84,6 +90,54 @@ if (MODE === 'pairs') {
     } else console.log(`  ✓ ${f}: the same words`)
   }
   console.log(`\n${names.length} pairs in ${ROOT}/pair-*.png; ${phones} phone screens, ${changed} with different words.`)
+  process.exit(changed ? 1 : 0)
+}
+
+if (MODE === 'words') {
+  const OLD = (process.env.OLD_URL ?? 'http://localhost:3000').replace(/\/+$/, '')
+  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+  const ref = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname.split('.')[0]
+  const games = existsSync(`${ROOT}/games.json`) ? JSON.parse(readFileSync(`${ROOT}/games.json`, 'utf8')) : {}
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--disable-gpu'] })
+  const SCREENS = [...PAGES, ['people', '/directory'], ['features', '/more/features'], ['settings', '/settings'], ['competitions', '/competitions']]
+  let seen = 0, changed = 0
+  const read = async (page, url) => {
+    await page.goto(url, { waitUntil: 'networkidle2', timeout: 90000 }).catch(() => null)
+    await page.waitForFunction(() => !document.querySelector('[data-skeleton]'), { timeout: 20000 }).catch(() => null)
+    await new Promise((r) => setTimeout(r, 900))
+    // The dev server's own badge is not the app's.
+    return steady(await page.evaluate(() => document.body.innerText).catch(() => '')).split('\n').filter((l) => !/^(n|# issues?|issues?)$/.test(l))
+  }
+  try {
+    for (const [key, email, org] of PEOPLE) {
+      if (ONLY && !ONLY.includes(key)) continue
+      const signed = await signInBoth(admin, email)
+      if (!signed) { console.log(`  ✗ could not sign in as ${key}`); process.exitCode = 1; continue }
+      const { data: { session } } = await signed.client.auth.getSession()
+      const context = await browser.createBrowserContext()
+      const page = await context.newPage()
+      await page.setViewport({ width: 375, height: 812, deviceScaleFactor: 1 })
+      await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
+      await page.evaluateOnNewDocument((o) => { try { localStorage.setItem('squadroom.org', o) } catch {} }, org)
+      await page.setCookie({ name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64'), domain: 'localhost', path: '/' })
+      for (const [name, path] of SCREENS) {
+        const to = path ?? (games[key] ? `/calendar/${games[key]}` : null)
+        if (!to) continue
+        const a = await read(page, `${OLD}${to}`), b = await read(page, `${BASE}${to}`)
+        const sa = new Set(a), sb = new Set(b)
+        const gone = a.filter((l) => !sb.has(l)), come = b.filter((l) => !sa.has(l))
+        seen++
+        if (gone.length || come.length) {
+          changed++
+          console.log(`  ✗ ${key} ${name}: words differ${gone.length ? `\n      only without the look: ${gone.slice(0, 5).join(' | ')}` : ''}${come.length ? `\n      only with it: ${come.slice(0, 5).join(' | ')}` : ''}`)
+        } else console.log(`  ✓ ${key} ${name}: the same words (${a.length} lines)`)
+      }
+      await context.close()
+    }
+  } finally {
+    await browser.close()
+  }
+  console.log(`\n${seen} phone screens opened without the look (${OLD}) and with it (${BASE}); ${changed} with different words.`)
   process.exit(changed ? 1 : 0)
 }
 

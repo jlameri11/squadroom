@@ -85,3 +85,25 @@ export type DeskChannel = {
   last_message_body: string | null
   last_sender_name: string | null
 }
+
+/**
+ * `desk_kpis` (0550): the KPI row. Every figure comes with the same figure
+ * for the period before; a part the reader may not see is null (a dash), and
+ * a trend is drawn only when BOTH periods measured something.
+ */
+type Pair<T> = { this: T; last: T }
+export type DeskKpis =
+  | {
+      kind: 'club'
+      academy_id: string
+      players: { now: number; new_30d: number } | null
+      answered: Pair<{ answered: number; expected: number }> | null
+      fees: { this_cents: number; last_cents: number } | null
+      attendance: Pair<{ here: number; marked: number }> | null
+    }
+  | {
+      kind: 'league'
+      academy_id: string
+      results: Pair<{ in: number; total: number }> | null
+      entry_fees: { paid: number; total: number; owed_cents: number } | null
+    }

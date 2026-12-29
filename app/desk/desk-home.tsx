@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { askDesk } from '@/components/desk/desk-chrome'
-import type { DeskClub, DeskCompetition, DeskEvent } from '@/lib/desk/types'
+import type { DeskClub, DeskCompetition, DeskEvent, DeskKpis } from '@/lib/desk/types'
 import type { DeskKind } from '@/lib/desk/use-desk'
 import { eventName, nudgeable, useDeskData, type DeskData } from '@/lib/desk/use-desk-data'
 import { useReconcileOrg } from '@/lib/org'
@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/client'
 import { money } from '@/lib/money'
 import { count } from '@/lib/plural'
 import { gameDayShort, kickOff, placeDate } from '@/lib/time'
-import { Band, Box, Chats, DeskSkeleton, Do, Look, Need, NeedsBox, Ring, headline } from './desk-parts'
+import { Band, Box, Chats, DeskSkeleton, Do, Kpi, Look, Need, NeedsBox, Ring, headline, pct, points, type Trend } from './desk-parts'
 import { LeagueDesk } from './league-desk'
 import { FamilyDesk } from './family-desk'
 import { CoachDesk } from './coach-desk'
@@ -62,7 +62,9 @@ function ClubDesk({ data, club }: { data: DeskData; club: DeskClub }) {
   const needs = (waiting > 0 ? 1 : 0) + (owes ? 1 : 0) + nudges.length + (results ? 1 : 0)
   // A hat that is not shown the squads' calendar (a Treasurer, a Registrar) is not told "No sessions".
   const seesWeek = club.may.staff || club.may.coach || club.week.length > 0
-  const on = club.week.filter((e) => !e.called_off)
+  // The week is Monday to Sunday (`desk_club` hands over two days more, for the weekend's rain).
+  const sunday = addDays(club.monday, 6)
+  const on = club.week.filter((e) => !e.called_off && placeDate(e.starts_at, tz) <= sunday)
   const sessions = on.filter((e) => kindOf(e) === 'training').length
   const games = on.filter((e) => kindOf(e) === 'game').length
 
@@ -80,6 +82,8 @@ function ClubDesk({ data, club }: { data: DeskData; club: DeskClub }) {
       >
         {seesWeek && <WeekTiles club={club} />}
       </Band>
+
+      <ClubKpis club={club} kpis={data.kpis?.kind === 'club' ? data.kpis : null} />
 
       <div className="desk-panels">
         <NeedsBox empty={needs + rain.length === 0}>
@@ -133,6 +137,47 @@ function ClubDesk({ data, club }: { data: DeskData; club: DeskClub }) {
         {(club.may.staff || club.may.coach || club.competitions.length > 0) && <Scoreboard competitions={club.competitions} tz={tz} />}
         <Chats channels={data.chat?.channels} title="Club chat" />
       </div>
+    </div>
+  )
+}
+
+// -------------------------------------------------------------- the KPI row
+/**
+ * Four numbers against the period before (`desk_kpis`, 0550; the club design
+ * of 23 Dec). A number the reader may not see, or with nothing to measure, is
+ * a dash and its reason; a trend is drawn only when both periods measured
+ * something. Never an invented figure.
+ */
+function ClubKpis({ club, kpis }: { club: DeskClub; kpis: Extract<DeskKpis, { kind: 'club' }> | null }) {
+  const p = kpis?.players ?? null
+  const a = kpis?.answered ?? null
+  const f = kpis?.fees ?? null
+  const t = kpis?.attendance ?? null
+  const answered = a ? pct(a.this.answered, a.this.expected) : null
+  const attendance = t ? pct(t.this.here, t.this.marked) : null
+  const feeTrend = (): Trend | null => {
+    if (!f || f.last_cents <= 0) return null
+    const d = Math.round(((f.this_cents - f.last_cents) / f.last_cents) * 100)
+    return d === 0 ? { dir: 'flat', text: 'Level with last month' } : { dir: d > 0 ? 'up' : 'down', text: `${Math.abs(d)}% on last month` }
+  }
+  return (
+    <div className="desk-kpis" data-desk-kpis>
+      <Kpi id="players" label="Active players" value={p ? String(p.now) : null} trend={p && p.new_30d > 0 ? { dir: 'up', text: `${p.new_30d} this month` } : null} note={!kpis ? null : !p ? 'For the Registrar to see' : 'In a squad now'} />
+      <Kpi
+        id="answered"
+        label="Answered this week"
+        value={answered == null ? null : `${answered}%`}
+        trend={a && answered != null ? points(answered, pct(a.last.answered, a.last.expected), 'last week') : null}
+        note={!kpis ? null : !club.may.coach || !a ? 'For the coaches to see' : answered == null ? 'Nothing to answer this week' : `${a.this.answered} of ${a.this.expected} answers`}
+      />
+      <Kpi id="fees" label="Fees collected" value={f ? money(f.this_cents) : null} trend={feeTrend()} note={!kpis ? null : !f ? 'For the Treasurer to see' : 'This month so far'} />
+      <Kpi
+        id="attendance"
+        label="Training attendance"
+        value={attendance == null ? null : `${attendance}%`}
+        trend={t && attendance != null ? points(attendance, pct(t.last.here, t.last.marked), 'last week') : null}
+        note={!kpis ? null : !club.may.coach || !t ? 'For the coaches to see' : attendance == null ? 'No session marked this week' : `${t.this.here} of ${t.this.marked} marked here`}
+      />
     </div>
   )
 }
@@ -192,7 +237,7 @@ function WeekTiles({ club }: { club: DeskClub }) {
 // --------------------------------------------------------------- club health
 /** Four rings. A ring with nothing to measure is a dash and a few words — never a made-up number. */
 function Health({ club }: { club: DeskClub }) {
-  const pct = (a: number, b: number) => Math.round((a / b) * 100)
+  const pct = (x: number, y: number) => Math.round((x / y) * 100)
   // Answered this week: every child expected at every game and session Monday to Sunday.
   const sunday = addDays(club.monday, 6)
   const asked = club.week.filter((e) => !e.called_off && e.expected != null && e.expected > 0 && placeDate(e.starts_at, club.timezone) <= sunday)
