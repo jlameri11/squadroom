@@ -19,6 +19,7 @@ import { Register } from './register'
 import { Result } from './result'
 import { Lineup } from './lineup'
 import { BoardEntry } from './board-entry'
+import { LineupNote, PlannerEntry } from './planner-entry'
 import { GameHero } from './game-hero'
 import { EditOccurrence } from './edit-occurrence'
 import { FullLadder, MiniLadder, TeamForm } from './game-panels'
@@ -422,6 +423,10 @@ export function EventDetail({
       {isCoach && !cancelled && event.team_id && (event.type === 'match' || event.type === 'tournament') && (
         <BoardEntry eventId={event.id} teamId={event.team_id} orgId={event.academy_id} />
       )}
+      {/* hiro 27: the private line-up planner, for the squad's coach — nothing unless the club added it. */}
+      {isCoach && !cancelled && event.team_id && (event.type === 'match' || event.type === 'tournament') && (
+        <PlannerEntry eventId={event.id} teamId={event.team_id} orgId={event.academy_id} />
+      )}
 
       {/* Equal widths on one line; two lines when larger text no longer fits them (X-10). */}
       <div className="mt-3 flex flex-wrap gap-1.5 rounded-xl p-1" style={{ background: 'var(--surface-2)' }} role="tablist" aria-label="This game">
@@ -467,6 +472,8 @@ export function EventDetail({
           {/* Who is playing, then what happened: the order of a match day.
               Renders nothing for a family until the coach publishes. */}
           {!cancelled && <Lineup eventId={event.id} canSee={isCoach} />}
+          {/* hiro 27: what the coach chose to tell this family, privately. */}
+          {!cancelled && !isCoach && event.team_id && <LineupNote eventId={event.id} teamId={event.team_id} orgId={event.academy_id} />}
           {/* X-01: the game as it happens — the coach taps, the chat and the timeline follow. */}
           {!cancelled && <LiveScore eventId={event.id} />}
           {result}
