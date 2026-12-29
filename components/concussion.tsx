@@ -18,6 +18,9 @@ export type Concussion = {
 const BUCKET = 'medical-clearances'
 const day = (iso: string) => new Date(iso + (iso.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
 
+/** Today on this phone, not in UTC: before 11 am in Sydney the UTC day is still yesterday (0609). */
+const localDay = () => new Intl.DateTimeFormat('en-CA').format(new Date())
+
 /**
  * W-02: a concussion, from either side of the roster.
  *
@@ -31,7 +34,7 @@ export function ConcussionPanel({ playerId, academyId, role, compact = false }: 
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [recording, setRecording] = useState(false)
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(localDay)
   const [note, setNote] = useState('')
   const [uploading, setUploading] = useState<string | null>(null)
 
@@ -126,7 +129,7 @@ export function ConcussionPanel({ playerId, academyId, role, compact = false }: 
         <div className="grid gap-2 rounded-lg p-2.5 text-xs" style={{ background: 'var(--surface-2)' }}>
           <label>
             <span className="text-ink-2">When</span>
-            <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} className="mt-0.5 w-full rounded-lg border px-2 py-1.5 text-sm" style={{ borderColor: 'var(--line)' }} />
+            <input type="date" value={date} max={localDay()} onChange={(e) => setDate(e.target.value)} className="mt-0.5 w-full rounded-lg border px-2 py-1.5 text-sm" style={{ borderColor: 'var(--line)' }} />
           </label>
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="What happened (optional)" className="w-full rounded-lg border px-2 py-1.5 text-sm" style={{ borderColor: 'var(--line)' }} />
           <div className="flex gap-2">

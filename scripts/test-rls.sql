@@ -10629,6 +10629,18 @@ begin
     insert into rls_results values (6072,'never touched by an unlink: a membership held in its own right, a place the club gave, every row made before 0607, and a person the club removed; no browser can clear the marker (0607)', r6072);
   end;
 
+  -- 0609. A knock today is today where the club is (not the database's UTC day).
+  insert into rls_results values (6090,'record_concussion measures "not after today" by the club''s own day, so a knock on a Sydney morning can be recorded that morning (0609)',
+    case when pg_get_functiondef('public.record_concussion(uuid,date,text)'::regprocedure) ilike '%at time zone%a.timezone%'
+          and pg_get_functiondef('public.record_concussion(uuid,date,text)'::regprocedure) not ilike '%p_occurred_on > current_date%'
+         then 'PASS' else 'FAIL (still the database''s day)' end);
+
+  -- 0610. A move counts the parents who joined, not the change in the total.
+  insert into rls_results values (6100,'move_players counts the squad memberships that are new after a move, so a parent who leaves the old squad and joins the new one is still counted as joined (0610)',
+    case when pg_get_functiondef('public.move_players(uuid,jsonb)'::regprocedure) ilike '%<> all (v_before)%'
+          and not has_function_privilege('anon', 'public.move_players(uuid,jsonb)', 'execute')
+         then 'PASS' else 'FAIL' end);
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;

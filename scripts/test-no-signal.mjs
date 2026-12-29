@@ -46,9 +46,12 @@ const TAG = 'TEST:: nosignal'
 const coach = await signInBoth(admin, 'p61400000002@squadroom.invalid')
 const parent = await signInBoth(admin, 'p61400000011@squadroom.invalid')
 if (!coach || !parent) { console.log("  could not sign in — the project's auth rate limit, not a failure"); process.exit(2) }
-const { data: cl } = await admin.from('staff_clearances').select('id').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
-const addedClearance = !cl
-if (addedClearance) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
+const { data: cl } = await admin.from('staff_clearances').select('id, number').eq('academy_id', DEMO_ACADEMY).eq('profile_id', MARCUS).maybeSingle()
+// A run cut off before its tidy-up (the database went away, 30 Dec 2026) leaves this suite's own
+// row behind; it is recognised by its number and removed at the end like one added now.
+const ownLeftover = cl?.number === 'WWC0000001E'
+const addedClearance = !cl || ownLeftover
+if (addedClearance && !ownLeftover) await admin.from('staff_clearances').insert({ academy_id: DEMO_ACADEMY, profile_id: MARCUS, kind: 'wwcc', number: 'WWC0000001E', outcome: 'cleared', expires_on: new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10), verified_by: OWNER })
 
 const tidy = async () => {
   const { data: evs } = await admin.from('events').select('id').like('title', `${TAG}%`)
