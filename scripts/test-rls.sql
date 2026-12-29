@@ -9792,6 +9792,335 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
   end;
 
+  -- hiro item 3 (0346): the founder's first team and its link. Everything here is rolled back.
+  declare
+    r3460 text; r3461 text;
+    s_club uuid; s_a jsonb; s_b jsonb; s_refused integer := 0; s_n integer; s_league uuid;
+  begin
+    begin
+      select count(*) into s_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public' and p.proname in ('start_first_team', 'start_timing') and has_function_privilege('anon', p.oid, 'execute');
+      -- 3460: only the founding owner. A parent of the club, and another club's person, are refused.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.start_first_team(ACAD_A, 'RLS First', 'U9'); exception when insufficient_privilege then s_refused := s_refused + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.start_first_team(ACAD_A, 'RLS First', 'U9'); exception when insufficient_privilege then s_refused := s_refused + 1; end;
+      s_refused := s_refused + (public.start_timing(ACAD_A) is null)::int;
+      execute 'reset role';
+      r3460 := case when s_refused = 3 and s_n = 0 then 'PASS' else 'FAIL (refusals '||s_refused||' of 3; open to a stranger '||s_n||')' end;
+
+      -- 3461: a brand-new club's founder — on a password alone, before two-step — makes ONE team and its link; again is the same team.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      s_club := public.create_academy('RLS Probe Start FC', 'club');
+      s_a := public.start_first_team(s_club, 'RLS First', 'U9');
+      s_b := public.start_first_team(s_club, 'RLS Second', 'U10');
+      s_league := public.create_academy('RLS Probe Start League', 'league');
+      begin perform public.start_first_team(s_league, 'RLS Nope', 'U9'); s_refused := 99; exception when others then null; end;
+      execute 'reset role';
+      r3461 := case when (s_a->>'made')::boolean and s_a->>'token' is not null and char_length(s_a->>'code') = 6
+                         and s_b->>'team_id' = s_a->>'team_id' and not (s_b->>'made')::boolean and s_b->>'token' = s_a->>'token'
+                         and (select count(*) from public.teams where academy_id = s_club) = 1
+                         and (select first_link_at is not null from public.academies where id = s_club)
+                         and (select count(*) from public.teams where academy_id = s_league) = 0 and s_refused = 3 then 'PASS'
+                    else 'FAIL (first '||left(coalesce(s_a::text,'null'), 120)||'; again '||left(coalesce(s_b::text,'null'), 120)||'; refused '||s_refused||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3461 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r3460 := coalesce(r3460, 'FAIL (not reached)'); r3461 := coalesce(r3461, 'FAIL (not reached)');
+    insert into rls_results values (3460,'the first-team step answers only the club''s founding owner; a parent, another club and a stranger are refused (0346)', r3460);
+    insert into rls_results values (3461,'a new club''s founder makes one team and its join link in one call before two-step; again returns the same team and link; a league makes none (0346)', r3461);
+  end;
+
+  -- hiro item 5 (0352): which clubs opened a notice, and the nudge. Everything here is rolled back.
+  declare
+    r3520 text; r3521 text; r3522 text;
+    n_comp uuid; n_chan uuid; n_msg uuid; n_a jsonb; n_b jsonb; n_c jsonb; n_d jsonb; n_ok boolean; n_n integer; n_heads integer; n_q integer; n_refused integer := 0; n_closed integer := 0; n_body text;
+  begin
+    begin
+      select count(*) into n_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public' and p.proname in ('notice_clubs_seen', 'nudge_notice_clubs') and has_function_privilege('anon', p.oid, 'execute');
+      insert into public.competitions (organiser_id, name, type, season, status, mode, visibility, created_by)
+      values (ACAD_A, 'RLS Probe Nudge Cup', 'season', '2099', 'active', 'managed', 'participants', COACH) returning id into n_comp;
+      insert into public.competition_clubs (competition_id, academy_id, status) values (n_comp, ACAD_B, 'active');
+      select id into n_chan from public.channels where competition_id = n_comp and type = 'notices';
+      insert into public.messages (academy_id, channel_id, sender_id, body, audience)
+      values (ACAD_A, n_chan, COACH, 'RLS probe: grounds closed, SECRET-WORDS', 'club_staff') returning id into n_msg;
+      update public.messages set created_at = now() - interval '5 minutes' where id = n_msg;
+      delete from public.notice_reads where channel_id = n_chan;
+
+      -- 3520: closed table; nothing without the switch; nothing for anybody but the league.
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'notice_nudge';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      n_ok := public.notice_clubs_seen(n_chan, array[n_msg]) = '[]'::jsonb;
+      begin perform public.nudge_notice_clubs(n_msg); exception when insufficient_privilege then n_refused := n_refused + 1; end;
+      begin perform 1 from public.notice_nudges limit 1; exception when insufficient_privilege then n_closed := n_closed + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'notice_nudge') on conflict do nothing;
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      n_ok := n_ok and public.notice_clubs_seen(n_chan, array[n_msg]) = '[]'::jsonb;
+      begin perform public.nudge_notice_clubs(n_msg); exception when insufficient_privilege then n_refused := n_refused + 1; end;
+      execute 'reset role';
+      r3520 := case when n_ok and n_refused = 2 and n_closed = 1 and n_n = 0 then 'PASS'
+                    else 'FAIL (empty for the wrong people '||coalesce(n_ok::text,'null')||'; refusals '||n_refused||' of 2; table closed '||n_closed||'; anon '||n_n||')' end;
+
+      -- 3521: the league sees 0 of 1 clubs and the club's NAME; one tap nudges that club's heads once, in words that are not the notice's.
+      select count(*) into n_heads from public.academy_members where academy_id = ACAD_B and status = 'active' and role in ('owner', 'admin');
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      n_a := public.notice_clubs_seen(n_chan, array[n_msg]) -> 0;
+      n_b := public.nudge_notice_clubs(n_msg);
+      n_c := public.nudge_notice_clubs(n_msg);
+      execute 'reset role';
+      select count(*), string_agg(q.title || ' ' || coalesce(q.body, ''), ' | ') into n_q, n_body from public.notification_queue q
+       where q.payload->>'notice_message_id' = n_msg::text and q.kind = 'announcement_repeat' and q.academy_id = ACAD_B;
+      r3521 := case when (n_a->>'seen')::int = 0 and (n_a->>'total')::int = 1 and n_a->'waiting'->>0 = (select name from public.academies where id = ACAD_B)
+                         and n_a::text !~* 'profile|@' and (n_b->>'clubs')::int = 1 and (n_b->>'people')::int = n_heads and n_heads >= 1
+                         and (n_c->>'clubs')::int = 0 and (n_c->>'already_today')::int = 1 and n_q = n_heads
+                         and n_body not like '%SECRET-WORDS%' then 'PASS'
+                    else 'FAIL (seen '||left(coalesce(n_a::text,'null'), 160)||'; nudge '||coalesce(n_b::text,'null')||'; again '||coalesce(n_c::text,'null')||'; queued '||coalesce(n_q::text,'null')||' for '||n_heads||' heads: '||left(coalesce(n_body,'null'), 120)||')' end;
+
+      -- 3522: once somebody who runs that club has read the channel, the club has opened it and is not nudged.
+      delete from public.notice_nudges where message_id = n_msg;
+      insert into public.notice_reads (channel_id, profile_id, last_read_at)
+      select n_chan, am.profile_id, now() from public.academy_members am
+       where am.academy_id = ACAD_B and am.status = 'active' and am.role in ('owner', 'admin', 'coach') limit 1;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      n_a := public.notice_clubs_seen(n_chan, array[n_msg]) -> 0;
+      n_d := public.nudge_notice_clubs(n_msg);
+      execute 'reset role';
+      r3522 := case when (n_a->>'seen')::int = 1 and jsonb_array_length(n_a->'waiting') = 0 and (n_d->>'clubs')::int = 0 and (n_d->>'people')::int = 0 then 'PASS'
+                    else 'FAIL ('||left(coalesce(n_a::text,'null'), 160)||'; nudge '||coalesce(n_d::text,'null')||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3522 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r3520 := coalesce(r3520, 'FAIL (not reached)'); r3521 := coalesce(r3521, 'FAIL (not reached)'); r3522 := coalesce(r3522, 'FAIL (not reached)');
+    insert into rls_results values (3520,'the notice-nudge log is closed to every browser; without the switch, and to anybody but the league, no club is listed and nobody is nudged (0352)', r3520);
+    insert into rls_results values (3521,'the league sees how many entered clubs opened a notice and which have not, by club and never by person; one tap nudges that club''s heads once a day, without the notice''s words (0352)', r3521);
+    insert into rls_results values (3522,'a club whose staff have read the channel has opened the notice and is never nudged (0352)', r3522);
+  end;
+
+  -- hiro item 6 (0355): one member record on every path. Everything here is rolled back.
+  declare
+    r3550 text; r3551 text; r3552 text;
+    U8T constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    m_kid uuid; m_kid2 uuid; m_j jsonb; m_j2 jsonb; m_ok boolean; m_n integer; m_refused integer := 0; m_closed integer := 0; m_chat integer; m_gaps jsonb;
+  begin
+    begin
+      select count(*) into m_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public' and p.proname in ('import_guardians', 'member_record_gaps') and has_function_privilege('anon', p.oid, 'execute');
+      -- 3550: a parent linked to a child on a squad, whatever wrote the link, is a member, in the squad and in its chat.
+      delete from public.team_members where profile_id = OUTSIDER and academy_id = ACAD_A;
+      delete from public.academy_members where profile_id = OUTSIDER and academy_id = ACAD_A;
+      insert into public.players (academy_id, team_id, full_name, dob) values (ACAD_A, null, 'Rls Probe Record', current_date - interval '9 years') returning id into m_kid;
+      insert into public.player_guardians (academy_id, player_id, profile_id, relationship) values (ACAD_A, m_kid, OUTSIDER, 'parent');
+      m_ok := exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER and status = 'active' and role = 'parent')
+              and not exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER);
+      update public.players set team_id = U8T where id = m_kid;            -- the squad comes second (an accepted offer)
+      select count(*) into m_chat from public.channel_members cm join public.channels c on c.id = cm.channel_id
+       where c.team_id = U8T and cm.profile_id = OUTSIDER;
+      r3550 := case when m_ok and exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER and role = 'parent') and m_chat >= 1 then 'PASS'
+                    else 'FAIL (member before the squad '||coalesce(m_ok::text,'null')||'; in the squad '||exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER)::text||'; chats '||m_chat||')' end;
+
+      -- 3551: a person the club REMOVED is not put back; an adult who becomes a member later is caught then.
+      delete from public.team_members where profile_id = OUTSIDER and academy_id = ACAD_A;
+      update public.academy_members set status = 'removed' where academy_id = ACAD_A and profile_id = OUTSIDER;
+      update public.players set team_id = null where id = m_kid;
+      update public.players set team_id = U8T where id = m_kid;
+      m_ok := not exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER)
+              and (select status = 'removed' from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER);
+      update public.academy_members set status = 'active' where academy_id = ACAD_A and profile_id = OUTSIDER;
+      r3551 := case when m_ok and exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER) then 'PASS'
+                    else 'FAIL (left alone while removed '||coalesce(m_ok::text,'null')||'; caught on becoming a member '||exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER)::text||')' end;
+
+      -- 3552: parents from a file. Closed table; a parent cannot import; an unproved address waits and is linked the moment an account proves it; a mobile links nobody.
+      insert into public.players (academy_id, team_id, full_name, dob) values (ACAD_A, U8T, 'Rls Probe Filed', current_date - interval '8 years') returning id into m_kid2;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      begin perform public.import_guardians(ACAD_A, '[]'::jsonb); exception when insufficient_privilege then m_refused := m_refused + 1; end;
+      m_refused := m_refused + (public.member_record_gaps(ACAD_A) is null)::int;
+      begin perform 1 from public.family_invites limit 1; exception when insufficient_privilege then m_closed := m_closed + 1; end;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      m_j := public.import_guardians(ACAD_A, jsonb_build_array(
+        jsonb_build_object('full_name', 'Rls Probe Filed', 'dob', (current_date - interval '8 years')::date, 'guardian_email', 'Rls.Probe.Parent@Example.org', 'guardian_name', 'Rls Parent', 'guardian_phone', '0400 000 000'),
+        jsonb_build_object('full_name', 'Rls Probe Nobody', 'dob', '2016-01-01', 'guardian_email', 'x@example.org'),
+        jsonb_build_object('full_name', 'Rls Probe Filed', 'dob', (current_date - interval '8 years')::date, 'guardian_email', 'not an address')));
+      m_gaps := public.member_record_gaps(ACAD_A);
+      execute 'reset role';
+      m_ok := (m_j->>'waiting')::int = 1 and (m_j->>'linked')::int = 0 and jsonb_array_length(m_j->'skipped') = 2
+              and not exists (select 1 from public.player_guardians where player_id = m_kid2)
+              and (m_gaps->>'waiting')::int >= 1
+              and exists (select 1 from jsonb_array_elements(m_gaps->'gaps') g where g->>'player_id' = m_kid2::text and g->'missing' ? 'no_family');
+      -- Another person (not in this club) proves the address (a verified contact address): the waiting line becomes a family link, a membership and a squad place.
+      delete from public.team_members where profile_id = OUTSIDER and academy_id = ACAD_A;
+      delete from public.academy_members where profile_id = OUTSIDER and academy_id = ACAD_A;
+      delete from public.account_emails where profile_id = OUTSIDER;
+      insert into public.account_emails (profile_id, email, verified_at) values (OUTSIDER, 'rls.probe.parent@example.org', now());
+      r3552 := case when m_ok and m_refused = 2 and m_closed = 1 and m_n = 0
+                         and exists (select 1 from public.player_guardians where player_id = m_kid2 and profile_id = OUTSIDER)
+                         and exists (select 1 from public.academy_members where academy_id = ACAD_A and profile_id = OUTSIDER and status = 'active')
+                         and exists (select 1 from public.team_members where team_id = U8T and profile_id = OUTSIDER)
+                         and (select linked_profile = OUTSIDER from public.family_invites where player_id = m_kid2) then 'PASS'
+                    else 'FAIL (the file '||left(coalesce(m_j::text,'null'), 200)||'; before proving '||coalesce(m_ok::text,'null')||'; refusals '||m_refused||' of 2; closed '||m_closed||'; anon '||m_n
+                         ||'; linked '||exists (select 1 from public.player_guardians where player_id = m_kid2 and profile_id = OUTSIDER)::text||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3552 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r3550 := coalesce(r3550, 'FAIL (not reached)'); r3551 := coalesce(r3551, 'FAIL (not reached)'); r3552 := coalesce(r3552, 'FAIL (not reached)');
+    insert into rls_results values (3550,'a parent linked to a child becomes a member of the club, and when the child is put on a squad is in the squad and its chat — whatever path wrote the rows (0355)', r3550);
+    insert into rls_results values (3551,'a person the club removed is never put back by a squad change; an adult who becomes a member later joins their child''s squad then (0355)', r3551);
+    insert into rls_results values (3552,'parents from a club''s file: only owners, admins and the Registrar; the table is closed; an address nobody has proved waits and links nobody, and is linked the moment an account proves it (0355)', r3552);
+  end;
+
+  -- hiro item 7 (0358): the member profile. Everything here is rolled back.
+  declare
+    r3580 text; r3581 text; r3582 text;
+    LEO constant uuid := '00000000-0000-0000-0000-0000000e0001';
+    U8T constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    p_other uuid; p_j jsonb; p_f jsonb; p_ok boolean; p_n integer; p_refused integer := 0; p_closed integer := 0;
+  begin
+    begin
+      select count(*) into p_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public' and p.proname in ('player_profile', 'set_player_profile', 'set_player_injury', 'squad_profiles') and has_function_privilege('anon', p.oid, 'execute');
+      select id into p_other from public.players where team_id = U8T and id <> LEO order by full_name limit 1;
+      -- 3580: nothing without the switch; the table is closed; another club gets nothing and changes nothing.
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'player_profile';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      p_ok := public.player_profile(LEO) is null and public.squad_profiles(U8T) is null;
+      begin perform public.set_player_profile(LEO, '{"position":"forward"}'); exception when insufficient_privilege then p_refused := p_refused + 1; end;
+      begin perform 1 from public.player_profiles limit 1; exception when insufficient_privilege then p_closed := p_closed + 1; end;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'player_profile') on conflict do nothing;
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      p_ok := p_ok and public.player_profile(LEO) is null and public.squad_profiles(U8T) is null;
+      begin perform public.set_player_injury(LEO, true, 'x'); exception when insufficient_privilege then p_refused := p_refused + 1; end;
+      execute 'reset role';
+      r3580 := case when p_ok and p_refused = 2 and p_closed = 1 and p_n = 0 then 'PASS'
+                    else 'FAIL (nothing '||coalesce(p_ok::text,'null')||'; refusals '||p_refused||' of 2; closed '||p_closed||'; anon '||p_n||')' end;
+
+      -- 3581: the coach sets position, the armband and a status; one captain a squad; a nonsense value is refused.
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      perform public.set_player_profile(p_other, '{"captaincy":"captain"}');
+      p_j := public.set_player_profile(LEO, '{"position":"midfielder","captaincy":"captain","development_status":"confident"}');
+      begin perform public.set_player_profile(LEO, '{"position":"sweeper"}'); p_refused := 99; exception when others then null; end;
+      execute 'reset role';
+      r3581 := case when p_j->>'position' = 'midfielder' and p_j->>'captaincy' = 'captain' and p_j->>'development_status' = 'confident' and (p_j->>'can_edit')::boolean
+                         and (select captaincy is null from public.player_profiles where player_id = p_other)
+                         and jsonb_typeof(p_j->'seasons') = 'array' and p_j ? 'attendance' and p_refused = 2 then 'PASS'
+                    else 'FAIL ('||left(coalesce(p_j::text,'null'), 260)||'; refused '||p_refused||')' end;
+
+      -- 3582: the family reads the profile WITHOUT the coach's status, cannot change the coach's part, and may say injured — which the coach then sees.
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      p_f := public.player_profile(LEO);
+      begin perform public.set_player_profile(LEO, '{"captaincy":null}'); exception when insufficient_privilege then p_refused := p_refused + 1; end;
+      p_ok := public.squad_profiles(U8T) is null;
+      perform public.set_player_injury(LEO, true, 'RLS probe ankle', current_date + 14);
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      p_j := public.player_profile(LEO);
+      execute 'reset role';
+      r3582 := case when p_f is not null and not (p_f ? 'development_status') and p_f::text not like '%confident%' and not (p_f->>'can_edit')::boolean
+                         and p_f->>'captaincy' = 'captain' and p_refused = 3 and p_ok
+                         and p_j->'injured'->>'note' = 'RLS probe ankle' and p_j->'injured'->>'back_about' = (current_date + 14)::text
+                         and (select count(*) from public.notification_queue where created_at > now() - interval '1 minute' and (title || coalesce(body, '')) like '%ankle%') = 0 then 'PASS'
+                    else 'FAIL (the family '||left(coalesce(p_f::text,'null'), 200)||'; refused '||p_refused||'; the coach '||left(coalesce((p_j->'injured')::text,'null'), 120)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3582 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r3580 := coalesce(r3580, 'FAIL (not reached)'); r3581 := coalesce(r3581, 'FAIL (not reached)'); r3582 := coalesce(r3582, 'FAIL (not reached)');
+    insert into rls_results values (3580,'a player''s profile is closed to every browser, answers nothing without its switch, and nothing to another club or a stranger (0358)', r3580);
+    insert into rls_results values (3581,'the coach sets position, the armband and a development status; one captain a squad; a value outside the choices is refused (0358)', r3581);
+    insert into rls_results values (3582,'a family reads its child''s profile without the coach''s development status, cannot change the coach''s part, and may mark the child injured — informational, seen by the coach, with nobody notified (0358)', r3582);
+  end;
+
+  -- hiro item 14 (0379): every roster of the club in one place. Everything here is rolled back.
+  declare
+    r3790 text; r3791 text;
+    U8T constant uuid := '00000000-0000-0000-0000-0000000d0008';
+    o_ev uuid; o_job uuid; o_j jsonb; o_row jsonb; o_ok boolean; o_n integer; o_name text;
+  begin
+    begin
+      select count(*) into o_n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public' and p.proname = 'club_rosters' and has_function_privilege('anon', p.oid, 'execute');
+      -- 3790: nothing without the switch; nothing for a parent or another club.
+      delete from public.academy_extras where academy_id = ACAD_A and feature = 'rosters';
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      o_ok := public.club_rosters(ACAD_A) is null;
+      execute 'reset role';
+      insert into public.academy_extras (academy_id, feature) values (ACAD_A, 'rosters') on conflict do nothing;
+      perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      o_ok := o_ok and public.club_rosters(ACAD_A) is null;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      o_ok := o_ok and public.club_rosters(ACAD_A) is null;
+      execute 'reset role';
+      r3790 := case when o_ok and o_n = 0 then 'PASS' else 'FAIL (nothing for the wrong people '||coalesce(o_ok::text,'null')||'; anon '||o_n||')' end;
+
+      -- 3791: a job on a coming game with one of two spots taken is there by day, with who is on it, and in the year's tally.
+      insert into public.events (academy_id, team_id, type, title, starts_at, created_by)
+      values (ACAD_A, U8T, 'match', 'RLS probe roster game', now() + interval '6 days', COACH) returning id into o_ev;
+      insert into public.event_jobs (academy_id, event_id, title, spots, created_by) values (ACAD_A, o_ev, 'RLS probe canteen', 2, COACH) returning id into o_job;
+      insert into public.event_job_helpers (job_id, academy_id, profile_id) values (o_job, ACAD_A, PARENT);
+      select full_name into o_name from public.profiles where id = PARENT;
+      perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+      execute 'set local role authenticated';
+      o_j := public.club_rosters(ACAD_A);
+      execute 'reset role';
+      select e into o_row from jsonb_array_elements(o_j->'events') e where e->>'event_id' = o_ev::text;
+      r3791 := case when o_row is not null and o_row->'jobs'->0->>'title' = 'RLS probe canteen' and (o_row->'jobs'->0->>'spots')::int = 2
+                         and o_row->'jobs'->0->'helpers'->>0 = o_name
+                         and exists (select 1 from jsonb_array_elements(o_j->'helpers') h where h->>'name' = o_name and (h->>'coming')::int >= 1)
+                         and (o_j->>'families_yet_to_help')::int >= 0 and jsonb_typeof(o_j->'teams') = 'array' then 'PASS'
+                    else 'FAIL ('||left(coalesce(o_row::text,'null'), 260)||')' end;
+      raise exception 'rolled back on purpose' using errcode = 'P0001';
+    exception when others then
+      if sqlerrm <> 'rolled back on purpose' then
+        r3791 := 'FAIL (stopped: '||sqlerrm||')';
+      end if;
+    end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    r3790 := coalesce(r3790, 'FAIL (not reached)'); r3791 := coalesce(r3791, 'FAIL (not reached)');
+    insert into rls_results values (3790,'the club-wide rosters answer nothing without the rosters switch, and never to a parent, another club or a stranger (0379)', r3790);
+    insert into rls_results values (3791,'the people who run the club see every job by day with who is on it, and who has done what this year (0379)', r3791);
+  end;
+
   if v_lent_spl then
     delete from public.academy_members where academy_id = '00000000-0000-0000-0000-0000000a0003' and profile_id = COACH;
   end if;
