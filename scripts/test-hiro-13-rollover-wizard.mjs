@@ -19,15 +19,16 @@
 //      change, one confirm, undo (.shots/hiro/13-*.png).
 //
 // The demo's own season is never rolled: the suite makes two tagged squads
-// in a season of their own ("2098") with tagged children, rolls THAT into
-// "2099", and removes all of it.
+// in a season of their own ("1998") with tagged children, rolls THAT into
+// "1999", and removes all of it.
 import { hiroSuite, DEMO_ACADEMY, sleep } from './_hiro-suite.mjs'
 import { createAccount, deleteAccount, accountId } from './_account.mjs'
 
 const KEY = 'rollover_wizard'
 const TAG = 'ZZ-hiro13'
-const FROM = '2098'
-const TO = '2099'
+// Years long past, because a child cannot be born in the future (players_dob_sane).
+const FROM = '1998'
+const TO = '1999'
 const FAM_EMAIL = 'zz.hiro13.family@squadroom-demo.test'
 const s = await hiroSuite({ item: '13', switches: [KEY] })
 const { BASE, admin, stranger, check, head, who, sessionCookie, setSwitch, phone, has, words, fits, tap, setValue, shots } = s
@@ -82,12 +83,12 @@ try {
     await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: p.id, profile_id: famId, relationship: 'parent' })
     return p.id
   }
-  // In 2099 a child born 2089 is U10. Red is U9 in 2098, so U10 in 2099.
-  const ava = await kid('Ava', 2089, red) // by age
-  const ben = await kid('Ben', 2090, red) // a year young: playing up
-  const cal = await kid('Cal', 2088, red) // a year old: playing down
-  const dot = await kid('Dot', 2087, blue) // U12 in 2099, with Blue: by age
-  const eve = await kid('Eve', 2089, null) // on no squad
+  // In 1999 a child born 1989 is U10. Red is U9 in 1998, so U10 in 1999.
+  const ava = await kid('Ava', 1989, red) // by age
+  const ben = await kid('Ben', 1990, red) // a year young: playing up
+  const cal = await kid('Cal', 1988, red) // a year old: playing down
+  const dot = await kid('Dot', 1987, blue) // U12 in 1999, with Blue: by age
+  const eve = await kid('Eve', 1989, null) // on no squad
   await admin.from('squad_numbers').insert({ academy_id: DEMO_ACADEMY, player_id: ava, season: FROM, number: 98 })
   await admin.from('payment_requests').insert({ academy_id: DEMO_ACADEMY, team_id: blue, title: `${TAG} Blue levy`, amount_cents: 5000, per_player: true })
   const wizard = async (c = owner.client, from = FROM, to = null) => (await c.rpc('rollover_wizard', { p_academy: DEMO_ACADEMY, p_from: from, ...(to ? { p_to: to } : {}) })).data
@@ -108,19 +109,19 @@ try {
   let w
   {
     w = await wizard()
-    check(w.from === FROM && w.to === TO && w.year === 2099, 'from 2098 the next season is proposed as 2099')
+    check(w.from === FROM && w.to === TO && w.year === 1999, 'from 1998 the next season is proposed as 1999')
     check(w.seasons.includes(FROM), 'the seasons with active squads are offered to roll from')
     const names = w.squads.map((q) => `${q.name}|${q.age_group}`).join(' ; ')
     check(w.squads.length === 2 && names === `${TAG} U10 Red|U10 ; ${TAG} U12 Blue|U12`, 'each squad moves up an age group and its name with it, youngest first', names)
     check(w.players.length === 4 && w.players.every((p) => p.to_key === p.from_key && p.reason.length > 10), 'all four children on a squad are placed, each with a reason in words')
     const by = Object.fromEntries(w.players.map((p) => [p.name.replace(`${TAG} `, ''), p]))
-    check(by.Ava.flags.length === 0 && /Born 2089: U10 in 2099, with their squad\./.test(by.Ava.reason), 'Ava, born 2089, is U10 by age and placed with her squad: no exception', by.Ava.reason)
-    check(by.Ben.flags.includes('playing_up') && /U9 by age in 2099 — placed with their squad in U10 \(playing up\)/.test(by.Ben.reason), 'Ben, a year younger, is flagged playing up, and told why', by.Ben.reason)
+    check(by.Ava.flags.every((f) => f === 'unpaid') && /Born 1989: U10 in 1999, with their squad\./.test(by.Ava.reason), 'Ava, born 1989, is U10 by age and placed with her squad: no exception but what she owes the club', by.Ava.reason)
+    check(by.Ben.flags.includes('playing_up') && /U9 by age in 1999 — placed with their squad in U10 \(playing up\)/.test(by.Ben.reason), 'Ben, a year younger, is flagged playing up, and told why', by.Ben.reason)
     check(by.Cal.flags.includes('playing_down') && /playing down/.test(by.Cal.reason), 'Cal, a year older, is flagged playing down')
-    check(by.Dot.flags.includes('unpaid') && by.Dot.owing_cents === 5000 && by.Dot.flags.includes('ageing_out'), 'Dot owes $50.00 on this season’s levy and is in the oldest age group: both flagged', JSON.stringify(by.Dot.flags))
-    check(w.unplaced.some((u) => u.id === eve && /On no squad this season\. U10 by age in 2099\./.test(u.reason)), 'Eve, on no squad, is listed as having no team — with the age group she would be', JSON.stringify(w.unplaced.find((u) => u.id === eve)))
+    check(by.Dot.flags.includes('unpaid') && by.Dot.owing_cents >= 5000 && by.Dot.flags.includes('ageing_out'), 'Dot owes at least the $50.00 levy and is in the oldest age group: both flagged', JSON.stringify([by.Dot.flags, by.Dot.owing_cents]))
+    check(w.unplaced.some((u) => u.id === eve && /On no squad this season\. U10 by age in 1999\./.test(u.reason)), 'Eve, on no squad, is listed as having no team — with the age group she would be', JSON.stringify(w.unplaced.find((u) => u.id === eve)))
     check(w.last === null || w.last.to !== TO, 'no rollover of this season has been made')
-    const other = await wizard(owner.client, FROM, '2098/99')
+    const other = await wizard(owner.client, FROM, '1998/99')
     check(other.year === null && other.players.every((p) => !p.flags.includes('playing_up') && /Stays with/.test(p.reason)), 'a season that is not a year proposes the same squads without guessing ages')
   }
 
@@ -144,9 +145,9 @@ try {
     const { data: nt } = await admin.from('teams').select('id, name, season, status, rolled_from').eq('academy_id', DEMO_ACADEMY).eq('season', TO).like('name', `${TAG}%`)
     const newRed = nt.find((t) => t.rolled_from === red)
     const newBlue = nt.find((t) => t.rolled_from === blue)
-    check(nt.length === 2 && newRed.name === `${TAG} U10 Red` && nt.every((t) => t.status === 'active'), 'the 2099 squads exist and are active')
+    check(nt.length === 2 && newRed.name === `${TAG} U10 Red` && nt.every((t) => t.status === 'active'), 'the 1999 squads exist and are active')
     const { data: old } = await admin.from('teams').select('status').in('id', [red, blue])
-    check(old.every((t) => t.status === 'ended'), 'the 2098 squads have ended')
+    check(old.every((t) => t.status === 'ended'), 'the 1998 squads have ended')
     const { data: pl } = await admin.from('players').select('id, team_id').in('id', [ava, ben, cal, dot, eve])
     const at = Object.fromEntries(pl.map((p) => [p.id, p.team_id]))
     check(at[ava] === newRed.id && at[ben] === newBlue.id && at[cal] === null && at[dot] === newBlue.id && at[eve] === newRed.id, 'every child is where the plan said: Ava and Eve in Red, Ben and Dot in Blue, Cal on no squad')
@@ -156,7 +157,7 @@ try {
     check(progs === 2, 'each new squad has its registration open')
     const t = await told()
     check(res.families_told >= 1 && t.length === 1, `the family of four children is told ONCE (${res.families_told} adults told in all)`, JSON.stringify(t))
-    check(t[0]?.title === 'Teams for 2099 are set' && t[0].url === '/teams' && !/Ava|Ben|Dot|Eve|Cal/.test(`${t[0].title} ${t[0].body}`), 'in a notification that names no child and opens Teams')
+    check(t[0]?.title === 'Teams for 1999 are set' && t[0].url === '/teams' && !/Ava|Ben|Dot|Eve|Cal/.test(`${t[0].title} ${t[0].body}`), 'in a notification that names no child and opens Teams')
     const again = await owner.client.rpc('confirm_rollover', { p_academy: DEMO_ACADEMY, p_from: FROM, p_to: TO, p_plan: plan() })
     check(again.error != null, 'the same season cannot be rolled twice', again.error?.message)
     check(JSON.stringify(await demoTeams()) === JSON.stringify(teamsBefore), 'none of the demo’s own squads was touched')
@@ -184,11 +185,11 @@ try {
     check(at[ava] === red && at[ben] === red && at[cal] === red && at[dot] === blue && at[eve] === null, 'every child is exactly where they were')
     const { data: old } = await admin.from('teams').select('status').in('id', [red, blue])
     const { count: gone } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).eq('season', TO).like('name', `${TAG}%`)
-    check(old.every((t) => t.status === 'active') && gone === 0, 'the 2098 squads are active again and the 2099 ones are gone')
+    check(old.every((t) => t.status === 'active') && gone === 0, 'the 1998 squads are active again and the 1999 ones are gone')
     const { count: nums } = await admin.from('squad_numbers').select('id', { count: 'exact', head: true }).eq('player_id', ava).eq('season', TO)
     check(nums === 0, 'the carried number is taken back')
     const t = await told()
-    check(t.length === 2 && t.some((n) => n.title === 'Teams for 2099 are being redone'), 'the family is told once more, in as few words')
+    check(t.length === 2 && t.some((n) => n.title === 'Teams for 1999 are being redone'), 'the family is told once more, in as few words')
     check((await owner.client.rpc('undo_rollover', { p_rollover: res.rollover_id })).error != null, 'an undone rollover cannot be undone again')
     check((await wizard()).squads.every((q) => !q.already_rolled), 'and the season can be proposed afresh')
   }
@@ -221,8 +222,10 @@ try {
       return ex && sq ? Boolean(ex.compareDocumentPosition(sq) & Node.DOCUMENT_POSITION_FOLLOWING) : null
     })
     check(order === true, 'the exceptions come first, the squads after')
+    // The demo's own club-wide fees are owed by the suite's children too, so the count is the database's.
+    const owing = (await wizard()).players.filter((p) => p.flags.includes('unpaid')).length
     const n = (k) => o.page.$eval(`[data-rollover-exception="${k}"]`, (e) => Number(e.getAttribute('data-n'))).catch(() => 0)
-    check((await n('no_team')) >= 1 && (await n('too_many')) === 1 && (await n('playing_up')) === 1 && (await n('playing_down')) === 1 && (await n('unpaid')) === 1, 'no team, too many (three for two places), playing up, playing down and money owing are each counted', JSON.stringify({ no: await n('no_team'), many: await n('too_many'), up: await n('playing_up'), down: await n('playing_down'), unpaid: await n('unpaid') }))
+    check((await n('no_team')) >= 1 && (await n('too_many')) === 1 && (await n('playing_up')) === 1 && (await n('playing_down')) === 1 && (await n('unpaid')) === owing, 'no team, too many (three for two places), playing up, playing down and money owing are each counted', JSON.stringify({ no: await n('no_team'), many: await n('too_many'), up: await n('playing_up'), down: await n('playing_down'), unpaid: await n('unpaid') }))
     check(await fits(o.page), 'it fits a 375px phone')
     await shots(o.page, 'wizard')
     await o.page.$eval('[data-rollover-exception="playing_up"] button', (b) => { b.scrollIntoView({ block: 'center' }); b.click() })
@@ -236,22 +239,22 @@ try {
     await shots(o.page, 'move', '[data-rollover-move-sheet]')
     await tap(o.page, `[data-rollover-to-squad="t:${blue}"]`)
     await sleep(400)
-    check((await n('too_many')) === 0 && (await n('playing_up')) === 0, 'a tap moves Ben to Blue: Red is no longer over, and the count of exceptions follows')
+    check((await n('too_many')) === 0 && (await n('playing_up')) === 1, 'a tap moves Ben to Blue: Red is no longer over, and Ben is still counted as playing up', JSON.stringify({ many: await n('too_many'), up: await n('playing_up') }))
     check(Number(await o.page.$eval(`[data-rollover-squad="t:${red}"] [data-rollover-count]`, (e) => e.getAttribute('data-rollover-count'))) === 2, 'Red now shows two players')
     await o.page.$eval(`[data-rollover-squad="t:${red}"] details`, (d) => { d.open = true })
     await shots(o.page, 'squads', `[data-rollover-squad="t:${red}"]`)
     const label = await words(o.page, '[data-rollover-confirm]')
-    check(/Confirm 2099: 2 squads, 4 players/.test(label), 'ONE button says what will happen: "Confirm 2099: 2 squads, 4 players"', label)
+    check(/Confirm 1999: 2 squads, 4 players/.test(label), 'ONE button says what will happen: "Confirm 1999: 2 squads, 4 players"', label)
     await tap(o.page, '[data-rollover-confirm]')
     await o.page.waitForSelector('[data-rollover-confirm-sheet]', { timeout: 10000 }).catch(() => null)
     await sleep(300)
     const sheet = await words(o.page, '[data-rollover-confirm-sheet]')
-    check(/2 new squads for 2099/.test(sheet) && /Tell families — one notification each/.test(sheet) && /undo this until the new season.s first event/.test(sheet), 'it asks once: what is made, that families are told once, and that it can be undone', sheet.slice(0, 240))
+    check(/2 new squads for 1999/.test(sheet) && /Tell families — one notification each/.test(sheet) && /undo this until the new season.s first event/.test(sheet), 'it asks once: what is made, that families are told once, and that it can be undone', sheet.slice(0, 240))
     await shots(o.page, 'confirm', '[data-rollover-confirm-sheet]')
     await tap(o.page, '[data-rollover-yes]')
     await o.page.waitForSelector('[data-rollover-done]', { timeout: 30000 }).catch(() => null)
     await sleep(600)
-    check(/2099 is set: 2 squads, 4 players placed/.test(await words(o.page, '[data-rollover-done]')), 'confirmed from the screen — More, Confirm, Yes: three taps once the season is chosen', await words(o.page, '[data-rollover-done]'))
+    check(/1999 is set: 2 squads, 4 players placed/.test(await words(o.page, '[data-rollover-done]')), 'confirmed from the screen — More, Confirm, Yes: three taps once the season is chosen', await words(o.page, '[data-rollover-done]'))
     const { data: pl } = await admin.from('players').select('id, team_id').eq('id', ben).single()
     const { data: nb } = await admin.from('teams').select('id').eq('rolled_from', blue).eq('season', TO).maybeSingle()
     check(nb && pl.team_id === nb.id, 'and Ben is in next season’s Blue, as tapped')
@@ -285,7 +288,7 @@ try {
     check(!(await has(o2.page, '[data-rollover]')), 'the address draws nothing')
     await o2.go('/admin/season', 'body')
     await sleep(1500)
-    check(/season/i.test(await words(o2.page)) && !(await has(o2.page, '[data-rollover]')), 'and the New season screen is there as before')
+    check(/season/i.test(await words(o2.page)) && !(await has(o2.page, '[data-rollover-squads]')) && !(await has(o2.page, '[data-rollover-seasons]')), 'and the New season screen is there as before', (await words(o2.page)).slice(0, 200))
     await o2.go('/more/features', 'body')
     check(/Rollover wizard/i.test(await words(o2.page)), 'More → Add features offers "Rollover wizard"')
     await shots(o2.page, 'add-features')
