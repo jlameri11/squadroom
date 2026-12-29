@@ -100,6 +100,71 @@ export async function hiro({ item, hold = {}, team = U8, people = {} }) {
   }
 
   const tidies = []
+  /**
+   * A squad of its own in the demo club (hiro Part 2): Marcus coaches it, Sam is a parent in it with one child, and
+   * nobody else is in it. Joey's own account coaches the demo's real squads, so anything that tells "the squad"
+   * — a room, an alert, a vote, a duty — is aimed here and never at U8. Wiped before and after.
+   */
+  const squad = async (tag, { kids = ['Ada Probe', 'Bea Probe', 'Cy Probe'], age = 8 } = {}) => {
+    const name = `TEST:: ${tag}`
+    const wipe = async () => {
+      const { data: ts } = await admin.from('teams').select('id').eq('academy_id', DEMO_ACADEMY).eq('name', name)
+      for (const t of ts ?? []) {
+        const ids = async (table) => ((await admin.from(table).select('id').eq('team_id', t.id)).data ?? []).map((r) => r.id)
+        const evs = await ids('events'), chs = await ids('channels'), pls = await ids('players')
+        for (const id of evs) {
+          await admin.from('notification_queue').delete().eq('payload->>event_id', id)
+          await admin.from('activity_log').delete().eq('subject_id', id)
+        }
+        if (chs.length) {
+          for (const id of chs) await admin.from('notification_queue').delete().eq('payload->>channel_id', id)
+          const { data: ms } = await admin.from('messages').select('id').in('channel_id', chs)
+          const mids = (ms ?? []).map((m) => m.id)
+          if (mids.length) await admin.from('deleted_message_archive').delete().in('message_id', mids)
+          await admin.from('messages').delete().in('channel_id', chs)
+          if (mids.length) await admin.from('deleted_message_archive').delete().in('message_id', mids)
+          await admin.from('channel_members').delete().in('channel_id', chs)
+        }
+        if (evs.length) await admin.from('events').delete().in('id', evs)
+        if (chs.length) await admin.from('channels').delete().in('id', chs)
+        if (pls.length) {
+          await admin.from('notification_queue').delete().in('payload->>player_login', pls)
+          await admin.from('player_logins').delete().in('player_id', pls)
+          await admin.from('player_guardians').delete().in('player_id', pls)
+          await admin.from('players').delete().in('id', pls)
+        }
+        await admin.from('team_members').delete().eq('team_id', t.id)
+        await admin.from('activity_log').delete().eq('subject_id', t.id)
+        const { error } = await admin.from('teams').delete().eq('id', t.id)
+        if (error) console.error(`  the squad "${name}" was not removed: ${error.message}`)
+      }
+    }
+    await wipe()
+    tidies.push(wipe)
+    const { data: t, error } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name, age_group: 'U9', season: '2026', created_by: MARCUS }).select('id').single()
+    if (error) throw new Error(`the test squad: ${error.message}`)
+    const m = await admin.from('team_members').upsert([{ academy_id: DEMO_ACADEMY, team_id: t.id, profile_id: MARCUS, role: 'coach' }, { academy_id: DEMO_ACADEMY, team_id: t.id, profile_id: SAM, role: 'parent' }], { onConflict: 'team_id,profile_id', ignoreDuplicates: true })
+    if (m.error) throw new Error(`the test squad's people: ${m.error.message}`)
+    const dob = new Date(Date.now() - (age * 365.25 + 40) * 864e5).toISOString().slice(0, 10)
+    const { data: ps, error: pe } = await admin.from('players').insert(kids.map((full_name) => ({ academy_id: DEMO_ACADEMY, team_id: t.id, full_name, dob }))).select('id, full_name')
+    if (pe) throw new Error(`the test squad's players: ${pe.message}`)
+    const players = kids.map((k) => ps.find((p) => p.full_name === k))
+    const g = await admin.from('player_guardians').insert({ academy_id: DEMO_ACADEMY, player_id: players[0].id, profile_id: SAM, relationship: 'parent', is_primary: true })
+    if (g.error) throw new Error(`the test squad's family: ${g.error.message}`)
+    // Joey's account is in nothing here: checked, because everything below leans on it.
+    const { data: joey } = await admin.from('team_members').select('profile_id').eq('team_id', t.id).eq('profile_id', OWNER)
+    if (joey?.length) throw new Error('the test squad has the owner\'s own account in it')
+    return { id: t.id, name, players, wipe }
+  }
+  /** A game (or a session) for a squad, `minutes` from now (negative: already started). */
+  const game = async (teamId, title, minutes, extra = {}) => {
+    const t0 = Math.floor((Date.now() + minutes * 60e3) / 1000) * 1000
+    const { data, error } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: teamId, type: 'match', title, opponent: 'Probe FC', venue: 'Test Oval', starts_at: new Date(t0).toISOString(), ends_at: new Date(t0 + 3600e3).toISOString(), created_by: MARCUS, ...extra }).select('id').single()
+    if (error) throw new Error(`the test game: ${error.message}`)
+    return data.id
+  }
+  /** What is waiting to be sent to a person, of a kind. */
+  const queued = async (kind, profileId) => ((await admin.from('notification_queue').select('id, title, body, url, payload, profile_id').eq('kind', kind).eq('profile_id', profileId)).data ?? [])
   const finish = async () => {
     if (browser) await browser.close().catch(() => {})
     for (const t of tidies) await t().catch((e) => console.error('tidy:', e.message))
@@ -113,5 +178,5 @@ export async function hiro({ item, hold = {}, team = U8, people = {} }) {
   const refused = (r) => r.error?.code === '42501'
   const refusedOrEmpty = (r) => Boolean(r.error) || r.data == null || (Array.isArray(r.data) && r.data.length === 0)
 
-  return { BASE, admin, anon, ...signed, ok, bad, check, head, setSwitch, holdAll, lend, unlend, open, tap, text, fits, shot, type, tidies, finish, stopped, refused, refusedOrEmpty, team, DEMO_ACADEMY }
+  return { BASE, admin, anon, ...signed, ok, bad, check, head, setSwitch, holdAll, lend, unlend, open, tap, text, fits, shot, type, tidies, finish, stopped, refused, refusedOrEmpty, team, DEMO_ACADEMY, squad, game, queued }
 }
