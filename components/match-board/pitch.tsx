@@ -23,7 +23,7 @@ export function Chip({ id, name, number, where, selected, hot, badge, under, yel
       <span className="relative grid h-11 w-11 place-items-center rounded-full text-sm font-bold tabular-nums"
         style={{
           background: selected ? 'var(--brand)' : 'var(--surface)', color: selected ? 'var(--brand-ink)' : 'var(--ink)',
-          boxShadow: `0 0 0 3px ${ring}, 0 1px 2px #0000002e`,
+          boxShadow: `0 0 0 3px ${ring}, 0 0 0 1px var(--edge)`,
         }}>
         {number ?? name[0]}
         {badge && (

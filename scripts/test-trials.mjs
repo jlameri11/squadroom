@@ -202,7 +202,8 @@ try {
     {
       const { context, page } = await open(headOf, `/admin/programs/${program}`, '[data-trial-grading]')
       const text = await page.$eval('[data-trial-grading]', (e) => e.innerText.replace(/\s+/g, ' ')).catch(() => '')
-      text.includes('Zz Trial One') && /★ 3\.5/.test(text) ? ok('the grading card: One with ★ 3.5') : bad(`grading: ${text.slice(0, 200) || 'missing'}`)
+      // The star is drawn from the icon set since the look (it was the character ★).
+      text.includes('Zz Trial One') && /3\.5/.test(text) && (await page.$('[data-trial-grading] [data-icon="star"]')) ? ok('the grading card: One with ★ 3.5') : bad(`grading: ${text.slice(0, 200) || 'missing'}`)
       const rateButtons = await page.$$eval('[data-trial-player] [data-rate]', (bs) => bs.length)
       rateButtons >= 10 ? ok('five rating buttons per player') : bad(`${rateButtons} rating buttons`)
       const published = await page.$('[data-placed-published]')

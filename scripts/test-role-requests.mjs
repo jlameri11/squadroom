@@ -97,7 +97,8 @@ try {
     const { page, context } = await open('parent', '/settings/help')
     try {
       await page.waitForSelector('[data-request-role-open]', { timeout: 30000 })
-      await page.click('[data-request-role-open]')
+      // Centred, then clicked: puppeteer's own click scrolls the button to the bottom edge, under the tab bar.
+      await page.$eval('[data-request-role-open]', (el) => { el.scrollIntoView({ block: 'center' }); el.click() })
       await page.waitForSelector('[data-request-role-kind]', { timeout: 15000 })
       await page.select('[data-request-role-kind]', 'coach')
       await page.waitForSelector(`[data-request-role-squad="${U8RED}"]`, { timeout: 15000 })

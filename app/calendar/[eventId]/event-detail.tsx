@@ -455,7 +455,7 @@ export function EventDetail({
             aria-selected={tab === t.id}
             onClick={() => choose(t.id)}
             className="min-w-fit flex-1 rounded-lg px-3 py-2 text-sm font-semibold"
-            style={tab === t.id ? { background: 'var(--surface)', color: 'var(--ink)', boxShadow: '0 1px 2px #0000001a' } : { color: 'var(--ink-2)' }}
+            style={tab === t.id ? { background: 'var(--surface)', color: 'var(--ink)', boxShadow: 'var(--shadow)' } : { color: 'var(--ink-2)' }}
             data-tab={t.id}
           >
             {t.label}
@@ -604,7 +604,7 @@ function CallItOff({
         <button
           onClick={() => set(false)}
           disabled={busy}
-          className="mt-3 w-full rounded-xl border border-red-300 bg-[var(--surface)] px-4 py-2.5 text-sm font-medium"
+          className="mt-3 w-full rounded-xl border border-[var(--no)] bg-[var(--surface)] px-4 py-2.5 text-sm font-medium"
         >
           {busy ? 'Working…' : "It's back on"}
         </button>
@@ -671,7 +671,7 @@ function CallItOff({
         <button
           onClick={() => set(true)}
           disabled={busy}
-          className="flex-1 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+          className="flex-1 rounded-xl bg-[var(--no)] px-4 py-2.5 text-sm font-semibold text-no-ink disabled:opacity-50"
         >
           {busy ? 'Telling everyone…' : 'Call it off and tell everyone'}
         </button>

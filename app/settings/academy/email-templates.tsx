@@ -161,7 +161,7 @@ export function EmailTemplates({ academyId }: { academyId: string }) {
               <p className="text-xs text-ink-3">
                 As a family gets it (the names are made up). Subject: <b>{preview.subject}</b>
               </p>
-              <iframe title="Email preview" srcDoc={preview.html} sandbox="" className="mt-1 h-[28rem] w-full rounded-lg border" style={{ borderColor: 'var(--line)', background: '#f4f4f5' }} />
+              <iframe title="Email preview" srcDoc={preview.html} sandbox="" className="mt-1 h-[28rem] w-full rounded-lg border" style={{ borderColor: 'var(--line)', background: 'var(--surface-2)' }} />
             </div>
           )}
         </div>

@@ -9792,6 +9792,31 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
   end;
 
+  -- 0551. Where a coach's squad stands: the squad's coach only, under their own policies; nobody else, no stranger.
+  declare r5510 text; v_team uuid; v_j jsonb; v_j2 jsonb; v_j3 jsonb; v_def boolean; v_anon int;
+  begin
+    select t.id into v_team from public.teams t where t.academy_id = ACAD_A order by t.created_at limit 1;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',PARENT,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_j := public.coach_team_places(v_team);
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',OUTSIDER,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_j2 := public.coach_team_places(v_team);
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+    execute 'set local role authenticated';
+    v_j3 := public.coach_team_places(v_team);
+    execute 'reset role';
+    select not p.prosecdef, has_function_privilege('anon', p.oid, 'execute')::int into v_def, v_anon
+      from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace where ns.nspname = 'public' and p.proname = 'coach_team_places';
+    r5510 := case when v_j is null and v_j2 is null and jsonb_typeof(v_j3) = 'array' and v_def and v_anon = 0
+                  then 'PASS' else 'FAIL (a parent: '||coalesce(left(v_j::text, 40),'null')||'; another club: '||coalesce(left(v_j2::text, 40),'null')||'; the squad''s coach: '||coalesce(left(v_j3::text, 80),'null')||'; invoker '||v_def||', anon '||v_anon||')' end;
+    insert into rls_results values (5510,'where a squad stands on its tables is for the squad''s coach, read under their own policies; a parent and another club get nothing and no stranger can call it (0551)', r5510);
+    perform set_config('request.jwt.claims', json_build_object('sub',COACH,'role','authenticated')::text, true);
+  end;
+
   -- hiro item 3 (0346): the founder's first team and its link. Everything here is rolled back.
   declare
     r3460 text; r3461 text;

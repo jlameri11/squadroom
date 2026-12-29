@@ -411,7 +411,10 @@ body {
     justify-content: center;
     gap: 8px;
     min-height: 46px;
-    padding: 0 18px;
+    /* A label that wraps (a long one on a phone) keeps air above and below it. */
+    padding: 8px 18px;
+    line-height: 1.25;
+    text-align: center;
     border-radius: var(--radius-s);
     font-weight: 600;
     background: var(--brand);

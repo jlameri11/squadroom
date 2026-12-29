@@ -15,7 +15,7 @@ import { sendOrQueue, signedInHere } from '@/lib/offline/use-outbox'
  * refused, with a sentence. `inert` is the preview: the buttons are drawn
  * and write nothing.
  */
-export function GoingOut({ academyId, eventId, playerId, name, status, inert, onAnswered }: { academyId: string; eventId: string; playerId: string; name: string | null; status: Answer; inert?: boolean; onAnswered?: (s: 'yes' | 'no') => void }) {
+export function GoingOut({ academyId, eventId, playerId, name, status, inert, asPlayer, onAnswered }: { academyId: string; eventId: string; playerId: string; name: string | null; status: Answer; inert?: boolean; /** A player's own login answers through `player_answer` (0571), as their phone Home does. */ asPlayer?: boolean; onAnswered?: (s: 'yes' | 'no') => void }) {
   const [now, setNow] = useState<Answer>(status)
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -32,7 +32,9 @@ export function GoingOut({ academyId, eventId, playerId, name, status, inert, on
       setNow(before)
       return setError('Not signed in.')
     }
-    const outcome = await sendOrQueue({
+    const outcome = asPlayer
+      ? await sendOrQueue({ kind: 'rpc', fn: 'player_answer', args: { p_event: eventId, p_going: next === 'yes', p_note: note?.trim() || null } })
+      : await sendOrQueue({
       kind: 'upsert',
       table: 'event_rsvps',
       rows: [{ academy_id: academyId, event_id: eventId, profile_id: me, player_id: playerId, status: next, note: note?.trim() || null }],
@@ -45,6 +47,7 @@ export function GoingOut({ academyId, eventId, playerId, name, status, inert, on
     onAnswered?.(next)
     // The next visit to Home asks again rather than painting the old answer.
     invalidateScreen('simple_home')
+    invalidateScreen('player_home')
   }
 
   return (

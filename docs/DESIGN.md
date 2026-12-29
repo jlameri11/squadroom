@@ -242,10 +242,11 @@ the organisation; test-rls 5500):
 | Last notice seen (league) | — | a dash: the count lives on the notice ("Seen by N of M"); not gathered for this page yet |
 
 A coach's tiles are their phone Home's data plus the app's own
-`attendance_summary`: Coming (going / squad), Attendance over ten weeks.
-"Minutes shared fairly" and "League position" are dashes that say where the
-number lives (the match board's season minutes, the team's table) until
-Agent 2's functions are wired in.
+`attendance_summary`: Coming (going / squad), Attendance over ten weeks;
+"Minutes shared fairly" from the match board's `team_minutes` and "League
+position" from `coach_team_places` (0551). Where one cannot be read — no
+Coach Pro, no game saved on the board, no table — it is a dash that says
+why.
 
 Decisions made here (the brief left them open):
 
@@ -274,11 +275,27 @@ Decisions made here (the brief left them open):
 - **The club's page keeps Club chat** as a fourth panel (the design has
   three): the desk already read it and the suite proves it.
 - **An item whose screen does not exist is absent, never a dead link.**
-  Waiting (`WAITING` in `lib/desk/menu.ts`), switched on by passing its
-  address in `facts.has`: `events` (club: Agent 5), `following` (family: no
-  signed-in Following screen yet), `review`, `coach_development`, `playbook`
-  (coach: Agents 5 and 2), `stats`, `highlights`, `development`,
-  `training_log` (player: Agents 2 and 5).
+  Wired on 29 Dec, after the five branches merged: the club's **Events**
+  (`/calendar/events/new`, Host an event — an event itself opens from its
+  tile on the week and from To do), a family's **Following**
+  (`/join/follow`), a coach's **Highlights** to review
+  (`/highlights/review`, with its count, where the club has Game video),
+  **Dashboard** and **Playbook** (the squad's, where the club added them),
+  a player's **Highlights** (`/highlights`). Still waiting (`WAITING` in
+  `lib/desk/menu.ts`, switched on by passing an address in `facts.has`): a
+  player's My stats, Development and Training log pages (their season, goals
+  and rating are on their Home), and a coach's Development in one place.
+
+### What the other branches' functions feed (wired 29 Dec)
+
+| On the page | Read from | Whose |
+|---|---|---|
+| The club's events on their day's tile, and "N haven't answered for …" / "N refunds to send for …" in To do | `desk_events(academy)` (0563) | Agent 5 |
+| A coach's "Highlights to review" panel and the menu count | `highlights_to_review(academy)` (0580) | Agent 5 |
+| A coach's "Minutes shared fairly": of the players there for any minutes, how many have had half or more | `team_minutes(team)` (0457; the team's Coach Pro and the match board, else a dash) | Agent 2 |
+| A coach's "League position" | **`coach_team_places(team)` (0551, this branch)**: the squad's coach only, SECURITY INVOKER, the ladder every competition screen draws; a division with no table is a dash (test-rls 5510) | Agent 4 |
+| A family's Analysis Pro line (`<AnalysisProLine>`) | `analysis_pro_children()` — drawn only where it is on sale to this account, for a child of this club it is not on for and nothing refuses | Agent 3 |
+| A player's whole Home | `player_home(academy)` (0571, the phone Home's own request) and `my_highlights(academy)`; an answer is `player_answer`, a rating `log_training_effort` | Agent 5 |
 
 ### The numbers
 
@@ -297,24 +314,26 @@ dash and the reason — never an invented number.
 
 `FamilyDesk({ data, following, analysisPro })`:
 
-- `following?: FollowedTeam[]` (`{ id, title, sub, score, href }`): the
-  Following panel is drawn only when rows are passed.
-- `analysisPro?: { child, href } | null`: Agent 3's entitlement. One calm
-  line ("Want Leo's minutes, stats and full highlights reel?  Analysis
-  Pro"), drawn only when it is passed — pass it when the child's team has no
-  Coach Pro and the child has no entitlement; never a pop-up.
+- `analysisPro` is passed by the desk's Home from `analysis_pro_children`
+  (see the table above) and draws Agent 3's own `<AnalysisProLine>`: one
+  calm line and Upgrade, never a pop-up.
+- Following: followed teams are kept on the phone that followed them (no
+  account), so there is no list to read; the panel is the door to
+  `/join/follow`. `following?: FollowedTeam[]` still draws rows the day a
+  signed-in reader exists.
 
 ### A player's Home: the data contract
 
 ![The player's Home (the staff preview, sample data)](design/dashboard-player.png)
 
 `lib/desk/player.ts` — `PlayerDeskData`, documented field by field. A part
-that is `null` is not drawn. Today `usePlayerDesk` (in
-`app/desk/player-desk.tsx`) fills `player` and `next` from `simple_home`
-(a player's phone Home is the parent Home for themselves) and leaves
-`vote`, `season`, `highlights`, `goals`, `training` and `links` null — to
-be filled from Agent 2's and Agent 5's functions when their branches merge.
-`TrainingLog` takes `onRate` for the training log's own write.
+that is `null` is not drawn. `usePlayerDesk` (in `app/desk/player-desk.tsx`)
+fills it from `player_home` and `my_highlights`: the next game and the
+answer, an open Player of the Match vote, the season's numbers, highlights
+with the coach's last feedback, the development plan's goals (no progress
+bar: a plan keeps none), the session waiting for a 1–10 rating. Not in
+`player_home`, so not drawn: kit and arrival time, a position, the week's
+load in a word.
 
 A real account sees the player frame only when its persona is `player`
 (`simple_home`), i.e. a player's own login. Until those exist, the whole

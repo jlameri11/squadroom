@@ -59,9 +59,10 @@ if (error || !data.session) {
     const text = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))
     const persona = await page.$eval('[data-persona]', (el) => el.getAttribute('data-persona')).catch(() => null)
     const fits = await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1)
-    text.includes('Inner West FC') && persona && fits
+    // The look prints the bar's title in capitals (CSS), so the name is compared without case.
+    ;/inner west fc/i.test(text) && persona && fits
       ? ok(`the President's Home on the live site in ${ms} ms — persona ${persona}, names the club, fits 375px (${text.length} chars)`)
-      : bad(`the live Home: persona ${persona}, names the club ${text.includes('Inner West FC')}, fits ${fits}; ${text.slice(0, 120)}`)
+      : bad(`the live Home: persona ${persona}, names the club ${/inner west fc/i.test(text)}, fits ${fits}; ${text.slice(0, 120)}`)
     await page.screenshot({ path: '.shots/live-home-president.png', fullPage: true })
   } finally {
     await browser.close()

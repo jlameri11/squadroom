@@ -171,7 +171,7 @@ export function MemberTree({
                     <button
                       onClick={() => revoke(r.profileId)}
                       disabled={busy}
-                      className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+                      className="rounded-lg bg-[var(--no)] px-3 py-1.5 text-sm font-semibold text-no-ink disabled:opacity-50"
                     >
                       {kids > 0 ? `Remove all ${kids + 1}` : 'Remove'}
                     </button>

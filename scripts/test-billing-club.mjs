@@ -649,8 +649,13 @@ try {
       await go(page, '/more', '[data-more-row]')
       const rows = await moreRows(page)
       const more = await page.evaluate(() => document.body.innerText)
-      check(![home, fixtures, chat, more].some((t) => /read-only|overdue|Squadroom bill/i.test(t)) && !rows.includes('billing') && !(await page.$('[data-billing-banner]')) && refusals.length === 0,
-        'a parent’s Home, Fixtures, Chat and More say nothing of a bill, show no Billing row or banner, and no request of theirs is refused', `rows ${rows.join(',')}; refusals ${refusals.join(' ')}`)
+      // An ended season's chat says "Read-only · season ended" (0279): that is the season's, not a bill's.
+      const said = [['Home', home], ['Fixtures', fixtures], ['Chat', chat], ['More', more]]
+        .map(([name, t]) => [name, /club set-up is read-only|read-only|overdue|Squadroom bill/i.exec(t.replace(/Read-only · season ended/gi, ''))])
+        .filter(([, m]) => m)
+        .map(([name, m]) => `${name}: “${m.input.slice(Math.max(0, m.index - 40), m.index + 60).replace(/\s+/g, ' ')}”`)
+      check(said.length === 0 && !rows.includes('billing') && !(await page.$('[data-billing-banner]')) && refusals.length === 0,
+        'a parent’s Home, Fixtures, Chat and More say nothing of a bill, show no Billing row or banner, and no request of theirs is refused', `${said.join('; ') || 'no word of a bill'}; rows ${rows.join(',')}; banner ${Boolean(await page.$('[data-billing-banner]'))}; refusals ${refusals.join(' ')}`)
       check(home.length > 40 && fixtures.length > 40 && chat.length > 40, 'and each of them drew')
       await shot(page, 'parent-more-club-overdue-light')
       await go(page, '/more/billing', '[data-billing-ask]')

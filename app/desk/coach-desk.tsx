@@ -20,12 +20,11 @@ import { Band, Box, DeskSkeleton, Kpi, pct } from './desk-parts'
  * (each squad's next game or session and who has answered). `desk_club` is
  * not asked — it answers only the people who run the club. One more read,
  * the app's own `attendance_summary` (the squad's page uses it), gives the
- * attendance figure. What cannot be measured here is a dash that says where
- * the number comes from; nothing is made up:
- *   "Minutes shared fairly"  the match board's season minutes (Agent 2);
- *   "League position"        the team's table.
- * `review` is the hook for Agent 5's "Highlights to review": rows in, panel
- * drawn; nothing until then.
+ * attendance figure; the match board's `team_minutes` (Agent 2) gives
+ * "Minutes shared fairly" where the team has Coach Pro and a game saved; and
+ * `coach_team_places` (0551) gives where the squad stands. Where one cannot
+ * be read it is a dash that says why — never a made-up number. `review` is
+ * Agent 5's `highlights_to_review`, passed in by the desk's Home.
  *
  * The register itself (the ticks) stays on the session's own page, where a
  * tap is kept with no signal: "Take attendance" opens it.
@@ -46,6 +45,11 @@ function whenWord(iso: string, tz: string, now: Date): string {
   return gameDay(iso, tz).split(' ')[0]
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+const suffix = (n: number) => {
+  const s = ['th', 'st', 'nd', 'rd']
+  const v = n % 100
+  return s[(v - 20) % 10] ?? s[v] ?? s[0]
+}
 
 export function CoachDesk({ data, review }: { data: DeskData; review?: HighlightToReview[] }) {
   const home = data.home!
@@ -74,6 +78,26 @@ export function CoachDesk({ data, review }: { data: DeskData; review?: Highlight
       live = false
     }
   }, [academyId, teamId])
+
+  // Minutes shared fairly: the match board's season sum (Agent 2, `team_minutes`: the squad's coach, the club's
+  // switch AND the team's Coach Pro — anything else refuses, and the tile stays a dash). Where the squad stands:
+  // `coach_team_places` (0551), the ladder every competition screen draws.
+  const [minutes, setMinutes] = useState<{ games: number; players: { share: number | null }[] } | null>(null)
+  const [places, setPlaces] = useState<{ competition: string; division: string | null; place: number | null; of: number | null; gap: number | null; played: number | null }[] | null>(null)
+  useEffect(() => {
+    if (!teamId) return
+    let live = true
+    const db = createClient()
+    db.rpc('team_minutes', { p_team: teamId }).then(({ data: m }) => {
+      if (live) setMinutes((m as unknown as { games: number; players: { share: number | null }[] } | null) ?? null)
+    })
+    db.rpc('coach_team_places' as never, { p_team: teamId } as never).then(({ data: p }) => {
+      if (live) setPlaces((p as unknown as typeof places) ?? null)
+    })
+    return () => {
+      live = false
+    }
+  }, [teamId])
 
   if (!home.coach || !home.academy) return <DeskSkeleton />
   const tz = home.academy.timezone
@@ -109,8 +133,20 @@ export function CoachDesk({ data, review }: { data: DeskData; review?: Highlight
       <div className="desk-kpis" data-desk-kpis>
         <Kpi id="coming" label={word ? `Coming ${word}` : 'Coming'} value={t && t.all > 0 ? `${t.going}/${t.all}` : null} note={!first ? 'Nothing coming up' : t && t.all === 0 ? 'No players in the squad yet' : t && t.none > 0 ? `${t.none} not answered` : 'Everyone has answered'} />
         <Kpi id="attendance" label="Attendance · 10 weeks" value={attRate == null ? null : `${attRate}%`} note={attRate == null ? 'No session marked yet' : `${attendance!.here} of ${attendance!.marked} marked here`} />
-        <Kpi id="minutes" label="Minutes shared fairly" value={null} note="Counted from the match board" />
-        <Kpi id="position" label="League position" value={null} note="On your team’s table" />
+        {(() => {
+          // Of the players who were there for any minutes: how many have had at least half of them.
+          const counted = (minutes?.players ?? []).filter((p) => p.share != null)
+          const fair = counted.filter((p) => (p.share as number) >= 0.5).length
+          return counted.length > 0
+            ? <Kpi id="minutes" label="Minutes shared fairly" value={`${fair}/${counted.length}`} trend={fair < counted.length ? { dir: 'down', text: `${counted.length - fair} ${counted.length - fair === 1 ? 'player' : 'players'} under half` } : null} note="Everyone has had half or more" />
+            : <Kpi id="minutes" label="Minutes shared fairly" value={null} note={minutes ? 'No game saved on the match board yet' : 'Counted from the match board'} />
+        })()}
+        {(() => {
+          const table = (places ?? []).find((p) => p.place != null && (p.played ?? 0) > 0) ?? null
+          return table
+            ? <Kpi id="position" label="League position" value={`${table.place}${suffix(table.place!)}`} note={table.gap === 0 ? 'Top of the table' : `${table.gap} ${table.gap === 1 ? 'point' : 'points'} off top`} />
+            : <Kpi id="position" label="League position" value={null} note={places == null ? 'On your team’s table' : places.length === 0 ? 'Not in a league yet' : 'No games played yet'} />
+        })()}
       </div>
 
       <div className="desk-panels">

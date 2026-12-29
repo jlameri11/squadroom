@@ -155,9 +155,9 @@ try {
   ;(await clickText('button', 'Send to the club')) || (await clickText('button', 'Join the waitlist')) ? ok('Send') : bad('no Send button')
   for (let i = 0; i < 20; i++) {
     await sleep(500)
-    if (/Sent to the club/.test(await text())) break
+    if (/Sent to the club/i.test(await text())) break
   }
-  /Sent to the club/.test(await text()) ? ok('"Sent to the club"') : bad(`after send: ${(await text()).slice(0, 160)}`)
+  /Sent to the club/i.test(await text()) ? ok('"Sent to the club"') : bad(`after send: ${(await text()).slice(0, 160)}`)
   const { data: row } = await admin.from('registration_requests').select('id, status, guardian_name').like('child_name', `${TAG}%`).maybeSingle()
   row?.status === 'pending' && row?.guardian_name === `${TAG} Parent` ? ok('the request is in the queue, pending') : bad(`row: ${JSON.stringify(row)}`)
   const draftGone = await page.evaluate((k) => localStorage.getItem(k), 'squadroom.draft.nrifa')

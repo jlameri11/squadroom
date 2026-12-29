@@ -38,7 +38,7 @@ async function readCheck(eventId: string): Promise<{ check: Check | null; error:
 }
 
 const CARD_WORD = { yellow: 'Yellow', red: 'Red', blue: 'Blue' } as const
-const CARD_TINT = { yellow: '#F5C518', red: 'var(--no)', blue: '#2F6FED' } as const
+const CARD_TINT = { yellow: 'var(--card-yellow)', red: 'var(--card-red)', blue: 'var(--card-blue)' } as const
 
 export function SafetyCheckSheet({ eventId, onDone, onClose }: { eventId: string; onDone: () => void; onClose: () => void }) {
   const [check, setCheck] = useState<Check | null>(null)
