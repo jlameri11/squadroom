@@ -109,7 +109,7 @@ export function Register({ eventId, started, openNow = false }: { eventId: strin
     return (
       <button
         onClick={() => setOpen(true)}
-        className="sect w-full rounded-xl border px-4 py-3 text-left text-sm font-semibold"
+        className="mt-4 w-full rounded-xl border px-4 py-3 text-left text-sm font-semibold"
         style={{ borderColor: 'var(--line)', color: 'var(--brand-text)' }}
       >
         Mark attendance
@@ -121,8 +121,10 @@ export function Register({ eventId, started, openNow = false }: { eventId: strin
   const total = rows?.length ?? 0
 
   return (
-    <section className="sect">
-      <div className="flex items-baseline justify-between">
+    // `.sect` is a heading's row (flex, space-between), never a wrapper: on the
+    // section it laid the whole register out sideways in one squeezed line.
+    <section className="mt-4" data-register>
+      <div className="sect">
         <h2 className="eyebrow">Register</h2>
         <span className="text-xs text-ink-3">
           {marked} of {total} marked
