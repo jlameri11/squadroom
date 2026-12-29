@@ -45,6 +45,14 @@ export type MenuFacts = {
   nextEvent?: string | null
   nextGame?: string | null
   matchBoard?: boolean
+  /** Coach: the squad on show, the club's Pro switches for its screens, and highlights waiting for them. */
+  team?: string | null
+  playbook?: boolean
+  dashboard?: boolean
+  review?: boolean
+  toReview?: number
+  /** Player: the club has Game video on (highlights ride with it). */
+  highlights?: boolean
   /** League: the league added Discipline. */
   discipline?: boolean
   /** Family: fees still to pay. */
@@ -52,33 +60,27 @@ export type MenuFacts = {
   /** Player: the team's chat, when they are in one. */
   teamChat?: string | null
   /** Screens other branches are building. Nothing is drawn for a key that is not here. */
-  has?: Partial<Record<Waiting, string>>
+  has?: Partial<Record<Waiting | 'highlights', string>>
 }
 
 /**
- * Items whose screens do not exist in this branch (22 Dec 2026). `has` gives
- * one its address when it does:
- *   events        the club's and the family's Events (Agent 5: host an event)
- *   following     a family's followed teams (no signed-in Following screen yet)
- *   stats         a player's own stats (Agent 2: leaderboards and career record)
- *   highlights    a player's highlights (Agent 5)
- *   development   a player's development plan (Agent 2)
- *   training_log  a player's training log, RPE (Agent 2 / Agent 5)
- *   review        a coach's "Highlights to review" (Agent 5)
- *   coach_development  a coach's development plans (Agent 2)
- *   playbook      a coach's playbook (Agent 2)
+ * Items whose screens still do not exist (29 Dec 2026, after the five
+ * branches merged). `has` gives one its address when it does:
+ *   stats              a player's own stats page (their season is on Home)
+ *   development        a player's development plan page (their goals are on Home)
+ *   training_log       a player's training log page (the rating is on Home)
+ *   coach_development  a coach's development plans in one place (today a plan
+ *                      is on each player's card; the squad's is the dashboard)
+ * Wired since the merge: Events (Host an event), Following (/join/follow),
+ * a coach's Highlights to review, Playbook and Dashboard, a player's
+ * Highlights.
  */
-export type Waiting = 'events' | 'following' | 'stats' | 'highlights' | 'development' | 'training_log' | 'review' | 'coach_development' | 'playbook'
+export type Waiting = 'stats' | 'development' | 'training_log' | 'coach_development'
 export const WAITING: Record<Waiting, { label: string; icon: MenuIcon; for: DeskKind[] }> = {
-  events: { label: 'Events', icon: 'plus', for: ['club'] },
-  review: { label: 'Highlights', icon: 'play', for: ['coach'] },
-  coach_development: { label: 'Development', icon: 'growth', for: ['coach'] },
-  playbook: { label: 'Playbook', icon: 'forms', for: ['coach'] },
-  following: { label: 'Following', icon: 'plus', for: ['family'] },
   stats: { label: 'My stats', icon: 'stats', for: ['player'] },
-  highlights: { label: 'Highlights', icon: 'play', for: ['player'] },
   development: { label: 'Development', icon: 'growth', for: ['player'] },
   training_log: { label: 'Training log', icon: 'clock', for: ['player'] },
+  coach_development: { label: 'Development', icon: 'growth', for: ['coach'] },
 }
 
 const waiting = (kind: DeskKind, key: Waiting, f: MenuFacts): MenuItem[] =>
@@ -99,7 +101,9 @@ export function deskMenu(kind: DeskKind, f: MenuFacts = {}): MenuSection[] {
             ...(f.registrations ? [{ key: 'registrations', href: '/admin/requests', label: 'Join requests', icon: 'forms' as const, count: f.waiting, also: ['/admin/registrations', '/admin/programs'] }] : []),
             ...(f.money ? [{ key: 'money', href: '/admin/payments', label: 'Money', icon: 'money' as const }] : []),
             { key: 'competitions', href: '/competitions', label: 'Competitions', icon: 'trophy' },
-            ...waiting(kind, 'events', f),
+            // Host an event is core (Agent 5): the one screen events have of their own is the form; an event
+            // itself opens from its tile on the week and from To do.
+            { key: 'events', href: '/calendar/events/new', label: 'Events', icon: 'plus', also: ['/calendar/events'] },
           ],
         },
         { label: 'Coaching', items: [{ key: 'coach_pro', href: '/more/coach-pro', label: 'Coach Pro', icon: 'board' }] },
@@ -110,9 +114,10 @@ export function deskMenu(kind: DeskKind, f: MenuFacts = {}): MenuSection[] {
       // register is on its page); the Coach Pro items appear as their screens do.
       const pro: MenuItem[] = [
         ...(f.matchBoard && f.nextGame ? [{ key: 'match_board', href: `/calendar/${f.nextGame}/board`, label: 'Match board', icon: 'board' as const }] : []),
-        ...waiting(kind, 'review', f),
+        ...(f.review ? [{ key: 'review', href: '/highlights/review', label: 'Highlights', icon: 'play' as const, count: f.toReview }] : []),
+        ...(f.dashboard && f.team ? [{ key: 'dashboard', href: `/admin/teams/${f.team}/dashboard`, label: 'Dashboard', icon: 'stats' as const }] : []),
         ...waiting(kind, 'coach_development', f),
-        ...waiting(kind, 'playbook', f),
+        ...(f.playbook && f.team ? [{ key: 'playbook', href: `/admin/teams/${f.team}/playbook`, label: 'Playbook', icon: 'forms' as const }] : []),
       ]
       // Nothing of Coach Pro to open yet, and the club has added a Pro feature: the one screen that says what it is.
       if (pro.length === 0 && f.coachPro) pro.push({ key: 'coach_pro', href: '/more/coach-pro', label: 'Coach Pro', icon: 'board' })
@@ -162,7 +167,7 @@ export function deskMenu(kind: DeskKind, f: MenuFacts = {}): MenuSection[] {
             { key: 'chat', href: '/chat', label: 'Chat', icon: 'chat', count: f.unread },
             { key: 'family', href: '/settings/family', label: 'My family', icon: 'family' },
             { key: 'payments', href: '/settings/payments', label: 'Payments', icon: 'money', count: f.fees, also: ['/payments'] },
-            ...waiting(kind, 'following', f),
+            { key: 'following', href: '/join/follow', label: 'Following', icon: 'plus' },
           ],
         },
         settings,
@@ -175,7 +180,7 @@ export function deskMenu(kind: DeskKind, f: MenuFacts = {}): MenuSection[] {
             { key: 'fixtures', href: '/calendar', label: 'Fixtures', icon: 'fixtures' },
             { key: 'chat', href: f.teamChat ? `/chat/${f.teamChat}` : '/chat', label: 'Team chat', icon: 'chat', count: f.unread, also: ['/chat'] },
             ...waiting(kind, 'stats', f),
-            ...waiting(kind, 'highlights', f),
+            ...(f.highlights || f.has?.highlights ? [{ key: 'highlights', href: f.has?.highlights ?? '/highlights', label: 'Highlights', icon: 'play' as const }] : []),
             ...waiting(kind, 'development', f),
             ...waiting(kind, 'training_log', f),
           ],

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { askDesk } from '@/components/desk/desk-chrome'
-import type { DeskClub, DeskCompetition, DeskEvent, DeskKpis } from '@/lib/desk/types'
+import type { DeskClub, DeskCompetition, DeskEvent, DeskEvents, DeskKpis } from '@/lib/desk/types'
 import type { DeskKind } from '@/lib/desk/use-desk'
 import { eventName, nudgeable, useDeskData, type DeskData } from '@/lib/desk/use-desk-data'
 import { useReconcileOrg } from '@/lib/org'
@@ -42,8 +42,26 @@ export default function DeskHome({ kind, preview }: { kind: DeskKind; preview?: 
 
   if (!data.home?.academy) return <DeskSkeleton />
   if (kind === 'league') return <LeagueDesk data={data} />
-  if (kind === 'family') return <FamilyDesk data={data} />
-  if (kind === 'coach') return <CoachDesk data={data} />
+  if (kind === 'family') {
+    // Analysis Pro (Agent 3): one calm line for the first child of this club it is not on for, and only where it
+    // is on sale to this account and nothing refuses it. Never a pop-up; nothing when everyone has it.
+    const a = data.analysis
+    const offer = a?.on_sale ? a.children.find((c) => c.kind === 'player' && !c.pro.on && !c.pro.refusal && c.club === data.home?.academy?.name) : undefined
+    return <FamilyDesk data={data} analysisPro={offer ? { child: offer.name, href: `/analysis/${offer.kind}/${offer.id}` } : null} />
+  }
+  if (kind === 'coach') {
+    return (
+      <CoachDesk
+        data={data}
+        review={(data.review?.highlights ?? []).map((h) => ({
+          id: h.id,
+          title: [h.player, [h.kind, h.event?.title].filter(Boolean).join(' · '), h.minute != null ? `${h.minute}’` : null].filter(Boolean).join(' · '),
+          sub: h.team,
+          href: `/highlights/${h.id}`,
+        }))}
+      />
+    )
+  }
   if (kind === 'player') return <PlayerDesk data={data} preview={preview} />
   if (!data.club) return <DeskSkeleton />
   return <ClubDesk data={data} club={data.club} />
@@ -59,7 +77,9 @@ function ClubDesk({ data, club }: { data: DeskData; club: DeskClub }) {
   const nudges = nudgeable(club).slice(0, 2)
   const results = club.needs.results && club.needs.results.count > 0 ? club.needs.results : null
   const rain = useRain(club, data)
-  const needs = (waiting > 0 ? 1 : 0) + (owes ? 1 : 0) + nudges.length + (results ? 1 : 0)
+  // The club's own events (Agent 5, `desk_events`): on their day's tile, and in To do while one waits on somebody.
+  const eventJobs = data.events?.todo ?? []
+  const needs = (waiting > 0 ? 1 : 0) + (owes ? 1 : 0) + nudges.length + (results ? 1 : 0) + eventJobs.length
   // A hat that is not shown the squads' calendar (a Treasurer, a Registrar) is not told "No sessions".
   const seesWeek = club.may.staff || club.may.coach || club.week.length > 0
   // The week is Monday to Sunday (`desk_club` hands over two days more, for the weekend's rain).
@@ -80,7 +100,7 @@ function ClubDesk({ data, club }: { data: DeskData; club: DeskClub }) {
         data-desk-sessions={seesWeek ? sessions : undefined}
         data-desk-games={seesWeek ? games : undefined}
       >
-        {seesWeek && <WeekTiles club={club} />}
+        {seesWeek && <WeekTiles club={club} hosted={data.events?.week ?? []} />}
       </Band>
 
       <ClubKpis club={club} kpis={data.kpis?.kind === 'club' ? data.kpis : null} />
@@ -121,6 +141,17 @@ function ClubDesk({ data, club }: { data: DeskData; club: DeskClub }) {
               <Link href={`/calendar/${results.games[0].id}`} className="desk-go" data-desk-do="results">Enter results</Link>
             </Need>
           )}
+          {eventJobs.map((j) => (
+            <Need
+              key={`${j.kind}:${j.event_id}`}
+              id={`${j.kind}:${j.event_id}`}
+              title={j.kind === 'event_refunds' ? `${count(j.count, 'refund')} to send for ${j.title}` : `${j.count} ${j.count === 1 ? 'hasn’t' : 'haven’t'} answered for ${j.title}`}
+              sub={[gameDayShort(j.starts_at, tz), kickOff(j.starts_at, tz)].join(' · ')}
+              data-desk-event-job={j.kind}
+            >
+              <Look href={j.href} data-desk-look="event">Open the event</Look>
+            </Need>
+          ))}
           {rain.map((r) => (
             <Need key={`${r.venue_id}:${r.date}`} id="rain" title={`${r.day} ${r.chance}% chance of rain at ${r.ground}`} sub="Call it off and every family, coach and the league are told at once." data-desk-rain={r.chance} data-desk-rain-ground={r.venue_id}>
               <Do
@@ -191,11 +222,11 @@ const addDays = (date: string, n: number) => {
 const kindOf = (e: DeskEvent) => (e.type === 'match' || e.type === 'tournament' ? 'game' : e.type === 'training' ? 'training' : 'event')
 
 /** Monday to Sunday as seven tiles on the band: today's in white, a game a solid chip, each one opens it. */
-function WeekTiles({ club }: { club: DeskClub }) {
+function WeekTiles({ club, hosted }: { club: DeskClub; hosted: DeskEvents['week'] }) {
   const tz = club.timezone
   const days = DAY.map((label, i) => {
     const date = addDays(club.monday, i)
-    return { label, date, events: club.week.filter((e) => placeDate(e.starts_at, tz) === date) }
+    return { label, date, events: club.week.filter((e) => placeDate(e.starts_at, tz) === date), hosted: hosted.filter((e) => placeDate(e.starts_at, tz) === date) }
   })
   return (
     <div className="matchday-days desk-week" role="group" aria-label="This week" data-desk-week>
@@ -204,7 +235,7 @@ function WeekTiles({ club }: { club: DeskClub }) {
         return (
           <div key={d.date} className="matchday-day" data-today={isToday ? '' : undefined} data-desk-day={d.date} data-desk-today={isToday ? '' : undefined}>
             <div className="display desk-day-name">{isToday ? 'Today' : `${d.label} ${Number(d.date.slice(8))}`}</div>
-            {d.events.length === 0 ? (
+            {d.events.length + d.hosted.length === 0 ? (
               <div className="mt-2 text-xs" style={{ opacity: 0.65 }}>Free</div>
             ) : (
               d.events.map((e) => (
@@ -227,6 +258,12 @@ function WeekTiles({ club }: { club: DeskClub }) {
                 </Link>
               ))
             )}
+            {d.hosted.map((e) => (
+              <Link key={e.id} href={e.href} className="matchday-ev" data-kind="event" data-desk-hosted={e.id}>
+                <span className="block truncate font-semibold">{e.title} <span className="tabular-nums">{kickOff(e.starts_at, tz)}</span></span>
+                {e.going != null && <span className="block tabular-nums">{e.capacity ? `${e.going}/${e.capacity} going` : `${e.going} going`}</span>}
+              </Link>
+            ))}
           </div>
         )
       })}

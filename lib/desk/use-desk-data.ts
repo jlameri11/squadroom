@@ -10,7 +10,8 @@ import { getOrg, useOrg } from '@/lib/org'
 import { createClient } from '@/lib/supabase/client'
 import { placeDate } from '@/lib/time'
 import type { DeskContext } from './commands'
-import type { DeskChannel, DeskClub, DeskEvent, DeskKpis, DeskLeague } from './types'
+import type { PlayerHome } from '@/app/simple/home/teen-home'
+import type { AnalysisProChildren, DeskChannel, DeskClub, DeskEvent, DeskEvents, DeskHighlight, DeskKpis, DeskLeague } from './types'
 import type { DeskKind } from './use-desk'
 
 /**
@@ -32,6 +33,9 @@ export function refreshDesk() {
   invalidateScreen('desk_club')
   invalidateScreen('desk_league')
   invalidateScreen('desk_kpis')
+  invalidateScreen('desk_events')
+  invalidateScreen('highlights_to_review')
+  invalidateScreen('player_home')
   invalidateScreen('simple_home')
   invalidateScreen('admin_hub')
   tick++
@@ -55,6 +59,16 @@ export function useDeskData(kind: DeskKind | null) {
   const { data: league } = useScreen<DeskLeague>('desk_league', { p_academy: id }, { enabled: kind === 'league' && Boolean(id), revalidateKey: beat })
   // The KPI row's numbers, each with the period before (0550): the club's and the league's own page only.
   const { data: kpis } = useScreen<DeskKpis>('desk_kpis', { p_academy: id }, { enabled: (kind === 'club' || kind === 'league') && Boolean(id), revalidateKey: beat })
+  // What the other branches brought (wired 29 Dec 2026), each asked only by the page that draws it:
+  // the club's events this week and what they are waiting on (0563);
+  const { data: events } = useScreen<DeskEvents>('desk_events', { p_academy: id }, { enabled: kind === 'club' && Boolean(id), revalidateKey: beat })
+  // a coach's highlights to review (0580: nothing unless the club has Game video on);
+  const { data: review } = useScreen<{ count: number; highlights: DeskHighlight[] }>('highlights_to_review', { p_academy: id }, { enabled: kind === 'coach' && Boolean(id), revalidateKey: beat })
+  // a player's own Home (0571) — the phone Home's own request, same arguments, so the same answer — and their highlights;
+  const { data: player } = useScreen<PlayerHome>('player_home', { p_academy: org ?? undefined }, { enabled: kind === 'player', revalidateKey: beat })
+  const { data: highlights } = useScreen<{ on: boolean; players: { id: string; first_name: string; highlights: DeskHighlight[] }[] }>('my_highlights', { p_academy: id }, { enabled: kind === 'player' && Boolean(id), revalidateKey: beat })
+  // a family's children and whether Analysis Pro is on for each (Agent 3: the one public reader of the entitlement).
+  const { data: analysis } = useScreen<AnalysisProChildren>('analysis_pro_children', {}, { enabled: kind === 'family' })
   const games = useLeagueGames(kind === 'league' ? id : null)
   const { data: chat } = useScreen<{ channels: DeskChannel[] }>('chat_screen', { p_academy: org }, { enabled: kind !== null })
   const { on, loaded } = useFeatures(id)
@@ -85,7 +99,7 @@ export function useDeskData(kind: DeskKind | null) {
     }
   }, [kind, id])
 
-  return { org: id, home, club, league, kpis, games, chat, grounds, teamChats, on, featuresLoaded: loaded, beat }
+  return { org: id, home, club, league, kpis, events, review, player, highlights, analysis, games, chat, grounds, teamChats, on, featuresLoaded: loaded, beat }
 }
 
 export type DeskData = ReturnType<typeof useDeskData>

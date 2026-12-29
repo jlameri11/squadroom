@@ -198,7 +198,7 @@ try {
     check((await page.$('[data-desk-rail="club"]')) !== null && (await page.$('[data-desk-home="club"]')) !== null, 'the desk: the rail and This week', 'no desk for the owner')
     check((await page.evaluate(() => document.documentElement.dataset.desk)) === 'club', 'html says it is the desk (the CSS hangs off it)')
     const labels = await railLabels(page)
-    check(['This week', 'Chat', 'Teams & people', 'Fixtures', 'Join requests', 'Money', 'Competitions', 'Coach Pro', 'Settings'].join() === labels.join(), `the rail: ${labels.join(' · ')}`, `the rail reads ${labels.join(' · ')}`)
+    check(['This week', 'Chat', 'Teams & people', 'Fixtures', 'Join requests', 'Money', 'Competitions', 'Events', 'Coach Pro', 'Settings'].join() === labels.join(), `the rail: ${labels.join(' · ')}`, `the rail reads ${labels.join(' · ')}`)
     check((await page.$eval('[data-desk-nav="home"]', (a) => a.getAttribute('aria-current'))) === 'page', 'This week is marked as where they are')
     const regCount = Number(await page.$eval('[data-desk-nav="registrations"] [data-desk-count]', (el) => el.getAttribute('data-desk-count')).catch(() => 0))
     check(regCount === (demoPendingBefore?.length ?? 0) + 1, `Registrations carries the count waiting (${regCount})`, `Registrations says ${regCount}, the database ${(demoPendingBefore?.length ?? 0) + 1}`)
@@ -445,7 +445,7 @@ try {
       check(Boolean(await waitFor(() => page.evaluate(() => location.pathname === '/admin/message'), 20000)), 'Notice opens Message the club')
 
       head('Every rail destination is the app’s own screen, inside the desk')
-      for (const [key, path] of [['chat', '/chat'], ['teams', '/teams'], ['fixtures', '/calendar'], ['registrations', '/admin/requests'], ['money', '/admin/payments'], ['competitions', '/competitions'], ['coach_pro', '/more/coach-pro'], ['settings', '/more']]) {
+      for (const [key, path] of [['chat', '/chat'], ['teams', '/teams'], ['fixtures', '/calendar'], ['registrations', '/admin/requests'], ['money', '/admin/payments'], ['competitions', '/competitions'], ['events', '/calendar/events/new'], ['coach_pro', '/more/coach-pro'], ['settings', '/more']]) {
         await desk(page)
         await click(page, `[data-desk-nav="${key}"]`)
         const there = await waitFor(() => page.evaluate((p) => location.pathname === p, path), 20000)
@@ -536,7 +536,7 @@ try {
   head('A coach and a parent at 1440px: their own menus (the look, 22 Dec 2026)')
   for (const [who, email, kind, want] of [
     ['coach', COACH, 'coach', ['Today', 'Squad', 'Chat', 'Fixtures']],
-    ['parent', PARENT, 'family', ['Home', 'Fixtures', 'Chat', 'My family', 'Payments', 'Settings']],
+    ['parent', PARENT, 'family', ['Home', 'Fixtures', 'Chat', 'My family', 'Payments', 'Following', 'Settings']],
   ]) {
     const { ctx, page, requests } = await pageFor(email, null, { width: 1440 })
     await go(page, '/')
@@ -555,7 +555,7 @@ try {
     }))
     check(s.home === kind && s.menu === kind, `a ${who}: the ${s.name?.toLowerCase()} and their own Home`, `a ${who} at 1440: ${JSON.stringify(s)}`)
     // A coach's menu also carries Coach Pro where the club added a Pro feature, and Settings last.
-    const shown = who === 'coach' ? s.labels.filter((l) => !['Attendance', 'Match board', 'Coach Pro', 'Settings'].includes(l)) : s.labels
+    const shown = who === 'coach' ? s.labels.filter((l) => !['Attendance', 'Match board', 'Highlights', 'Dashboard', 'Playbook', 'Coach Pro', 'Settings'].includes(l)) : s.labels
     check(shown.join() === want.join() && s.labels.includes('Settings'), `its items: ${s.labels.join(' · ')}`, `a ${who}'s menu reads ${s.labels.join(' · ')}`)
     check(!s.labels.includes('Money') && !s.labels.includes('Join requests') && !s.top, `no Money, no Join requests, no Do anything for a ${who}`, `a ${who} was offered ${s.labels.join(' · ')}${s.top ? ' and the Do anything bar' : ''}`)
     check(s.bg === 'rgb(255, 255, 255)' && s.tabs === 'none' && s.sideways <= 0, 'the menu is white, the tab bar gives way to it, nothing scrolls sideways', `menu ${s.bg}, tabs ${s.tabs}, sideways ${s.sideways}`)
@@ -571,7 +571,12 @@ try {
       const { data: phone } = await (await signInBoth(admin, email)).client.rpc('simple_home', { p_academy: null, p_persona: null })
       const expected = new Set((phone?.parent?.cards ?? []).flatMap((c) => c.kids.map((k) => k.player_id))).size
       check(kids.length === expected && kids.every((k) => k.rsvp), `a column per child with the next thing and Going / Out (${kids.length}, as the phone’s Home has)`, `${kids.length} columns for ${expected} children: ${JSON.stringify(kids)}`)
-      check((await page.$('[data-desk-analysis-pro]')) === null && (await page.$('[data-desk-following]')) === null, 'no Analysis Pro line and no Following panel until their data exists')
+      // Analysis Pro: the line is drawn only where the entitlement's own reader says a child of this club could have it.
+      const { data: ap } = await (await signInBoth(admin, email)).client.rpc('analysis_pro_children')
+      const offered = Boolean(ap?.on_sale) && (ap?.children ?? []).some((c) => c.kind === 'player' && !c.pro?.on && !c.pro?.refusal)
+      const line = (await page.$('[data-desk-analysis-pro] [data-analysis-pro-line]')) !== null
+      check(offered ? true : !line, offered ? `Analysis Pro is on sale to this parent: ${line ? 'one calm line' : 'no line (another club’s child)'}` : 'no Analysis Pro line: it is not on sale to this parent, or every child has it', `an Analysis Pro line with nothing to offer (${JSON.stringify(ap)?.slice(0, 160)})`)
+      check((await page.$eval('[data-desk-follow]', (a) => a.getAttribute('href')).catch(() => null)) === '/join/follow', 'Following is the door to following a team')
     }
     await ctx.close()
   }

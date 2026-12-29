@@ -1147,8 +1147,12 @@ one and is meant to reach hundreds of academies.
   SECURITY INVOKER): each number with the period before, NULL where the
   reader may not see — a dash on the screen — and a trend only when both
   periods measured something. The player's Home is a typed contract
-  (`lib/desk/player.ts`) with a staff-only preview at
-  `/desk/preview/player`. `scripts/test-look.mjs`, `scripts/test-desk.mjs`,
+  (`lib/desk/player.ts`) filled from `player_home` and `my_highlights`,
+  with a staff-only preview at `/desk/preview/player`. The other branches'
+  functions feed the desk since 29 Dec (the table in `docs/DESIGN.md`):
+  `desk_events`, `highlights_to_review`, `team_minutes`,
+  `analysis_pro_children`; where a coach's squad stands is
+  `coach_team_places` (0551, invoker, the squad's coach only). `scripts/test-look.mjs`, `scripts/test-desk.mjs`,
   `scripts/look-shots.mjs`.
 - **A stranger can call only the listed functions** (0185; five then, 17 on 30 Nov 2026, 19 on 1 Dec 2026 — `follow_team_push` and `unfollow_team_push` of 0327, a follower's phone with no account, the newest): the ones in
   `app_private.anon_callable`, each with a reason. Everything else in

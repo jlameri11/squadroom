@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { whenLine } from '@/app/simple/home/block'
 import type { Kid, ParentCard, Todo } from '@/app/simple/home/types'
 import type { DeskData } from '@/lib/desk/use-desk-data'
+import { AnalysisProLine } from '@/components/analysis-pro-line'
 import { count } from '@/lib/plural'
 import { Band, Box, Chats, DeskSkeleton } from './desk-parts'
 import { GoingOut } from './desk-rsvp'
@@ -18,11 +19,11 @@ import { GoingOut } from './desk-rsvp'
  * and `chat_screen` (the Chat tab's), laid out for a wide screen. So a
  * parent's desktop can never show a number their phone does not.
  *
- * Two hooks, drawing nothing until their data exists (docs/DESIGN.md):
- *   `following`   the teams a family follows (there is no signed-in
- *                 Following yet; pass rows and the panel appears);
- *   `analysisPro` Agent 3's entitlement: one calm line and a link, only when
- *                 it says this child could have it and does not.
+ * `following`: followed teams live on the phone that followed them (no
+ * account), so the panel is the door to /join/follow; rows are drawn when a
+ * reader passes them. `analysisPro` is Agent 3's entitlement, read through
+ * `analysis_pro_children` by the desk's Home: its own paywall line, only for
+ * a child it is not on for, where it is on sale and nothing refuses it.
  */
 export type FollowedTeam = { id: string; title: string; sub: string | null; score: string | null; href: string }
 export type AnalysisProOffer = { child: string; href: string }
@@ -116,28 +117,29 @@ export function FamilyDesk({ data, following, analysisPro }: { data: DeskData; f
 
         <Chats channels={data.chat?.channels} title="Latest chat" />
 
-        {/* Hooks: nothing is drawn until there is something real to draw. */}
-        {((following?.length ?? 0) > 0 || analysisPro) && (
-          <Box title="Following" label="Following" data-desk-following={following?.length ?? 0}>
-            <div className="mt-2.5">
-              {(following ?? []).map((f) => (
-                <Link key={f.id} href={f.href} className="desk-line">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{f.title}</span>
-                    {f.sub && <span className="block truncate text-[0.8125rem] text-ink-3">{f.sub}</span>}
-                  </span>
-                  {f.score && <span className="score flex-none text-2xl">{f.score}</span>}
-                </Link>
-              ))}
-              {analysisPro && (
-                <div className="desk-line" data-desk-analysis-pro>
-                  <span className="min-w-0 flex-1 text-[0.8125rem] text-ink-3">Want {analysisPro.child}&rsquo;s minutes, stats and full highlights reel?</span>
-                  <Link href={analysisPro.href} className="tap flex-none whitespace-nowrap font-semibold underline underline-offset-2">Analysis Pro</Link>
-                </div>
-              )}
-            </div>
-          </Box>
-        )}
+        {/* Following: the teams a family follows are kept on the phone that followed them (no account
+            needed), so there is no list to read here — the panel is the door to following one, and the
+            followed rows appear when a reader for them is passed. */}
+        <Box title="Following" label="Following" data-desk-following={following?.length ?? 0} action={<Link href="/join/follow" className="tap text-sm font-semibold underline underline-offset-2" data-desk-follow>Follow a team</Link>}>
+          <div className="mt-2.5">
+            {(following ?? []).map((f) => (
+              <Link key={f.id} href={f.href} className="desk-line">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{f.title}</span>
+                  {f.sub && <span className="block truncate text-[0.8125rem] text-ink-3">{f.sub}</span>}
+                </span>
+                {f.score && <span className="score flex-none text-2xl">{f.score}</span>}
+              </Link>
+            ))}
+            {(following?.length ?? 0) === 0 && !analysisPro && <p className="text-sm text-ink-3">Another club’s team, a cousin’s, a rival’s: its games and scores, no account needed.</p>}
+            {/* Agent 3's paywall line: one calm line and Upgrade, only when the entitlement says so. */}
+            {analysisPro && (
+              <div className="pt-1" data-desk-analysis-pro>
+                <AnalysisProLine name={analysisPro.child} what="Minutes, stats and the full highlights reel" href={analysisPro.href} />
+              </div>
+            )}
+          </div>
+        </Box>
       </div>
     </div>
   )

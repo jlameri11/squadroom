@@ -62,7 +62,7 @@ try {
       path: location.pathname,
     }))
     await page.screenshot({ path: `.shots/desk/role-${key}-1440.png`, fullPage: true })
-    const wrong = /couldn.t load|something went wrong|application error|undefined|NaN/i.exec(seen.text)
+    const wrong = (/couldn.t load|something went wrong|application error|\bundefined\b/i.exec(seen.text) ?? /\bNaN\b/.exec(seen.text))
     console.log(`\n  ${key} (${email}) → ${seen.path}\n    desk: ${seen.desk} · rail: ${seen.rail.join(' | ') || 'none'}\n    ${seen.text.slice(0, 420)}`)
     if (errors.length) bad(`${key}: page error ${errors[0]}`)
     else if (wrong) bad(`${key}: the page says "${wrong[0]}"`)

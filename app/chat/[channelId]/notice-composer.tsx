@@ -134,7 +134,7 @@ export function NoticeComposer({
       aria-checked={audience === value}
       onClick={() => setAudience(value)}
       className="flex-1 rounded-lg px-3 py-2 text-sm font-semibold"
-      style={audience === value ? { background: 'var(--surface)', color: 'var(--ink)', boxShadow: '0 1px 2px #0000001a' } : { color: 'var(--ink-2)' }}
+      style={audience === value ? { background: 'var(--surface)', color: 'var(--ink)', boxShadow: 'var(--shadow)' } : { color: 'var(--ink-2)' }}
       data-audience={value}
     >
       {label}
