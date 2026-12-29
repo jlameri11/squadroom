@@ -118,10 +118,16 @@ function SideMenu({ kind, data }: { kind: DeskKind; data: DeskData }) {
     facts.nextEvent = coming[0]?.id ?? null
     facts.nextGame = coming.find((e) => e.type !== 'training')?.id ?? null
     facts.matchBoard = data.on('match_board')
+    facts.team = coming[0] ? (home?.coach?.squads ?? []).find((q) => q.event?.id === coming[0].id)?.team_id ?? null : home?.coach?.squads?.[0]?.team_id ?? null
+    facts.playbook = data.on('playbook')
+    facts.dashboard = data.on('coach_dashboard')
+    facts.review = data.on('match_video')
+    facts.toReview = data.review?.count ?? 0
   } else if (kind === 'family') {
     facts.fees = home?.parent?.todo?.find((t) => t.kind === 'fees')?.count ?? 0
   } else {
     facts.teamChat = (data.chat?.channels ?? []).find((c) => c.type === 'team' && c.status === 'active')?.channel_id ?? null
+    facts.highlights = Boolean(data.highlights?.on)
   }
   // The staff's preview of the player dashboard: the sample player, and every item of the design (each
   // goes to its part of the preview, so none is a dead link).
@@ -132,10 +138,12 @@ function SideMenu({ kind, data }: { kind: DeskKind; data: DeskData }) {
 
   // Who the menu is: the club (its crest) for the people who run it, the person for a family, the player's own name.
   const personal = kind === 'family' || kind === 'player' || kind === 'coach'
-  const name = sample ? sample.player.full_name : personal ? home?.me?.name ?? '' : academy?.name ?? ''
-  const initials = sample?.player.number != null ? String(sample.player.number) : name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
+  const self = kind === 'player' && !sample ? data.player?.player ?? null : null
+  const name = sample ? sample.player.full_name : self ? self.name : personal ? home?.me?.name ?? '' : academy?.name ?? ''
+  const initials = sample?.player.number != null ? String(sample.player.number) : self?.number != null ? String(self.number) : name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
   const under = sample
     ? [sample.player.team_name, sample.player.position].filter(Boolean).join(' · ')
+    : self ? [self.team, academy?.name].filter(Boolean).join(' · ')
     : !home ? ' ' : kind === 'coach' ? [home.coach?.squads?.[0]?.team_name ?? hatWord(home.persona), academy?.name].filter(Boolean).join(' · ')
       : personal ? [hatWord(home.persona), academy?.name].filter(Boolean).join(' · ') : hatWord(home.persona)
 

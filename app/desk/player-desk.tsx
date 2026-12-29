@@ -4,6 +4,9 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import type { DeskData } from '@/lib/desk/use-desk-data'
 import { playerSample, type PlayerDeskData } from '@/lib/desk/player'
+import { refreshDesk } from '@/lib/desk/use-desk-data'
+import { invalidateScreen } from '@/lib/hooks/use-screen'
+import { sendOrQueue } from '@/lib/offline/use-outbox'
 import { gameDay, kickOff } from '@/lib/time'
 import { Band, Box, DeskSkeleton } from './desk-parts'
 import { GoingOut } from './desk-rsvp'
@@ -13,47 +16,66 @@ import { GoingOut } from './desk-rsvp'
  * Dec 2026), drawn from `PlayerDeskData` (lib/desk/player.ts — read the
  * contract there). A part that is null is not drawn.
  *
- * TODAY: 13+ logins are being built (Agent 5), stats, development plans and
- * the training log too (Agent 2), highlights (Agent 5). So a real player
- * login gets the frame and the one part that exists — the next game with
- * Going / Out, from the request their phone Home already makes — and the
- * club's staff can see the whole design at /desk/preview/player with sample
- * data, marked as such. THE LEAD WIRES THE REST in `usePlayerDesk` below
- * when those branches merge: fill `season`, `highlights`, `goals`,
- * `training`, `vote` and `links` from their functions and the panels and
- * menu items appear.
+ * WIRED 29 Dec 2026, after the branches merged: the data is `player_home`
+ * (Agent 5, 0571 — the request a 13–17 player's phone Home makes, with the
+ * same arguments, so the same answer) and `my_highlights` (0580). An answer
+ * goes through `player_answer` and a training rating through
+ * `log_training_effort`, the phone's own writes. The function holds no
+ * money, no form, no contact detail, so neither does this screen. The
+ * club's staff still see the whole design at /desk/preview/player on sample
+ * data, marked as such.
+ *
+ * Not in `player_home`, so not drawn (never invented): the kit and the
+ * arrival time of the next game, a shirt position, progress on a goal (a
+ * plan's goals are listed without a bar), the week's load in a word.
  */
 export function usePlayerDesk(data: DeskData): PlayerDeskData | null {
-  const home = data.home
+  const p = data.player
+  const mine = data.highlights
   return useMemo(() => {
-    if (!home?.academy) return null
-    const name = home.me?.name ?? ''
-    // A player's phone Home is the parent Home for themselves: one card, one "kid" who is them.
-    const card = home.parent?.cards?.[0] ?? null
-    const self = card?.kids?.[0] ?? null
-    const team = (data.chat?.channels ?? []).find((c) => c.type === 'team' && c.status === 'active')?.name ?? card?.event.team_name ?? null
+    if (!p?.player || !p.academy) return null
+    const next = p.next?.[0] ?? null
+    const vote = p.potm_votes_open?.[0] ?? null
+    const clips = mine?.on ? (mine.players.find((x) => x.id === p.player!.id)?.highlights ?? []).filter((h) => !h.hidden) : null
+    const toLog = p.effort?.to_log?.[0] ?? null
     return {
-      academy_id: home.academy.id,
-      timezone: home.academy.timezone,
-      player: { id: self?.player_id ?? '', first_name: name.trim().split(/\s+/)[0] ?? '', full_name: name, number: null, team_name: team, position: null },
-      next: card && self ? { event_id: card.event.id, type: card.event.type, title: card.event.title, starts_at: card.event.starts_at, venue: card.event.venue, kit: null, arrive_at: null, status: self.status, answered_by: self.by_name } : null,
-      vote: null,
-      season: null,
-      highlights: null,
-      make_highlight: null,
-      goals: null,
-      goals_agreed: null,
-      training: null,
-      links: {},
+      academy_id: p.academy.id,
+      timezone: p.academy.timezone,
+      player: { id: p.player.id, first_name: p.player.first_name, full_name: p.player.name, number: p.player.number, team_name: p.player.team, position: null },
+      next: next ? { event_id: next.id, type: next.type, title: next.title, starts_at: next.starts_at, venue: next.venue, kit: null, arrive_at: null, status: next.status, answered_by: next.by_me ? null : next.by_name } : null,
+      vote: vote ? { event_id: vote.id, label: `Player of the Match · ${vote.title}`, href: `/calendar/${vote.id}` } : null,
+      season: p.stats ? { games: p.stats.games, goals: p.stats.goals, assists: p.stats.assists, minutes: p.stats.minutes > 0 ? p.stats.minutes : null, potm: p.stats.potm, note: null } : null,
+      highlights: clips
+        ? clips.slice(0, 4).map((h) => {
+            const last = h.feedback?.[h.feedback.length - 1]
+            return {
+              id: h.id,
+              title: [[h.kind[0].toUpperCase() + h.kind.slice(1), h.event?.title].filter(Boolean).join(' · '), h.minute != null ? `${h.minute}’` : null].filter(Boolean).join(' · '),
+              feedback: last?.body ?? null,
+              coach: last?.by ?? null,
+              state: h.reviewed ? ('reviewed' as const) : ('sent' as const),
+              href: `/highlights/${h.id}`,
+            }
+          })
+        : null,
+      make_highlight: clips ? '/highlights/new' : null,
+      goals: p.plan && p.plan.goals.length > 0 ? p.plan.goals.slice(0, 4).map((g) => ({ id: g.id, title: g.goal, progress: null })) : null,
+      goals_agreed: p.plan ? (p.plan.status === 'shared' ? 'Waiting for your parent to agree' : p.plan.review_on ? `Agreed · review ${p.plan.review_on}` : 'Agreed with your coach') : null,
+      training: toLog ? { event_id: toLog.id, session: toLog.title, rpe: null, load: null } : null,
+      links: clips ? { highlights: '/highlights' } : {},
     }
-  }, [home, data.chat])
+  }, [p, mine])
 }
 
 export function PlayerDesk({ data, preview }: { data: DeskData; preview?: boolean }) {
   const real = usePlayerDesk(data)
   const sample = useMemo(() => (preview ? playerSample() : null), [preview])
   const d = sample ?? real
-  if (!d) return <DeskSkeleton />
+  if (!d) {
+    // A login that is not (or no longer) a 13–17 player's: the phone Home says what to do; this draws nothing of its own.
+    if (!preview && data.player && !data.player.player) return <p className="desk-pad text-sm text-ink-3" data-desk-player-closed>Your player account is not open here. <Link href="/settings/me" className="tap underline underline-offset-2">Me</Link></p>
+    return <DeskSkeleton />
+  }
   return <PlayerHome d={d} sample={Boolean(sample)} />
 }
 
@@ -82,7 +104,7 @@ export function PlayerHome({ d, sample }: { d: PlayerDeskData; sample: boolean }
                 <div className="mt-2 text-sm text-ink-2">{[n.kit ? `Kit: ${n.kit.toLowerCase()}` : null, n.arrive_at ? `arrive ${kickOff(n.arrive_at, tz)}` : null].filter(Boolean).join(' · ')}</div>
               )}
               <div className="mt-4">
-                <GoingOut academyId={d.academy_id} eventId={n.event_id} playerId={d.player.id} name="you" status={n.status === 'maybe' ? null : n.status} inert={sample} />
+                <GoingOut academyId={d.academy_id} eventId={n.event_id} playerId={d.player.id} name="you" status={n.status === 'maybe' ? null : n.status} inert={sample} asPlayer={!sample} />
               </div>
               {n.answered_by && <p className="mt-3 text-[0.8125rem] text-ink-3">{n.answered_by} said</p>}
               {d.vote && (
@@ -141,14 +163,14 @@ export function PlayerHome({ d, sample }: { d: PlayerDeskData; sample: boolean }
                 {d.goals.map((g) => (
                   <div key={g.id} className="mt-3.5 text-sm">
                     {g.title}
-                    <div className="desk-meter" role="img" aria-label={`${g.title}: ${g.progress}%`}><i style={{ width: `${Math.max(0, Math.min(100, g.progress))}%` }} /></div>
+                    {g.progress != null && <div className="desk-meter" role="img" aria-label={`${g.title}: ${g.progress}%`}><i style={{ width: `${Math.max(0, Math.min(100, g.progress))}%` }} /></div>}
                   </div>
                 ))}
                 {d.goals_agreed && <div className="mt-3 text-xs text-ink-3">{d.goals_agreed}</div>}
               </div>
             </Box>
           )}
-          {d.training && <TrainingLog t={d.training} inert={sample} />}
+          {d.training && <TrainingLog key={d.training.event_id} t={d.training} inert={sample} onRate={sample ? undefined : (rpe) => void sendOrQueue({ kind: 'rpc', fn: 'log_training_effort', args: { p_event: d.training!.event_id, p_rpe: rpe } }).then(() => { invalidateScreen('player_home'); refreshDesk() })} />}
         </div>
       )}
     </div>

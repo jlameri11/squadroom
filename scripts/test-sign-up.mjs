@@ -233,7 +233,7 @@ try {
     const { context, page } = await open(JOIN)
     await page.waitForSelector('[data-join-landing]', { timeout: 20000 })
     const what = await page.$eval('[data-join-what]', (e) => e.innerText.replace(/\s+/g, ' '))
-    ;/^Join U8 SPL at Demo Academy/.test(what) ? ok(`the landing: crest and "${what}"`) : bad(`landing: "${what}"`)
+    ;/^Join U8 SPL at Demo Academy/i.test(what) ? ok(`the landing: crest and "${what}"`) : bad(`landing: "${what}"`)
     ;(await page.$('[data-join-crest]')) ? ok('with the club\'s crest') : bad('no crest')
     const links = await page.$$eval('[data-join-landing] a', (as) => as.map((a) => [a.innerText.trim(), a.getAttribute('href')]))
     links.some(([t, h]) => t === 'Create account' && h?.startsWith('/signup?next=')) && links.some(([t, h]) => t === 'Sign in' && h?.startsWith('/signin?next='))
@@ -270,7 +270,7 @@ try {
     await page.waitForSelector('[data-join-form]', { timeout: 30000 }).catch(() => null)
     page.url().endsWith(JOIN) && (await page.$('[data-join-form]')) ? ok('…and lands straight back on the join request for that team') : bad(`landed on ${page.url()}`)
     const heading = await page.$eval('[data-join-form]', (e) => e.innerText.replace(/\s+/g, ' ')).catch(() => '')
-    ;/Join U8 SPL/.test(heading) && /as Signup Parent/.test(heading) ? ok('"Join U8 SPL · Demo Academy · as Signup Parent" — no name, mobile or email asked again') : bad(`form: ${heading.slice(0, 160)}`)
+    ;/Join U8 SPL/i.test(heading) && /as Signup Parent/i.test(heading) ? ok('"Join U8 SPL · Demo Academy · as Signup Parent" — no name, mobile or email asked again') : bad(`form: ${heading.slice(0, 160)}`)
     ;(await page.$('[data-join-email]')) || (await page.$('input[autocomplete="name"]')) ? bad('the form asks for the name or email again') : ok('nothing repeated')
     await type(page, '[data-join-child-name]', 'Signup Child')
     await page.$eval('[data-join-child-dob]', (i) => {

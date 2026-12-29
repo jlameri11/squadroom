@@ -13874,6 +13874,7 @@ export type Database = {
         Returns: string
       }
       coach_pro_state: { Args: { p_academy: string }; Returns: Json }
+      coach_team_places: { Args: { p_team: string }; Returns: Json }
       comp_analysis_pro: {
         Args: {
           p_id: string

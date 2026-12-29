@@ -108,7 +108,7 @@ export function FindMyClub() {
         ) : (
           <ul className="mt-3 flex flex-col gap-2.5" data-find-results={shown.length}>
             {shown.map((c) => {
-              const colour = c.primary_colour ?? '#101012'
+              const colour = c.primary_colour ?? '#0B0B0C'
               return (
                 <li key={c.slug} className="rounded-xl border p-3.5" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }} data-club={c.slug}>
                   <div className="flex items-center gap-3">

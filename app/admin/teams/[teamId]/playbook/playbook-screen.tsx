@@ -122,7 +122,7 @@ function PlaybookScreen({ teamId }: { teamId: string }) {
       <div className="mt-3 flex flex-wrap gap-1.5 rounded-xl p-1" style={{ background: 'var(--surface-2)' }} role="tablist" aria-label="Playbook">
         {TABS.map((t) => (
           <button key={t.kind} type="button" role="tab" aria-selected={tab === t.kind} onClick={() => setTab(t.kind)} data-playbook-tab={t.kind}
-            className="min-w-fit flex-1 rounded-lg px-2 py-2 text-sm font-semibold" style={tab === t.kind ? { background: 'var(--surface)', boxShadow: '0 1px 2px #0000001f' } : { color: 'var(--ink-2)' }}>
+            className="min-w-fit flex-1 rounded-lg px-2 py-2 text-sm font-semibold" style={tab === t.kind ? { background: 'var(--surface)', boxShadow: 'var(--shadow)' } : { color: 'var(--ink-2)' }}>
             {t.label}
           </button>
         ))}

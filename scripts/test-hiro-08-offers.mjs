@@ -359,7 +359,7 @@ try {
     check((await words(o.page, '[data-bulk-bar]')).includes('2 ticked'), 'tap 1 — the pencilled team: both of its trialists are ticked')
     taps += (await tapOn(o.page, '[data-bulk="offer"]')) ? 1 : 0 // 2: Make offers
     const sheet = await words(o.page, '[data-bulk-confirm="offer"]')
-    check(/Offer 2 places/.test(sheet) && /a deposit of \$100\.00 holds the place, the rest of \$200\.00/.test(sheet), 'tap 2 — Make offers: one confirm, with the squad for that team chosen and the fee as one total', sheet.slice(0, 200))
+    check(/Offer 2 places/i.test(sheet) && /a deposit of \$100\.00 holds the place, the rest of \$200\.00/.test(sheet), 'tap 2 — Make offers: one confirm, with the squad for that team chosen and the fee as one total', sheet.slice(0, 200))
     check((await o.page.$eval('[data-offer-squad]', (s) => s.value)) === squad.id, 'the squad program of the pencilled team is the one offered')
     await shots(o.page, 'make-offers-confirm')
     taps += (await tapOn(o.page, '[data-bulk-go]')) ? 1 : 0 // 3: Send 2 offers
@@ -429,7 +429,8 @@ try {
     const f = await phone(fam.browserCookies)
     await f.go(`/offer/${offers.Quill}?k=${qLink}`, '[data-offer-kind]')
     const t = await words(f.page, '[data-offer-kind]')
-    check(/Quill has been offered a place in/.test(t) && /2099/.test(t) && /Demo Academy/.test(t), 'the offer page: the team, the season, the club', t.slice(0, 200))
+    // The heading is in capitals by CSS since the look.
+    check(/Quill has been offered a place in/i.test(t) && /2099/.test(t) && /Demo Academy/i.test(t), 'the offer page: the team, the season, the club', t.slice(0, 200))
     const feeText = await words(f.page, '[data-offer-fee]')
     check(/\$300\.00/.test(feeText) && /Deposit of \$100\.00 now, the rest of \$200\.00 by/.test(feeText) && /One total/.test(feeText) && /non-refundable/.test(feeText), 'the fee as ONE total with the deposit split and the club’s words', feeText)
     check(await has(f.page, '[data-conduct-sign]'), 'the Code of Conduct to read and sign')

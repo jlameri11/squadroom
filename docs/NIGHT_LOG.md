@@ -21,6 +21,34 @@ cancelled at Stripe.
 
 ---
 
+**What's new, 29 Dec 2026 (Tue), third deploy at about 7:30 pm, for Joey.**
+- The new look is live: the new typefaces and tokens on every screen, and on
+  a screen 1024px or wider the white side-menu desk for five kinds of person
+  (club, league, coach, family, player), with the coach's and organiser's
+  Homes built to the 23 Dec designs and the row of key numbers with trends
+  under the club's band (a dash where a number cannot be measured, a trend
+  only when both periods exist).
+- The desk now reads the other branches' work: events on their day, "to do"
+  rows for unanswered invitations and refunds, highlights to review, a
+  coach's league position (new, 0551) and minutes shared, the Analysis Pro
+  line for a family, and a teenager's own Home.
+- Headings are in capitals now (the look's rule). Seventeen older suites and
+  the live check compared exact words and were corrected; no app words
+  changed. In Trials a star character became the star icon.
+- The white-label plan is written: `docs/WHITE_LABEL.md` (item 37).
+- **The database was unreachable from about 5:29 to 6:34 pm** (Cloudflare 522
+  on every read, the management API timing out too, Supabase still listing
+  the project healthy). The live site could not read data for that hour. It
+  happened in the middle of a full test run; Postgres kept logging, so it
+  was not a crash, and the cause was not established. Worth a look at the
+  project's usage graphs for that hour, and a reason to give the tests a
+  database of their own one day.
+- Built and waiting to be proven on the database: hiro items 3–7 and 14
+  (Agent 1) and team management 17–20, 22–24 (Agent 2).
+- Not seen with real data yet: a real 13–17 login on the desk, a club's
+  event tiles with a real event, "minutes shared fairly" with a number, the
+  Analysis Pro line drawn.
+
 **What's new, 29 Dec 2026 (Tue), second deploy at about 4:10 pm, for Joey.**
 Four of the five agents' branches are merged, proven and live (all off until
 a club adds them, except the two that are core):
@@ -1506,6 +1534,7 @@ Exact steps are in NEEDS JOEY below.
 
 | Date | What | Outcome |
 |---|---|---|
+| 29 Dec 2026 (Tue), about 7:30 pm Sydney | **The look** at `389b98f`: tokens, typefaces, icons, the white side-menu desk for five kinds of person, the coach and organiser Homes of the 23 Dec designs, the KPI row (0550), the desk wired to events, highlights, Analysis Pro, the teen Home and a coach's league position (0551). | Full suite in two halves (the first stopped at the demo snapshot when the database became unreachable, 5:29–6:34 pm): 227 suites; 210 green as run, 17 green after suite corrections for capital headings (1,026 assertions re-run, no app file changed). 382 migrations applied; 386 database checks. Build and secret scan clean; `check-live` green after its own name check was made case-blind; `check-real-nrifa` green. |
 | 29 Dec 2026 (Tue), about 4:10 pm Sydney | **Four agent branches merged** at `2d7ef29`: club admin (hiro 10–13, 15, 16, 36; 0367–0385, 0486–0487), Coach Pro's features (hiro 21, 28–35; 0400, 0462–0484), money and sign-in (billing dormant, Analysis Pro not on sale, passkeys, Apple/Google hidden; 0520–0530), people and events (three ways in, host an event, player accounts 13+ off by default, highlights; 0560–0581), and 0582 (a refusal's advice restored). All behind switches except the three ways in and events, which are core. | Full suite: 226 suites, 7,065 assertions; 204 suites green in the run, the other 22 green on a second run (17 unchanged, 5 after fixes: one migration, four suite corrections). 380 migrations replay from empty; 385 database checks. Build and secret scan clean; `check-live` green; `check-real-nrifa` green. |
 | 29 Dec 2026 (Tue), about 12:45 pm Sydney | **Everything finished since 7 Dec** at `97b924a`: hiro 1 (clubs ↔ competitions, 0340–0341), hiro 2 (live today by ground, 0343), Coach Pro itself (0450–0451, test mode), the match board and time on field (hiro 25–26, 0453–0458), the line-up planner (hiro 27, 0459–0461), Code of Conduct and deposits (hiro 9, 0364–0366), trials to offers (hiro 8, 0361–0363), and the Club desk (0338, the first design: the left rail). Every one is off until a club adds it; the desk shows at 1024px and wider for the people who run a club or league | Full suite green on 22 Dec on this commit (197 suites in two halves, 160 then 37, all passing; a Supabase timeout cut the run twice; pay-now and stripe-e2e are by hand). Desk checks: the real Open-Meteo call, the desk as Treasurer, Secretary, Registrar, Welfare officer and President, the two-step wall at 1440, the production build and secret scan. `check-live` green; `check-real-nrifa` green. The tree did not change between the run and the deploy |
 | 7 Dec 2026 (Mon), about 12:20 pm Sydney | **Joey's four decisions of 7 Dec** at `410fab5`: the demo/real split (the app itself is unchanged by it; data and suites), /support, /privacy and /terms with a contact form (0336), Block a person in chat (0337), the push key reader for Apple, and 2 Dec's undeployed work (a club's invite by email, 0334; the native tap listener; Settings' two-step wording) | Full suite green first (187 suites, 4,772 assertions; rls re-run after an API error page). `check-live` green; /support, /privacy, /terms, /nrifa, /demo-academy and /c/demo-spring-gala answer 200 on the live site |

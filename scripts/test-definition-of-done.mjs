@@ -357,7 +357,7 @@ try {
         const r = await readHome(page)
         const ids = r.blocks.map((b) => b.id)
         const faults = []
-        if (!r.bar.includes('Inner West')) faults.push('does not name the club')
+        if (!r.bar.toLowerCase().includes('inner west')) faults.push('does not name the club') // the bar's title is in capitals by CSS (the look, 22 Dec 2026)
         if (!r.bar.includes(want.word)) faults.push(`the bar does not say ${want.word} ("${r.bar}")`)
         if (r.kind !== want.kind) faults.push(`a ${r.kind ?? 'missing'} Home, not the ${want.kind}'s`)
         if (r.layout !== 'lean' || r.tabs !== want.tabs) faults.push(`tabs ${r.tabs || 'none'} (${r.layout})`)

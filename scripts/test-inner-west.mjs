@@ -129,7 +129,7 @@ try {
     })
     const ids = r.blocks.map((b) => b.id)
     const faults = []
-    if (!r.bar.includes('Inner West FC')) faults.push('the bar does not name Inner West FC')
+    if (!r.bar.toLowerCase().includes('inner west fc')) faults.push('the bar does not name Inner West FC') // capitals by CSS since the look
     if (!r.bar.includes(want.word)) faults.push(`the bar does not say ${want.word}`)
     if (r.kind !== want.kind) faults.push(`a ${r.kind ?? 'missing'} Home, not the ${want.kind}'s`)
     if (r.tabs !== want.tabs) faults.push(`tabs ${r.tabs || 'none'}`)

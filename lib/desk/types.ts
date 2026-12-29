@@ -107,3 +107,31 @@ export type DeskKpis =
       results: Pair<{ in: number; total: number }> | null
       entry_fees: { paid: number; total: number; owed_cents: number } | null
     }
+
+/** `desk_events` (0563): the club's own events this week, and what each is waiting on. Null to anyone who does not run the club. */
+export type DeskEvents = {
+  week: { id: string; title: string; starts_at: string; venue: string | null; going: number | null; capacity: number | null; href: string }[]
+  todo: { kind: 'event_refunds' | 'event_not_answered'; event_id: string; title: string; starts_at: string; count: number; href: string }[]
+}
+
+/** One highlight as `app_private.highlight_json` hands it over (0580). Never a contact detail; feedback is seen by the family too. */
+export type DeskHighlight = {
+  id: string
+  player_id: string
+  player: string
+  team: string | null
+  event: { id: string; title: string; starts_at: string } | null
+  minute: number | null
+  kind: string
+  note: string | null
+  created_at: string
+  reviewed: boolean
+  hidden?: boolean
+  feedback: { id: string; body: string; at: string; by: string }[]
+}
+
+/** `analysis_pro_children` (Agent 3): the reader's children and whether Analysis Pro is on for each. */
+export type AnalysisProChildren = {
+  on_sale: boolean
+  children: { kind: 'player' | 'own'; id: string; name: string; team: string | null; club: string | null; pro: { on: boolean; via: 'team' | 'own' | null; refusal: string | null } }[]
+}

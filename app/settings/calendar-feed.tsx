@@ -128,7 +128,7 @@ export function CalendarFeed() {
         {confirmRotate ? (
           <div className="mt-2 flex gap-2">
             <button onClick={rotate} disabled={busy}
-                    className="flex-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+                    className="flex-1 rounded-lg bg-[var(--no)] px-3 py-1.5 text-xs font-semibold text-no-ink disabled:opacity-50">
               {busy ? 'Working…' : 'Yes, break the old link'}
             </button>
             <button onClick={() => setConfirmRotate(false)}

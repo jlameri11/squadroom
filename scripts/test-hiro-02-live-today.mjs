@@ -201,7 +201,7 @@ try {
 
     const live = await open(`/c/${SLUG}/live`)
     const said = await text(live.page)
-    check(/Nothing here/.test(said) && !said.includes(TAG) && !(await live.page.$('[data-live-game]')), `/c/${SLUG}/live says "Nothing here" and names nothing`, said.slice(0, 160))
+    check(/Nothing here/i.test(said) && !said.toLowerCase().includes(TAG.toLowerCase()) && !(await live.page.$('[data-live-game]')), `/c/${SLUG}/live says "Nothing here" and names nothing`, said.slice(0, 160))
     await live.context.close()
   }
 
@@ -400,7 +400,7 @@ try {
 
       const dp = await open(`/c/${DRAFT}/live`)
       const said = await text(dp.page)
-      check(/Nothing here/.test(said) && !said.includes(TAG), 'the unpublished one\'s page: "Nothing here"', said.slice(0, 120))
+      check(/Nothing here/i.test(said) && !said.toLowerCase().includes(TAG.toLowerCase()), 'the unpublished one\'s page: "Nothing here"', said.slice(0, 120))
       await dp.context.close()
     }
     {
@@ -452,7 +452,7 @@ try {
       const { data: a } = await anon.rpc('public_live_today', { p_slug: SLUG })
       check(!error && a === null, 'the organiser removes it and the database answers nothing again', error?.message)
       const off = await open(`/c/${SLUG}/live`)
-      check(/Nothing here/.test(await text(off.page)), 'and the page says "Nothing here"')
+      check(/Nothing here/i.test(await text(off.page)), 'and the page says "Nothing here"')
       await off.context.close()
     }
   } finally {

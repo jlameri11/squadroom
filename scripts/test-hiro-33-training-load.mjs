@@ -125,8 +125,14 @@ try {
 
   head('6. In a browser, 375 × 812')
   {
+    // Home asks ONE question at a time, the latest session first. On an evening the demo's own training has just
+    // started and is asked about too: those are answered for the length of this block (and the answers taken
+    // away again), so the card on the screen is this suite's session whatever the time of day.
+    const ahead = ((await parent.client.rpc('my_rpe_prompts')).data ?? []).filter((p) => p.event_id !== tr.id)
+    for (const p of ahead) await admin.from('training_loads').insert({ event_id: p.event_id, player_id: p.player_id, academy_id: DEMO_ACADEMY, team_id: U8, rpe: 5, minutes: 60, session_at: p.starts_at, logged_as: 'coach' })
+    const putBack = async () => { for (const p of ahead) await admin.from('training_loads').delete().eq('event_id', p.event_id).eq('player_id', p.player_id) }
     const { context, page } = await h.open(parent, '/')
-    await page.waitForSelector('[data-rpe-prompt]', { timeout: 30000 })
+    await page.waitForSelector(`[data-rpe-prompt="${tr.id}"]`, { timeout: 30000 }).catch(() => null)
     const card = await h.text(page, '[data-rpe-prompt]')
     check(/How hard was training for Zoe\?/.test(card) && (await page.$$('[data-rpe-prompt] [data-rpe]')).length === 10, 'a parent\'s Home has one quiet card: "How hard was training for Zoe?" with 1 to 10')
     check(await h.fits(page), 'no sideways scroll at 375px')
@@ -137,6 +143,7 @@ try {
     const z = await rowOf(tr.id, ZOE)
     check(z?.rpe === 6 && z.load === 540, 'one tap answers it (6 × 90 = 540) and that question is gone')
     await context.close()
+    await putBack()
   }
   {
     const { context, page } = await h.open(coach, `/calendar/${tr.id}`)
