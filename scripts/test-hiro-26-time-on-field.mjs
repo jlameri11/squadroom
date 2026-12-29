@@ -328,13 +328,14 @@ try {
     await context.close()
     await takeBackPro()
     const { context: c2, page: p2 } = await open(coach, `/admin/teams/${U8}`)
-    await p2.waitForSelector('[data-coach-pro-lock]', { timeout: 30000 })
-    check(/Minutes per player are part of Coach Pro/.test(await text(p2, '[data-coach-pro-lock]')) && await p2.$('[data-team-minutes]') === null, 'without Coach Pro: one line in its place')
+    await p2.waitForSelector('[data-coach-pro-lock="Match board"]', { timeout: 30000 })
+    check(/Minutes per player are part of Coach Pro/.test(await text(p2, '[data-coach-pro-lock="Match board"]')) && await p2.$('[data-team-minutes]') === null, 'without Coach Pro: one line in its place')
     await c2.close()
     await setSwitch(false)
     const { context: c3, page: p3 } = await open(coach, `/admin/teams/${U8}`)
     await sleep(2500)
-    check(await p3.$('[data-coach-pro-lock]') === null && await p3.$('[data-team-minutes]') === null && !/Minutes this season|Coach Pro/i.test(await text(p3)), 'with the switch off: nothing at all')
+    // Its own lock and list: the squad's page has other Coach Pro features' cards when a full run lends their switches.
+    check(await p3.$('[data-coach-pro-lock="Match board"]') === null && await p3.$('[data-team-minutes]') === null && !/Minutes this season|Minutes per player/i.test(await text(p3)), 'with the switch off: nothing at all')
     await c3.close()
   }
 } catch (e) {

@@ -468,6 +468,8 @@ export function EventDetail({
           {/* Availability first, for a family and for a coach (Joey, 4 Nov). */}
           {yourAnswer}
           {whosComing}
+          {/* hiro 30: the plan shared before the game, where a parent looks before a game. */}
+          {plan}
           {/* F-07: the coach's match-day list — what ticks itself and what to tick. */}
           {!cancelled && isCoach && event.type === 'match' && <MatchDayChecklist eventId={event.id} />}
           {details}
@@ -492,7 +494,6 @@ export function EventDetail({
           {!cancelled && <Lineup eventId={event.id} canSee={isCoach} />}
           {/* hiro 27: what the coach chose to tell this family, privately. */}
           {!cancelled && !isCoach && event.team_id && <LineupNote eventId={event.id} teamId={event.team_id} orgId={event.academy_id} />}
-          {plan}
           {/* X-01: the game as it happens — the coach taps, the chat and the timeline follow. */}
           {!cancelled && <LiveScore eventId={event.id} />}
           {result}

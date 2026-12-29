@@ -63,7 +63,7 @@ try {
   const gFree = await makeGame('no gate', 170)
   const g1 = await makeGame('the form', 160)
   const g2 = await makeGame('the whistle', 150)
-  const g3 = await makeGame('the file', 140, { external_ref: `${TAG}-ref` })
+  const g3 = await makeGame('the file', 110, { external_ref: `${TAG}-ref` })
   const g4 = await makeGame('the board', 130)
   const g5 = await makeGame('the browser', 120)
 
@@ -197,7 +197,7 @@ try {
   // ------------------------------------------------------------------------
   head('6. In a browser, 375 × 812')
   {
-    const { context, page } = await h.open(coach, `/calendar/${g5}`)
+    const { context, page } = await h.open(coach, `/calendar/${g5}#sheet`)
     await page.waitForSelector('[data-add-score]', { timeout: 30000 })
     await page.waitForSelector('[data-safety-card="todo"]', { timeout: 30000 })
     check(/Safety check/.test(await h.text(page, '[data-safety-card]')), 'the game page shows the coach the check to do')
@@ -210,7 +210,7 @@ try {
     await page.waitForSelector('[data-safety-check] [data-check-heads]', { timeout: 20000 })
     await sleep(300)
     const sheet = await h.text(page, '[data-safety-check]')
-    check(/Any head knocks or suspected concussions today\?/.test(sheet) && /Cards and suspensions/.test(sheet), 'Save the result opens the check on one sheet: head knocks, then cards and suspensions')
+    check(/Any head knocks or suspected concussions today\?/.test(sheet) && /Cards and suspensions/i.test(sheet), 'Save the result opens the check on one sheet: head knocks, then cards and suspensions')
     check(await page.$eval('[data-save-check]', (b) => b.disabled), 'the check cannot be saved until the head-knock question is answered')
     // A look at the full sheet: yes → a player; a red card typed → the staff-only prompt.
     await h.tap(page, '[data-knock="yes"]')
@@ -234,16 +234,18 @@ try {
     const sc5 = await scoreOf(g5)
     check(taps === 3 && sc5.our_score === 2 && sc5.their_score === 0, `from the typed score to a saved result in ${taps} taps (Save the result, No, Save the check)`, JSON.stringify(sc5))
     check(/Safety check done by .*: no head knocks reported/.test(await h.text(page, '[data-safety-done]')), 'and the page keeps one quiet line: "Safety check done … no head knocks reported"')
-    await h.shot(page, 'done', true)
+    await page.$eval('[data-safety-done]', (el) => el.scrollIntoView({ block: 'center' }))
+    await h.shot(page, 'done')
     await context.close()
   }
   // The waiting card after the whistle.
-  const g6 = await makeGame('waiting', 100)
+  const g6 = await makeGame('waiting', 90)
   for (const kind of ['kick_off', 'goal_for', 'full_time']) await coach.client.rpc('live_tick', { p_event: g6, p_kind: kind })
   {
-    const { context, page } = await h.open(coach, `/calendar/${g6}`)
+    const { context, page } = await h.open(coach, `/calendar/${g6}#sheet`)
     await page.waitForSelector('[data-safety-card="held"]', { timeout: 30000 })
     check(/Full time 1–0 is waiting/.test(await h.text(page, '[data-safety-card]')), 'after the whistle the game page says "Full time 1–0 is waiting" with Start')
+    await page.$eval('[data-safety-card]', (el) => el.scrollIntoView({ block: 'center' }))
     await h.shot(page, 'waiting')
     await h.tap(page, '[data-start-check]')
     await page.waitForSelector('[data-safety-check] [data-check-heads]')
@@ -251,7 +253,7 @@ try {
     await context.close()
   }
   {
-    const { context, page } = await h.open(parent, `/calendar/${g6}`)
+    const { context, page } = await h.open(parent, `/calendar/${g6}#sheet`)
     await page.waitForSelector('[role="tablist"]', { timeout: 30000 })
     await sleep(2000)
     check(await page.$('[data-safety-card]') === null && await page.$('[data-safety-done]') === null && !/Safety check/i.test(await h.text(page)), 'a parent sees nothing of the check on the game page')
@@ -259,7 +261,7 @@ try {
   }
   await h.unlend()
   {
-    const { context, page } = await h.open(coach, `/calendar/${g6}`)
+    const { context, page } = await h.open(coach, `/calendar/${g6}#sheet`)
     await page.waitForSelector('[data-coach-pro-lock="Result safety checks"]', { timeout: 30000 })
     check(/Result safety checks are part of Coach Pro/.test(await h.text(page, '[data-coach-pro-lock="Result safety checks"]')), 'switch on without Coach Pro: the one-line lock in its place')
     await h.shot(page, 'lock')
@@ -267,7 +269,7 @@ try {
   }
   await h.setSwitch('safety_gates', false)
   {
-    const { context, page } = await h.open(coach, `/calendar/${g6}`)
+    const { context, page } = await h.open(coach, `/calendar/${g6}#sheet`)
     await page.waitForSelector('[role="tablist"]', { timeout: 30000 })
     await sleep(2000)
     check(await page.$('[data-safety-card]') === null && await page.$('[data-coach-pro-lock="Result safety checks"]') === null && !/Safety check/i.test(await h.text(page)), 'switch off: nothing on the game page')
