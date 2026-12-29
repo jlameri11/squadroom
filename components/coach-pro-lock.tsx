@@ -82,7 +82,9 @@ export function CoachProLock({ teamId, feature, line, orgId }: { teamId: string;
   }
 
   return (
-    <div className="card flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3" data-coach-pro-lock={feature} data-team={teamId}>
+    // mt-3: a lock stands where its feature would, and the feature's own top gap went with it — two locks, or a
+    // lock under a card, sat flush. Under a wrapper that already has a gap the two margins collapse into one.
+    <div className="card mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3" data-coach-pro-lock={feature} data-team={teamId}>
       <p className="min-w-0 flex-1 basis-40 text-sm" data-lock-line>{line}</p>
       {!pro.loaded ? null : may && pro.available ? (
         <button type="button" onClick={() => setOpen(true)} className="min-w-fit flex-none rounded-full px-3.5 py-2 text-sm font-semibold"
