@@ -8,6 +8,7 @@ import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { Development } from './development'
 import { SeasonStats } from './season-stats'
 import { ProSections } from './pro-sections'
+import { ProfileSection } from './profile-section'
 
 type Card = {
   id: string
@@ -189,6 +190,11 @@ export function PlayerCard({ playerId }: { playerId: string }) {
           {error}
         </p>
       )}
+
+      {/* hiro 7: position, the armband, attendance, an injured flag and the seasons — nothing unless the club added it. */}
+      <WhenOn feature="player_profile">
+        <ProfileSection playerId={card.id} firstName={(card.preferred_name || card.full_name).split(' ')[0]} />
+      </WhenOn>
 
       {/* hiro 29–34: the Coach Pro sections, for the child's own family and the club — nothing unless the club added one. */}
       {card.can_edit && <ProSections playerId={card.id} />}
