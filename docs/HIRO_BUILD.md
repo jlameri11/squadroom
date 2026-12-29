@@ -191,14 +191,14 @@ CLAUDE.md binds everything. On top of it:
 | 14 | Club-wide rosters | `rosters` (existing) | 0379–0381 |
 | 15 | Squad-wide view | `squad_view` | 0382–0384 |
 | 16 | Season analysis | `season_analysis` | 0385–0387 |
-| 17 | Chat groups | `chat_groups` | 0388–0390 |
-| 18 | Attendance reasons | `attendance_reasons` | 0391–0393 |
-| 19 | Branded alerts | `branded_alerts` | 0394–0396 |
-| 20 | PotM voting | `potm_voting` | 0397–0399 |
+| 17 | Chat groups | `chat_groups` | 0600 |
+| 18 | Attendance reasons | `attendance_reasons` | 0601 |
+| 19 | Branded alerts | `branded_alerts` | 0602 |
+| 20 | PotM voting | `potm_voting` | 0603 |
 | 21 | Leaderboards | `leaderboards` | 0400–0402 |
-| 22 | Video and clips | `match_video` (existing) + `video_clips` | 0403–0405 |
-| 23 | Match kit | `match_kit` | 0406–0408 |
-| 24 | Official duties | `official_duties` | 0409–0411 |
+| 22 | Video and clips | `match_video` (existing) + `video_clips` | 0604 |
+| 23 | Match kit | `match_kit` | 0605 |
+| 24 | Official duties | `official_duties` | 0606 |
 | pro | Coach Pro itself | none: it is the add-on | 0450–0452 |
 | 25 | Match board | `match_board` (Pro) | 0453–0455 |
 | 26 | Time on field | `match_board` (Pro) | 0456–0458 |
@@ -242,6 +242,13 @@ CLAUDE.md binds everything. On top of it:
 | 21 | done 22 Dec | see git log | `test-hiro-21-leaderboards` (24) | 0400 `academies.leaderboards_audience` (staff / team) and `leaderboards_min_age` (default 10), `team_leaderboard(team)`, `club_leaderboards(academy)`, `set_leaderboards(academy, audience, min_age)`, `my_leaderboards(academy)`. Free club switch (key added at the end of the lists). Nothing stored: `event_player_stats` plus the goals of a game not saved yet (`event_ticker`). 0401–0402 unused. |
 | 34 | done 22 Dec | see git log | `test-hiro-34-career-record` (14) | 0480 `player_career(player)` (staff, or the family through `family_may_read`); nothing stored — `event_player_stats` by the game's squad and that squad's season; cards from the league sheet for a league game, the board or the result check for a club game. 0481–0482 unused. |
 | 35 | done 22 Dec | see git log | `test-hiro-35-coach-dashboard` (22) | 0483 `coach_dashboard(team)`: reads only, each column from its own feature's tables and helpers and only where that feature is on for the team. A club suspension is lifted from its chip (0462's function). 0484 corrects the stand-down flag (0483 flagged everybody). 0485 unused. |
+| 17 | done 29 Dec | see git log | `test-hiro-17-chat-rooms` (28) | 0600 `channels.audience` gains 'parents' and 'staff' (People's 0571 has 'players'); one room of each kind a squad (unique index); `team_rooms(team)`, `open_team_room(team, audience)`, `close_team_room(team, audience)` (archives, never deletes); members kept by a trigger on `team_members`; in a players' room only players and coaches write. Numbered 0600, not the table's 0388: it depends on 0571. The players' room with two cleared coaches is proved in test-rls 6000 (the demo has one coach who is not Joey). |
+| 18 | done 29 Dec | see git log | `test-hiro-18-attendance-reasons` (30) | 0601 `attendance_details` (closed to browsers), `attendance_details(event)`, `set_attendance_detail(event, player, reason, note, tags[])`, `player_attendance(player)` (staff with tags; the family and a 13+ player's own login without). 0099's register and `take_register` are untouched. |
+| 19 | done 29 Dec | see git log | `test-hiro-19-club-alerts` (27) | 0602 kind `club_alert` (through `add_notification_kinds`), `club_alerts` (closed to browsers), a trigger on `notification_queue` that puts the club's name on five kinds while the switch is on, `club_alert_targets(academy)`, `preview_club_alert(academy, scope)`, `send_club_alert(academy, kind, scope, body)`. Left on purpose (29 Dec): the crest as the push's own icon — `claim_notifications` does not return the payload, so it means re-making the shared push function's return type, `lib/push/drain.ts` and `public/sw.js`; not small. |
+| 20 | done 29 Dec | see git log | `test-hiro-20-squad-vote` (33) | 0603 kind `potm_vote`; a trigger on `potm_votes` refuses a vote for yourself (a teen's login is found through `app_private.teen_player`, never `players.profile_id` alone); `potm_vote(event)`, `open_squad_vote(event)`, `close_squad_vote(event, player)`, `player_potm(player)`. Votes are cast through 0202's own `vote_player_of_match`; with the switch on, the old family-vote line on the stats card steps aside. |
+| 22 | done 29 Dec | see git log | `test-hiro-22-video-moments` (28) | 0604 `event_videos` gains `kickoff_ms`, `second_half_ms`, `marks`; `video_moments(video)`, `set_video_timeline`, `mark_video`, `unmark_video`. No second clip store: a clip is People's 0580 highlight (`make_highlight`, `may_make_highlight`), and the highlight maker reads `game`, `video` and `at` from the address. Not proved in a browser: seeking an uploaded file (the suite's video is a link). |
+| 23 | done 29 Dec | see git log | `test-hiro-23-match-kit` (24) | 0605 `teams.kit_alt`, `kit_keeper` (beside 0121's `kit_home`, `kit_away`), `events.kit_field`, `kit_field_words`, `kit_keeper_words`, `kit_note`; `event_kit(event)`, `set_match_kit(event, …)`, `set_team_kits(team, …)`; a trigger on `notification_queue` adds the kit to `event_reminder` and `selected`. |
+| 24 | done 29 Dec | see git log | `test-hiro-24-official-duties` (29) | 0606 kind `official_duty`, `event_officials` (closed to browsers), `event_officials(event)`, `set_event_official(event, role, profile, name)`, `my_official_duties(academy)`, `decline_official_duty(event, role)`. A league game's referee is read from 0161's `referee_appointments`, not copied. Not proved: a league-appointed referee in a browser (the suite's game is the club's own). |
 
 ## What already exists (survey, 20 Dec 2026)
 

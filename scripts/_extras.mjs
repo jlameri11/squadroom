@@ -30,6 +30,8 @@ export const ALL_EXTRAS = [
   'leaderboards',
   // The master brief, Agent 5 (0570): taking it back ends any login a suite left approved.
   'player_accounts',
+  // hiro Part 2, team management (items 17–24; 0600–0606).
+  'chat_groups', 'attendance_reasons', 'branded_alerts', 'potm_voting', 'video_clips', 'match_kit', 'official_duties',
 ]
 
 /** Lend every feature to every organisation (or the ones named). Returns the function that takes them back. */

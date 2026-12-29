@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { ShareCard } from '@/components/share-card'
 import { DEFAULT_TZ } from '@/lib/time'
 import { Icon } from '@/components/icons'
+import { useFeatures } from '@/lib/features'
 
 type Row = { id: string; name: string; preferred_name: string | null; number: number | null; goals: number; assists: number; minutes: number | null; potm: boolean; note: string | null; votes: number | null }
 type Stats = {
@@ -35,6 +36,8 @@ export function EventStats({ eventId }: { eventId: string }) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // hiro 20: with the squad vote on, the vote is its own card (components/team/squad-vote.tsx) and this card's family vote steps aside.
+  const squadVote = useFeatures().on('potm_voting')
 
   useEffect(() => {
     let live = true
@@ -126,7 +129,7 @@ export function EventStats({ eventId }: { eventId: string }) {
               ))}
             </ul>
           )}
-          {s.vote_enabled && (
+          {s.vote_enabled && !squadVote && (
             <div className="mt-3 border-t pt-2.5" style={{ borderColor: 'var(--line-2)' }} data-vote>
               {s.vote_open ? (
                 <>
@@ -150,7 +153,7 @@ export function EventStats({ eventId }: { eventId: string }) {
               )}
             </div>
           )}
-          {s.can_edit && (
+          {s.can_edit && !squadVote && (
             <div className="mt-2.5 flex items-center justify-between text-xs">
               <label className="flex items-center gap-2 text-ink-2">
                 <input type="checkbox" checked={s.vote_enabled} onChange={(e) => openVote(e.target.checked)} disabled={busy} data-vote-toggle />

@@ -38,6 +38,9 @@ export type FeatureKey =
   | 'leaderboards'
   // The master brief (22 Dec 2026), Agent 5: a 13–17 player's own login, with a parent's yes (0570–0571).
   | 'player_accounts'
+  // hiro Part 2, team management (items 17–24; 0600–0606). A club's switch each, free (not Coach Pro).
+  // `match_video` above is item 22's other half: the moments on a game's video need both.
+  | 'chat_groups' | 'attendance_reasons' | 'branded_alerts' | 'potm_voting' | 'video_clips' | 'match_kit' | 'official_duties'
 
 export const FEATURES: { key: FeatureKey; label: string; what: string; builtYet?: false }[] = [
   { key: 'registrations_csv', label: 'Registrations spreadsheet', what: 'Download the registrations as a CSV with a column per question — the whole club or one program. For the staff and the Registrar.' },
@@ -148,6 +151,14 @@ export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club
   { key: 'leaderboards', label: 'Leaderboards', what: 'Goals, assists and minutes this season.', for: 'club' },
   // The master brief, Agent 5 (0570–0571): a player of 13 to 17 gets their own login once a parent approves. Off, nobody under 18 has one.
   { key: 'player_accounts', label: 'Player accounts (13+)', what: 'A teen’s own login, with a parent’s yes.', for: 'club' },
+  // hiro Part 2, team management (0600–0606).
+  { key: 'chat_groups', label: 'Chat rooms by audience', what: 'Parents-only, players-only and coaches’ rooms per squad.', for: 'club' },
+  { key: 'attendance_reasons', label: 'Attendance reasons', what: 'Why they missed it, staff tags, a history.', for: 'club' },
+  { key: 'branded_alerts', label: 'Club alerts', what: 'Weather and ground calls, only to those affected.', for: 'club' },
+  { key: 'potm_voting', label: 'Squad vote', what: 'Players and parents vote Player of the Match.', for: 'club' },
+  { key: 'video_clips', label: 'Video moments', what: 'A game’s goals and marks on its video.', for: 'club' },
+  { key: 'match_kit', label: 'Match kit', what: 'Which kit for each game, keeper too.', for: 'club' },
+  { key: 'official_duties', label: 'Official duties', what: 'A concussion spotter and the referee per game.', for: 'club' },
 ]
 
 /** The features Coach Pro unlocks, in the order the Coach Pro screen lists them (read from EXTRAS' `pro` flag). */

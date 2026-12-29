@@ -2,6 +2,7 @@
 
 import { RpePrompt } from '@/components/load/effort'
 import { LeaderboardLines } from '@/components/leaderboard'
+import { MyDuties } from '@/components/team/officials'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { WhyOut } from '@/components/why-out'
@@ -56,6 +57,8 @@ export function ParentHome({ data, academyId, tz }: { data: ParentData; academyI
       <Tables academyId={academyId} />
       {/* hiro 21: the squad's leaderboard, only where the club lets its families see it. */}
       <LeaderboardLines academyId={academyId} />
+      {/* hiro 24: a duty this adult is rostered for (concussion spotter) — nothing unless the club added official duties. */}
+      <MyDuties academyId={academyId} />
     </>
   )
 }

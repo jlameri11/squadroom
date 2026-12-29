@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { WhenOn } from '@/components/when-on'
+import { VideoMoments } from '@/components/team/video-moments'
 
 type Video = { id: string; kind: 'link' | 'upload'; url: string | null; path: string | null; title: string | null; at: string; by: string | null }
 type Data = { can_add: boolean; played: boolean; videos: Video[] }
@@ -106,7 +108,7 @@ export function MatchVideo({ eventId }: { eventId: string }) {
           <div key={v.id} className="mb-3 last:mb-0" data-video={v.id} data-kind={v.kind}>
             {v.kind === 'upload' ? (
               signed[v.id] ? (
-                <video controls playsInline preload="metadata" src={signed[v.id]} className="w-full rounded-lg bg-black" style={{ maxHeight: 260 }} />
+                <video id={`game-video-${v.id}`} controls playsInline preload="metadata" src={signed[v.id]} className="w-full rounded-lg bg-black" style={{ maxHeight: 260 }} />
               ) : (
                 <p className="text-sm text-ink-3">Loading the video…</p>
               )
@@ -125,6 +127,8 @@ export function MatchVideo({ eventId }: { eventId: string }) {
               {v.by && ` · ${v.by}`}
               {d.can_add && <button onClick={() => remove(v.id)} disabled={busy !== null} className="tap ml-auto underline underline-offset-2" data-video-remove>Remove</button>}
             </p>
+            {/* hiro 22: the game's moments on this video, and a clip from one (the club's switch `video_clips`). */}
+            <WhenOn feature="video_clips"><VideoMoments videoId={v.id} eventId={eventId} kind={v.kind} url={v.url} /></WhenOn>
           </div>
         ))}
 
