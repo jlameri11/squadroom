@@ -1795,7 +1795,7 @@ one and is meant to reach hundreds of academies.
   `app_private.analysis_pro_for(player)` the day that function exists.
   `scripts/test-people-04-player-highlights.mjs`.
 - **Three things the people suites taught on the shared database (Agent 5,
-  29 Dec 2026; 0573–0574).** A trigger declared `UPDATE OF role` does not
+  29 Dec 2026; 0573, 0581).** A trigger declared `UPDATE OF role` does not
   fire for an update that names only `roles` — and since 0237 the hats ARE
   the `roles` array (`addHat` writes it), so a refusal on memberships must
   name both columns (0573 found a 14-year-old's account could be given the
