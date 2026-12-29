@@ -114,12 +114,12 @@ export function SquadVote({ eventId }: { eventId: string }) {
                 <p className="text-sm">It’s a tie. You choose:</p>
                 <div className="mt-1.5 flex flex-wrap gap-2">
                   {tie.map((p) => (
-                    <button key={p.id} type="button" className="btn-quiet" disabled={busy} onClick={() => void run('close_squad_vote', { p_event: eventId, p_player: p.id })} data-tie-pick={p.id}>{p.name}</button>
+                    <button key={p.id} type="button" className="btn btn-quiet" disabled={busy} onClick={() => void run('close_squad_vote', { p_event: eventId, p_player: p.id })} data-tie-pick={p.id}>{p.name}</button>
                   ))}
                 </div>
               </div>
             ) : (
-              <button type="button" className="btn-quiet mt-2.5 w-full" disabled={busy || !v.tally?.length} onClick={() => void run('close_squad_vote', { p_event: eventId })} data-vote-close>
+              <button type="button" className="btn btn-quiet mt-2.5 w-full" disabled={busy || !v.tally?.length} onClick={() => void run('close_squad_vote', { p_event: eventId })} data-vote-close>
                 {busy ? 'Closing…' : 'Close the vote and name the winner'}
               </button>
             )}

@@ -127,7 +127,7 @@ export function MatchKit({ eventId, teamId, compact = false }: { eventId: string
           {error && <p className="mt-2 text-sm" role="alert" style={{ color: 'var(--no)' }} data-kit-error>{error}</p>}
           <div className="mt-3 flex gap-2">
             <button type="button" className="btn min-w-fit flex-1" disabled={busy || !which} onClick={() => void save()} data-kit-save>{busy ? 'Saving…' : 'Save the kit'}</button>
-            <button type="button" className="btn-quiet" onClick={() => setEditing(false)}>Cancel</button>
+            <button type="button" className="btn btn-quiet" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </div>
       )}

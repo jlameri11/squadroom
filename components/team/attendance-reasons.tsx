@@ -49,7 +49,7 @@ export function AttendanceReasons({ eventId }: { eventId: string }) {
   const came = d?.players.filter((p) => p.status === 'present') ?? []
   return (
     <section className="mt-4" data-attendance-reasons>
-      <button type="button" className="btn-quiet w-full" aria-expanded={open} onClick={() => setOpen(!open)} data-reasons-toggle>
+      <button type="button" className="btn btn-quiet w-full" aria-expanded={open} onClick={() => setOpen(!open)} data-reasons-toggle>
         {open ? 'Hide reasons and tags' : 'Reasons and tags'}
       </button>
       {open && d === null && <p className="card mt-2 p-3.5 text-sm text-ink-2">The register’s reasons are for the squad’s coach.</p>}

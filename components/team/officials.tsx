@@ -158,7 +158,7 @@ export function MyDutyHere({ eventId, academyId }: { eventId: string; academyId:
           {x.declined ? (
             <p className="mt-2 text-sm text-ink-3" data-duty-declined>You said you can’t do it. The coach has been told.</p>
           ) : (
-            <button type="button" className="btn-quiet mt-2.5 w-full" disabled={busy} onClick={() => void decline(x.role)} data-duty-decline>{busy ? 'Telling the coach…' : 'I can’t do it'}</button>
+            <button type="button" className="btn btn-quiet mt-2.5 w-full" disabled={busy} onClick={() => void decline(x.role)} data-duty-decline>{busy ? 'Telling the coach…' : 'I can’t do it'}</button>
           )}
           {error && <p className="mt-2 text-sm" role="alert" style={{ color: 'var(--no)' }}>{error}</p>}
         </section>

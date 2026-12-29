@@ -144,7 +144,7 @@ export default async function TeamPage(props: { params: Promise<{ teamId: string
       <WhenOn feature="chat_groups"><TeamRooms teamId={team.id} /></WhenOn>
       {/* hiro item 19: an alert in the club's name to this squad's people. */}
       <WhenOn feature="branded_alerts">
-        <Link href={`/admin/alerts?team=${team.id}`} className="btn-quiet mt-6 block w-full text-center" data-alert-squad>Send this squad an alert</Link>
+        <Link href={`/admin/alerts?team=${team.id}`} className="btn btn-quiet mt-6 w-full" data-alert-squad>Send this squad an alert</Link>
       </WhenOn>
       {/* hiro item 29: who is standing down after a head knock, with the return steps. */}
       <TeamStandDowns teamId={team.id} orgId={team.academy_id} />

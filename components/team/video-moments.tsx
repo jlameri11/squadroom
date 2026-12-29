@@ -123,10 +123,10 @@ export function VideoMoments({ videoId, eventId, kind, url }: { videoId: string;
             <input value={h2} onChange={(e) => setH2(e.target.value)} placeholder="38:10" inputMode="numeric" className="mt-0.5 w-full rounded-lg border bg-transparent px-3 py-2 text-base" style={line} data-timeline-second />
           </label>
           {kind === 'upload' && (
-            <button type="button" className="btn-quiet col-span-2" onClick={() => { const n = nowMs(); if (n !== null) setKo(clockOf(n)) }} data-timeline-now>Kick-off is where the video is now</button>
+            <button type="button" className="btn btn-quiet col-span-2" onClick={() => { const n = nowMs(); if (n !== null) setKo(clockOf(n)) }} data-timeline-now>Kick-off is where the video is now</button>
           )}
           <button type="button" className="btn" disabled={busy} onClick={() => void saveTimeline()} data-timeline-save>{busy ? 'Saving…' : 'Save'}</button>
-          <button type="button" className="btn-quiet" onClick={() => setSetting(false)}>Cancel</button>
+          <button type="button" className="btn btn-quiet" onClick={() => setSetting(false)}>Cancel</button>
         </div>
       )}
 
@@ -189,7 +189,7 @@ export function VideoMoments({ videoId, eventId, kind, url }: { videoId: string;
           <select value={markKind} onChange={(e) => setMarkKind(e.target.value)} aria-label="Kind of moment" className="col-span-2 w-full rounded-lg border bg-transparent px-3 py-2 text-base" style={line} data-mark-kind>
             {MARK_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
           </select>
-          <button type="button" className="btn-quiet col-span-2" disabled={busy || !at.trim() || !label.trim()} onClick={() => void addMark()} data-mark-save>{busy ? 'Saving…' : 'Mark this moment'}</button>
+          <button type="button" className="btn btn-quiet col-span-2" disabled={busy || !at.trim() || !label.trim()} onClick={() => void addMark()} data-mark-save>{busy ? 'Saving…' : 'Mark this moment'}</button>
         </div>
       )}
       {error && <p className="mt-2 text-sm" role="alert" style={{ color: 'var(--no)' }} data-moments-error>{error}</p>}

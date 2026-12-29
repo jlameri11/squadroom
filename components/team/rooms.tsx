@@ -77,9 +77,9 @@ export function TeamRooms({ teamId }: { teamId: string }) {
               <div className="mt-2.5 flex gap-2">
                 {r.open && r.channel_id && <Link href={`/chat/${r.channel_id}`} className="btn min-w-fit flex-1 text-center" data-room-go>Open the chat</Link>}
                 {r.open ? (
-                  <button type="button" className="btn-quiet min-w-fit flex-1" disabled={busy !== null} onClick={() => void set(r.audience, false)} data-room-close>{busy === r.audience ? 'Closing…' : 'Close the room'}</button>
+                  <button type="button" className="btn btn-quiet min-w-fit flex-1" disabled={busy !== null} onClick={() => void set(r.audience, false)} data-room-close>{busy === r.audience ? 'Closing…' : 'Close the room'}</button>
                 ) : (
-                  !short && <button type="button" className="btn-quiet w-full" disabled={busy !== null} onClick={() => void set(r.audience, true)} data-room-open>{busy === r.audience ? 'Opening…' : 'Open this room'}</button>
+                  !short && <button type="button" className="btn btn-quiet w-full" disabled={busy !== null} onClick={() => void set(r.audience, true)} data-room-open>{busy === r.audience ? 'Opening…' : 'Open this room'}</button>
                 )}
               </div>
             </li>
