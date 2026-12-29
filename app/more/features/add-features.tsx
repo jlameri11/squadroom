@@ -67,7 +67,8 @@ export function AddFeatures() {
                   return (
                     <li key={e.key} className="row justify-between gap-3" data-extra={e.key} data-on={added ? '1' : '0'}>
                       <span className="min-w-0">
-                        <span className="flex items-center gap-2">
+                        {/* The Coach Pro tag drops under a long name at 375 rather than cutting it to "Result safety c…". */}
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="min-w-0 truncate font-medium">{e.label}</span>
                           {/* 0450: also needs the team's Coach Pro (More → Coach Pro). */}
                           {e.pro && <span className="tag flex-none" data-pro-pill>Coach Pro</span>}
