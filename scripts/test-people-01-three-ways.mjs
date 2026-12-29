@@ -473,6 +473,8 @@ try {
       if (scheme === 'light') {
         await tap(page, '[data-home-add]')
         await page.waitForSelector('[data-three-ways]', { timeout: 30_000 })
+        // The title follows once the page has asked whether this person is already in a club.
+        await page.waitForSelector('[data-back-home]', { timeout: 15_000 }).catch(() => {})
         const h1 = await page.$eval('[data-three-ways] h1', (e) => e.innerText)
         check(/add a club or team/i.test(h1) && Boolean(await page.$('[data-back-home]')), 'one tap to the three choices, titled for somebody who already has a club, with the way back')
         await shot(page, '09-add-from-home-light')
