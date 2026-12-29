@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squadroom — Organiser dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAFAF8}
+a{color:#0B0B0C}a:hover{color:#13233F}
+.bc{font-family:'Barlow Condensed',sans-serif;font-weight:700;text-transform:uppercase;line-height:1}
+.lbl{font-size:11px;letter-spacing:1.3px;font-weight:600;text-transform:uppercase;color:#8F8C86}
+.side a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;text-decoration:none;color:#45433F;font:700 17px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.4px;border-left:4px solid transparent}
+.side a.on{color:#0B0B0C;border-left-color:{{league}};background:#F4F2EE}
+.side a b{margin-left:auto;font:600 12px Inter,sans-serif;background:#0B0B0C;color:#fff;border-radius:3px;padding:2px 7px}
+.col{background:#fff;border:1px solid #E6E3DC;border-top:4px solid #0B0B0C;border-radius:4px;padding:22px;min-width:0}
+.kpi{background:#fff;border:1px solid #E6E3DC;border-radius:4px;padding:16px 18px;min-width:0}
+.kpi .v{font:700 40px/1 'Barlow Condensed',sans-serif;margin-top:8px}
+.up{font:600 12px Inter,sans-serif;color:#166534}.dn{font:600 12px Inter,sans-serif;color:#B91C1C}.mid{font:600 12px Inter,sans-serif;color:#6B6862}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 0;border-top:1px solid #EEEBE5}
+.go{border:0;border-radius:4px;padding:9px 14px;font:600 13px Inter,sans-serif;background:#0B0B0C;color:#fff;cursor:pointer;white-space:nowrap}
+.alt{border:1px solid #CFCBC2;border-radius:4px;padding:8px 13px;font:600 13px Inter,sans-serif;background:#fff;color:#0B0B0C;cursor:pointer;white-space:nowrap}
+.gr{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #EEEBE5;font-size:14px}
+.toast{margin-top:16px;background:#fff;color:#0B0B0C;border-radius:4px;padding:12px 16px;display:inline-flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px;max-width:380px}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: Inter, system-ui, sans-serif; color: #0B0B0C; background: #FAFAF8">
+
+<nav aria-label="League menu" class="side" style="flex: 0 0 248px; background: #fff; border-right: 1px solid #E6E3DC; padding: 20px 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 0 18px 18px; border-bottom: 1px solid #EEEBE5; margin-bottom: 10px">
+<div style="width: 42px; height: 42px; border-radius: 6px; background: {{league}}; color: #fff; font: 700 14px Inter, sans-serif; display: flex; align-items: center; justify-content: center">PL</div>
+<div><div class="bc" style="font-size: 20px">Premier League</div><div style="font-size: 12px; color: #6B6862">Organiser · Season 4</div></div>
+</div>
+<div class="lbl" style="padding: 8px 18px 4px">Competition</div>
+<a href="#" class="on"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="1"/><path d="M3 9.5h18"/></svg>This weekend</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Draw</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6"/></svg>Results<b>2</b></a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c1-4 3.7-6 7-6s6 2 7 6"/></svg>Referees<b>3</b></a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>Clubs</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9v6h4l6 4V5L8 9z"/></svg>Notices</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16v16H4zM8 15l3-3 2 2 3-4"/></svg>Discipline</a>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="1"/><path d="M2.5 10.5h19"/></svg>Entry fees</a>
+<div class="lbl" style="padding: 16px 18px 4px">Events</div>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM12 13v4M8 21h8"/></svg>Tournaments</a>
+<div style="flex: 1"></div>
+<a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</a>
+</nav>
+
+<main style="flex: 1 1 760px; min-width: 0">
+<section style="background: {{league}}; color: #fff; padding: 28px 32px 26px; position: relative">
+<div class="lbl" style="color: rgba(255,255,255,.7)">Friday 15 January · Round 6</div>
+<h1 class="bc" style="margin: 8px 0 0; font-size: 60px">54 games this weekend.</h1>
+<div style="margin-top: 10px; font-size: 15px; color: rgba(255,255,255,.85)">6 grounds · 18 clubs · Summer Cup on Saturday</div>
+<div class="toast" role="status"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 7.9z"/><path d="M9 20l1-2M13 20l1-2"/></svg><div><b>Rain Saturday · 80% at ELS Hall Park</b><div style="font-size: 12px; color: #6B6862">14 games there · decide by Friday 6 pm</div></div></div>
+</section>
+
+<div style="padding: 24px 32px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
+<div class="kpi"><div class="lbl">Results in · round 5</div><div class="v">52/54</div><div class="up">▲ faster than round 4</div></div>
+<div class="kpi"><div class="lbl">Referees appointed</div><div class="v">51/54</div><div class="dn">▼ 3 games uncovered</div></div>
+<div class="kpi"><div class="lbl">Entry fees paid</div><div class="v">16/18</div><div class="mid">$3,600.00 still to come</div></div>
+<div class="kpi"><div class="lbl">Last notice seen</div><div class="v">92%</div><div class="up">▲ 6 pts on the one before</div></div>
+</div>
+
+<div style="padding: 20px 32px 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start">
+<section class="col" aria-label="Needs you">
+<h2 class="bc" style="margin: 0; font-size: 28px">Needs you</h2>
+<div class="row" style="margin-top: 10px"><div><div style="font-weight: 600">2 results missing · round 5</div><div style="font-size: 13px; color: #6B6862">U12 Rovers v Hawks · U10 City v United</div></div><button class="go">Enter</button></div>
+<div class="row"><div><div style="font-weight: 600">3 games with no referee</div><div style="font-size: 13px; color: #6B6862">Sat 9:00, 10:30 · Sun 11:00</div></div><button class="go">Offer to pool</button></div>
+<div class="row"><div><div style="font-weight: 600">1 match sheet dispute</div><div style="font-size: 13px; color: #6B6862">U14 St Ives v NRIFA · score differs</div></div><button class="alt">Look</button></div>
+<div class="row"><div><div style="font-weight: 600">ELS Hall Park, Saturday</div><div style="font-size: 13px; color: #6B6862">Tells 14 games' clubs, refs and families</div></div><button class="alt">Close ground</button></div>
+</section>
+
+<section class="col" aria-label="This weekend by ground">
+<h2 class="bc" style="margin: 0; font-size: 28px">Saturday by ground</h2>
+<div class="lbl" style="margin-top: 14px">ELS Hall Park · Field 1</div>
+<div class="gr"><span class="bc" style="font-size: 20px">9:00</span><span>U9 Joga v NRIFA</span><span style="font-size: 12px; color: #B91C1C; font-weight: 600">No ref</span></div>
+<div class="gr"><span class="bc" style="font-size: 20px">10:00</span><span>U10 St Ives v Ravens</span><span style="font-size: 12px; color: #6B6862">R. Hall</span></div>
+<div class="lbl" style="margin-top: 14px">Cintra Park · Field 2</div>
+<div class="gr"><span class="bc" style="font-size: 20px">9:00</span><span>U12 Rovers v City</span><span style="font-size: 12px; color: #6B6862">T. Ng</span></div>
+<div class="gr"><span class="bc" style="font-size: 20px">10:30</span><span>U14 Hawks v United</span><span style="font-size: 12px; color: #B91C1C; font-weight: 600">No ref</span></div>
+<a href="#" style="display: inline-block; margin-top: 10px; font-weight: 600; font-size: 14px">All 54 games →</a>
+</section>
+
+<section class="col" aria-label="Summer Cup">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="bc" style="margin: 0; font-size: 28px">Summer Cup</h2><span class="lbl">Saturday</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; text-align: center">
+<div><div class="bc" style="font-size: 44px">24</div><div class="lbl">Teams</div></div>
+<div><div class="bc" style="font-size: 44px">48</div><div class="lbl">Games</div></div>
+<div><div class="bc" style="font-size: 44px">310</div><div class="lbl">Following</div></div>
+</div>
+<div class="row" style="margin-top: 14px"><span>Draw published · links sent to 24 coaches</span></div>
+<div class="row"><span>2 teams not claimed by a coach yet</span><a href="#" style="font-weight: 600">Resend</a></div>
+<div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap"><button class="go">Live scores page</button><button class="alt">Share QR</button></div>
+</section>
+</div>
+<p style="padding: 0 32px 24px; margin: 0; font-size: 12px; color: #8F8C86">Sample data</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"league":{"editor":"color","default":"#5B1F2E"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return { league: this.props.league ?? '#5B1F2E' };
+}
+}
+</script>
+</body>
+</html>

@@ -99,3 +99,4 @@ Rules on top of HIRO_BUILD.md's:
 
 | When | What | Commit | Suite |
 |---|---|---|---|
+| 22–29 Dec | Step 0: everything in progress committed; desk checks; full suite green (197 suites); production build; DEPLOYED 29 Dec 12:45 pm | `97b924a` | all |
