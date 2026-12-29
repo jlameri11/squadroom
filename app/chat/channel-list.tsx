@@ -115,7 +115,7 @@ export function ChannelList({ channels }: { channels: Row[] }) {
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search games, squads, people and messages"
+        placeholder="Search anything"
         aria-label="Search games, squads, people and messages"
         type="search"
         className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
