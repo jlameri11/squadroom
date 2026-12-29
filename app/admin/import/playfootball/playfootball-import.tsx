@@ -1,5 +1,6 @@
 'use client'
 
+import { ImportSteps } from '@/components/import-steps'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { AppBar, Screen } from '@/components/app-shell'
@@ -135,6 +136,7 @@ export function PlayfootballImport() {
       <AppBar title="PlayFootball export" meta={academy?.name ?? ''} back="/admin/import" />
       <Screen>
         <div className="p-4">
+          <ImportSteps kind="playfootball" step={result ? 3 : headers.length > 0 ? 2 : 1} />
           {academy === null && <p className="text-sm text-ink-2">You are not in a club yet.</p>}
           <p className="text-sm text-ink-2">
             In PlayFootball, as your club&apos;s admin, export your registrations and choose the file

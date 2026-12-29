@@ -1,5 +1,7 @@
 'use client'
 
+import { useFeatures } from '@/lib/features'
+import type { NoticeClubsSeen } from './notice-clubs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -103,6 +105,22 @@ export function ChannelView({
     () => (notices && isHost ? messages.filter((m) => !m.deleted_at && /^[0-9a-f-]{36}$/.test(m.id)).slice(-20).map((m) => m.id).join(',') : ''),
     [messages, notices, isHost]
   )
+  // Hiro item 5 (0352): per notice, which entered clubs have opened it — asked
+  // only when the league has added `notice_nudge`; nothing new otherwise.
+  const nudgeOn = useFeatures(notices && isHost ? academyId : undefined).on('notice_nudge') && Boolean(notices && isHost)
+  const [clubsSeen, setClubsSeen] = useState<Record<string, NoticeClubsSeen>>({})
+  const [clubsTick, setClubsTick] = useState(0)
+  useEffect(() => {
+    if (!noticeIdsKey || !nudgeOn) return
+    let live = true
+    void supabase.current.rpc('notice_clubs_seen' as never, { p_channel: channelId, p_message_ids: noticeIdsKey.split(',') } as never).then(({ data }) => {
+      if (!live || !data) return
+      const next: Record<string, NoticeClubsSeen> = {}
+      for (const r of data as unknown as NoticeClubsSeen[]) next[r.message_id] = r
+      setClubsSeen(next)
+    })
+    return () => { live = false }
+  }, [channelId, noticeIdsKey, nudgeOn, clubsTick])
   useEffect(() => {
     if (!noticeIdsKey) return
     let live = true
@@ -286,7 +304,7 @@ export function ChannelView({
               showDay={showDaySeparator(topLevel, i)}
               onReply={() => setReplyTo(m)}
               receipt={m.sender_id === myId ? receipts[m.id] ?? null : null}
-              notice={notices ? { reach: reach[m.id] ?? null } : null}
+              notice={notices ? { reach: reach[m.id] ?? null, clubs: clubsSeen[m.id] ?? null, onNudged: () => setClubsTick((n) => n + 1) } : null}
             />
             {threads.has(m.id) && (
               <div className="mb-2 ml-4">

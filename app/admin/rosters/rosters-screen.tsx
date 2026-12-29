@@ -8,6 +8,7 @@ import { ScreenSkeleton } from '@/components/screen-skeleton'
 import { WhenOn } from '@/components/when-on'
 import { DEFAULT_TZ } from '@/lib/time'
 import { count } from '@/lib/plural'
+import { AllRosters } from './all-rosters'
 
 type GroundDay = { event_id: string; title: string; venue: string | null; venue_id: string | null; date: string; spots: number; filled: number; open: number; games: number }
 type DayWithout = { venue_id: string; venue: string; date: string; games: number }
@@ -151,6 +152,9 @@ export function RostersScreen() {
           )}
         </section>
       </WhenOn>
+
+      {/* Hiro item 14: every job and duty of every squad, who has done what, and the file. */}
+      <AllRosters orgId={org.id} timezone={org.timezone} />
     </div>
   )
 }

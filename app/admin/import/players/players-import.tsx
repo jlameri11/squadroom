@@ -1,10 +1,11 @@
 'use client'
 
+import { ImportSteps } from '@/components/import-steps'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { AppBar, Screen } from '@/components/app-shell'
 import { createClient } from '@/lib/supabase/client'
-import { PLAYER_FIELDS, suggestMapping, toKitSize, toSockSize } from '@/lib/import/columns'
+import { GUARDIAN_FIELDS, PLAYER_FIELDS, suggestMapping, toKitSize, toSockSize } from '@/lib/import/columns'
 import { count } from '@/lib/plural'
 
 type Row = Record<string, unknown>
@@ -30,6 +31,9 @@ type Prepared = {
   shirt_size: string | null
   shorts_size: string | null
   socks_size: string | null
+  guardian_email: string
+  guardian_name: string
+  guardian_phone: string
   problem?: string
 }
 
@@ -39,6 +43,8 @@ type Result = {
   matched: number
   numbered: number
   problems: { row: number; name: string; problem: string }[]
+  /** Hiro item 6: the parents on the lines, when the importer asked for them. */
+  parents?: { linked: number; waiting: number; already: number; skipped: { row: number; name: string; why: string }[] }
 }
 
 type Batch = {
@@ -99,6 +105,19 @@ export function PlayersImport({
   const [result, setResult] = useState<Result | null>(null)
   const [undo, setUndo] = useState<Undo | null>(null)
   const [recent, setRecent] = useState<Batch[] | null>(null)
+  // Hiro item 6. Offered only to the people the database lets link a parent
+  // (owners, admins, the Registrar): `member_record_gaps` answers null to anybody else.
+  const [mayParents, setMayParents] = useState(false)
+  const [waiting, setWaiting] = useState(0)
+  const [withParents, setWithParents] = useState(false)
+  useEffect(() => {
+    let live = true
+    void createClient().rpc('member_record_gaps' as never, { p_academy: academyId } as never).then(({ data }) => {
+      const g = data as unknown as { waiting: number } | null
+      if (live && g) { setMayParents(true); setWaiting(g.waiting ?? 0) }
+    })
+    return () => { live = false }
+  }, [academyId])
 
   // The club's last few imports, each undoable until it has been.
   const loadRecent = useCallback(async () => {
@@ -134,7 +153,7 @@ export function PlayersImport({
       const cols = Object.keys(parsed[0])
       setHeaders(cols)
       setRows(parsed)
-      setMapping(suggestMapping(cols, PLAYER_FIELDS))
+      setMapping(withParents ? { ...suggestMapping(cols, GUARDIAN_FIELDS), ...suggestMapping(cols, PLAYER_FIELDS) } : suggestMapping(cols, PLAYER_FIELDS))
       setFileName(file.name)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'That file could not be read.')
@@ -196,10 +215,13 @@ export function PlayersImport({
         shirt_size: toKitSize(text(row, 'shirt_size')),
         shorts_size: toKitSize(text(row, 'shorts_size')),
         socks_size: toSockSize(text(row, 'socks_size')),
+        guardian_email: withParents ? text(row, 'guardian_email').toLowerCase() : '',
+        guardian_name: withParents ? text(row, 'guardian_name') : '',
+        guardian_phone: withParents ? text(row, 'guardian_phone') : '',
         problem,
       }
     })
-  }, [rows, mapping, teamIndex])
+  }, [rows, mapping, teamIndex, withParents])
 
   const good = prepared.filter((p) => !p.problem)
   const skipped = prepared.filter((p) => p.problem)
@@ -261,6 +283,34 @@ export function PlayersImport({
       // Problem rows are numbered within their chunk; make them the file's lines.
       totals.problems.push(...(part.problems ?? []).map((pr) => ({ ...pr, row: chunk[pr.row - 1]?.index ?? pr.row })))
     }
+    // The parents, after every player is in: found by the same name and birthday.
+    const withAddress = withParents ? good.filter((p) => p.guardian_email) : []
+    if (withAddress.length > 0) {
+      const parents = { linked: 0, waiting: 0, already: 0, skipped: [] as { row: number; name: string; why: string }[] }
+      for (let at = 0; at < withAddress.length; at += CHUNK) {
+        const chunk = withAddress.slice(at, at + CHUNK)
+        setBusy(`Parents… ${Math.min(at + chunk.length, withAddress.length)} of ${withAddress.length}`)
+        const { data, error } = await supabase.rpc('import_guardians' as never, {
+          p_academy: academyId,
+          p_batch: batchId,
+          p_rows: chunk.map((p) => ({
+            full_name: p.full_name, dob: p.dob, gender: p.gender || undefined,
+            guardian_email: p.guardian_email, guardian_name: p.guardian_name || undefined, guardian_phone: p.guardian_phone || undefined,
+          })),
+        } as never)
+        if (error) {
+          setBusy(null)
+          setResult(totals)
+          return setError(`The players are in, but the parents were not added: ${error.message}`)
+        }
+        const part = data as unknown as NonNullable<Result['parents']>
+        parents.linked += part.linked
+        parents.waiting += part.waiting
+        parents.already += part.already
+        parents.skipped.push(...(part.skipped ?? []).map((sk) => ({ ...sk, row: chunk[sk.row - 1]?.index ?? sk.row })))
+      }
+      totals.parents = parents
+    }
     setBusy(null)
     setResult(totals)
     void loadRecent()
@@ -281,6 +331,7 @@ export function PlayersImport({
       <AppBar title="Import a roster" meta={academyName} back="/admin/import" />
       <Screen>
         <div className="p-4">
+          <ImportSteps kind="players" step={result ? 3 : headers.length > 0 ? 2 : 1} />
           <p className="text-sm text-ink-2">
             A spreadsheet of players — whatever your club already keeps, the whole club in one file
             if a column names each squad. Squadroom reads the headings, suggests which column is
@@ -289,10 +340,28 @@ export function PlayersImport({
           {/* Said up front, because somebody will arrive with a file that has
               a parent phone column and wonder why it was ignored. */}
           <p className="mt-2 rounded-lg p-2.5 text-xs" style={{ background: 'var(--surface-2)', color: 'var(--ink-2)' }}>
-            Parent names and numbers are <b>not</b> imported, even if your file has them. Families
+            Parent names and numbers are <b>not</b> imported{withParents ? ' as members' : ', even if your file has them'}. Families
             join with your team&apos;s code and you approve them — that is what keeps a stranger out
             of a channel full of children&apos;s names.
           </p>
+          {mayParents && (
+            <label className="mt-2 flex items-start gap-2.5 rounded-lg border p-2.5 text-sm" style={{ borderColor: 'var(--line)' }} data-import-parents>
+              <input type="checkbox" checked={withParents} className="mt-0.5 h-5 w-5 flex-none" data-import-parents-tick
+                onChange={(e) => {
+                  setWithParents(e.target.checked)
+                  if (e.target.checked && headers.length > 0) setMapping((m) => ({ ...suggestMapping(headers, GUARDIAN_FIELDS), ...m }))
+                }} />
+              <span>
+                <b>Link parents by their email address.</b>{' '}
+                <span className="text-ink-2">
+                  If your file has each parent&apos;s email, a parent is linked to their child the moment
+                  they make an account and prove that address — into the squad and its chat, with nothing
+                  for you to approve. Nobody is linked by a mobile number, and nothing is emailed.
+                  {waiting > 0 ? ` ${count(waiting, 'parent')} from earlier files ${waiting === 1 ? 'has' : 'have'} not joined yet.` : ''}
+                </span>
+              </span>
+            </label>
+          )}
 
           <label className="mt-4 block">
             <span className="eyebrow">The file</span>
@@ -324,7 +393,7 @@ export function PlayersImport({
                   {fileName} · {count(rows.length, 'row')}. Suggestions only — check them.
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-2.5">
-                  {PLAYER_FIELDS.map((field) => (
+                  {(withParents ? [...PLAYER_FIELDS, ...GUARDIAN_FIELDS] : PLAYER_FIELDS).map((field) => (
                     <label key={field.key} className="text-sm">
                       <span className="text-ink-2">
                         {field.label}
@@ -452,10 +521,26 @@ export function PlayersImport({
                 {result.numbered > 0 && (
                   <p className="mt-0.5 text-sm">{result.numbered} shirt numbers set.</p>
                 )}
+                {result.parents && (
+                  <p className="mt-0.5 text-sm" data-import-parents-result>
+                    Parents: {result.parents.linked} linked now, {result.parents.waiting} will be linked when they join
+                    {result.parents.already > 0 ? `, ${result.parents.already} already on file` : ''}.
+                  </p>
+                )}
               </div>
 
               {/* Named, not counted. "3 rows had problems" sends a coach back
                   to a spreadsheet with no idea which lines. */}
+              {(result.parents?.skipped ?? []).length > 0 && (
+                <div className="card mt-3 overflow-hidden" data-import-parents-skipped>
+                  {result.parents!.skipped.map((p, i) => (
+                    <div key={i} className="border-t px-3 py-2 text-sm first:border-t-0" style={{ borderColor: 'var(--line-2)' }}>
+                      <span className="font-medium">{p.name}</span>
+                      <span className="block text-xs" style={{ color: 'var(--no)' }}>row {p.row}: the parent was not added — {p.why}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {(result.problems ?? []).length > 0 && (
                 <div className="card mt-3 overflow-hidden">
                   {result.problems.map((p, i) => (

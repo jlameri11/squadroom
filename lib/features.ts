@@ -33,7 +33,7 @@ export type FeatureKey =
   | 'match_board' | 'lineup_planner' | 'safety_gates' | 'concussion_standdown' | 'playbook' | 'idp'
   | 'fitness_testing' | 'training_load' | 'career_record' | 'coach_dashboard'
   // Agent 1, club admin (hiro items 10–13, 15, 16, 36): each key is added here with its item.
-  | 'kit_orders' | 'xero_export' | 'compliance' | 'rollover_wizard' | 'squad_view' | 'season_analysis' | 'club_site'
+  | 'kit_orders' | 'xero_export' | 'compliance' | 'rollover_wizard' | 'squad_view' | 'season_analysis' | 'club_site' | 'player_profile' | 'notice_nudge'
   // hiro item 21 (0400): season leaderboards. A club's switch, free (not Coach Pro).
   | 'leaderboards'
   // The master brief (22 Dec 2026), Agent 5: a 13–17 player's own login, with a parent's yes (0570–0571).
@@ -159,6 +159,10 @@ export const EXTRAS: { key: FeatureKey; label: string; what: string; for?: 'club
   { key: 'video_clips', label: 'Video moments', what: 'A game’s goals and marks on its video.', for: 'club' },
   { key: 'match_kit', label: 'Match kit', what: 'Which kit for each game, keeper too.', for: 'club' },
   { key: 'official_duties', label: 'Official duties', what: 'A concussion spotter and the referee per game.', for: 'club' },
+  // hiro item 7 (0358).
+  { key: 'player_profile', label: 'Player profiles', what: 'Position, captain, injured flag, seasons.', for: 'club' },
+  // hiro item 5 (0352).
+  { key: 'notice_nudge', label: 'Nudge clubs on notices', what: 'Which clubs opened a notice; one tap to nudge.', for: 'league' },
 ]
 
 /** The features Coach Pro unlocks, in the order the Coach Pro screen lists them (read from EXTRAS' `pro` flag). */

@@ -1,5 +1,6 @@
 'use client'
 
+import { ImportSteps } from '@/components/import-steps'
 import Link from 'next/link'
 import { WhenOn } from '@/components/when-on'
 import { useMemo, useState } from 'react'
@@ -532,31 +533,18 @@ function Importer({
         Only shown before a file is chosen: once somebody is mapping columns,
         two links out are two ways to lose their work.
       */}
-      {headers.length === 0 && (
-        <p className="mt-2 text-sm text-ink-2">
-          Got something else?{' '}
-          <Link
-            href="/admin/import/players"
-            className="underline underline-offset-2"
-            style={{ color: INK }}
-          >
-            A spreadsheet of players
-          </Link>
-          {' · '}
-          <Link
-            href="/admin/import/playfootball"
-            className="underline underline-offset-2"
-            style={{ color: INK }}
-          >
-            Your PlayFootball export
-          </Link>
-          <WhenOn feature="scan">
-            {' · '}
+      <div className="mt-3">
+        <ImportSteps kind="games" step={result ? 3 : headers.length === 0 ? 1 : 2} />
+      </div>
+      {headers.length === 0 && !result && (
+        <WhenOn feature="scan">
+          <p className="mt-2 text-sm text-ink-2">
+            Only have a picture?{' '}
             <Link href="/scan" className="underline underline-offset-2" style={{ color: INK }}>
               A screenshot of the draw
             </Link>
-          </WhenOn>
-        </p>
+          </p>
+        </WhenOn>
       )}
 
       {result && (

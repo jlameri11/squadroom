@@ -40,6 +40,15 @@ type Phase = 'device' | 'sending' | 'code' | 'no-delivery' | 'totp'
  * by the 0224 gate instead, which takes its six digits; someone who prefers
  * one can set it up from here. Coaches and parents never see this.
  */
+/**
+ * Where the wall stands: every signed-in page, and the one bare page that
+ * needs an owner's powers. Hiro item 3 found a brand-new club's founder on
+ * `/start/setup` with those powers already taken away and no wall to explain
+ * it — the list answered "Setting up is for a club's owner or admin" to the
+ * owner, a minute after they made the club.
+ */
+const walled = (pathname: string) => !isPublicPage(pathname) || pathname === '/start/setup'
+
 export function TwoStepWall() {
   const pathname = usePathname()
   const router = useRouter()
@@ -82,7 +91,7 @@ export function TwoStepWall() {
   }, [])
 
   useEffect(() => {
-    if (isPublicPage(pathname)) return
+    if (!walled(pathname)) return
     let live = true
     ;(async () => {
       if (live) await check(false)
@@ -100,7 +109,7 @@ export function TwoStepWall() {
     }
   }, [pathname, check])
 
-  const asking = !isPublicPage(pathname) && !!status && status.required && !status.enrolled && !status.ok
+  const asking = walled(pathname) && !!status && status.required && !status.enrolled && !status.ok
 
   const send = useCallback(async (via?: 'email') => {
     setPhase('sending')

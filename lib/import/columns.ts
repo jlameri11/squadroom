@@ -406,6 +406,8 @@ export const PLAYER_FIELDS: FieldSpec[] = [
     hint: "The child's name as registered",
     required: true,
     matches: ['player name', 'full name', 'name', 'player'],
+    // A "Parent name" column is never the player's (hiro item 6 reads it apart).
+    excludes: ['parent', 'guardian', 'mother', 'father', 'carer', 'emergency'],
   },
   {
     key: 'dob',
@@ -486,6 +488,39 @@ export const PLAYER_FIELDS: FieldSpec[] = [
     required: false,
     matches: ['socks size', 'socks', 'sock size'],
     excludes: ['number', 'colour', 'color'],
+  },
+]
+
+/**
+ * The parent on a player's line (hiro item 6, 0355). Mapped only when the
+ * person importing ticks "Link parents by their email address": a parent is
+ * linked to the child when an account PROVES that address, never before, and
+ * never by a mobile number alone.
+ */
+export const GUARDIAN_FIELDS: FieldSpec[] = [
+  {
+    key: 'guardian_email',
+    label: "Parent's email",
+    hint: 'The address they will sign up with',
+    required: false,
+    matches: ['parent email', 'guardian email', 'parent 1 email', 'mother email', 'father email', 'contact email', 'email address', 'email', 'e-mail'],
+    excludes: ['player email', 'coach', 'manager'],
+  },
+  {
+    key: 'guardian_name',
+    label: "Parent's name",
+    hint: '',
+    required: false,
+    matches: ['parent name', 'guardian name', 'parent 1 name', 'parent', 'guardian', 'mother', 'father', 'contact name'],
+    excludes: ['email', 'phone', 'mobile', 'number'],
+  },
+  {
+    key: 'guardian_phone',
+    label: "Parent's mobile",
+    hint: 'Kept with the line; it never links anybody by itself',
+    required: false,
+    matches: ['parent mobile', 'parent phone', 'guardian mobile', 'guardian phone', 'mobile', 'phone', 'contact number'],
+    excludes: ['emergency', 'coach', 'manager'],
   },
 ]
 

@@ -18,13 +18,13 @@ const MODES = [
   },
 ]
 
-export function ClassicNewCompetition() {
+export function ClassicNewCompetition({ initialMode = 'managed' }: { initialMode?: 'managed' | 'comms_only' } = {}) {
   const router = useRouter()
   const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([])
   const [organiserId, setOrganiserId] = useState('')
   const [name, setName] = useState('')
-  const [type, setType] = useState<'season' | 'tournament' | 'gala_day' | 'friendly_series'>('tournament')
-  const [mode, setMode] = useState<'managed' | 'comms_only'>('managed')
+  const [type, setType] = useState<'season' | 'tournament' | 'gala_day' | 'friendly_series'>(initialMode === 'comms_only' ? 'season' : 'tournament')
+  const [mode, setMode] = useState<'managed' | 'comms_only'>(initialMode)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

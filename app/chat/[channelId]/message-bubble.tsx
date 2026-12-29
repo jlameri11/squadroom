@@ -1,5 +1,6 @@
 'use client'
 
+import { NoticeClubs, type NoticeClubsSeen } from './notice-clubs'
 import { useEffect, useRef, useState, type TouchEvent } from 'react'
 import { ReportMessage } from './report-message'
 import { batched } from '@/lib/batch'
@@ -95,7 +96,7 @@ export function MessageBubble({
    * reacted is names from every club — and, for the league, how many of the
    * people it was for have seen it. A count, never a name.
    */
-  notice?: { reach: { seen: number; total: number } | null } | null
+  notice?: { reach: { seen: number; total: number } | null; clubs?: NoticeClubsSeen | null; onNudged?: () => void } | null
   /** W-08: the body in the reader's language, when they chose one and it exists. */
   translation?: string | null
   /** 0194: for my own messages, how many of the others have seen it. */
@@ -401,6 +402,8 @@ export function MessageBubble({
               Seen by {notice.reach.seen} of {notice.reach.total}
             </span>
           )}
+          {/* Hiro item 5: which clubs have opened it, and the nudge — only where the league added it. */}
+          {notice?.clubs && !message.deleted_at && <NoticeClubs clubs={notice.clubs} onNudged={notice.onNudged ?? (() => {})} />}
         </div>
 
         <div className="mt-1 flex flex-wrap items-center gap-1">
