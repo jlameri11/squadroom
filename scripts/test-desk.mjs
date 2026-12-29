@@ -492,9 +492,15 @@ try {
     const disc = await page.$('[data-desk-nav="discipline"]') !== null
     const want = ['This weekend', 'Draw', 'Results', ...(refs ? ['Referees'] : []), 'Clubs', 'Notices', ...(disc ? ['Discipline'] : []), 'Chat', 'Tournaments', 'Settings']
     check(labels.join() === want.join(), `the rail: ${labels.join(' · ')}`, `the rail reads ${labels.join(' · ')}, wanted ${want.join(' · ')}`)
-    const league = (await (await signInBoth(admin, ORGANISER)).client.rpc('desk_league', { p_academy: DEMO_LEAGUE })).data
+    // The number is the phone Home's own (30 Dec 2026): simple_home counts every result waiting; desk_league's
+    // list is the newest forty of them, so its length said 40 beside the phone's 45.
+    const organiser = (await signInBoth(admin, ORGANISER)).client
+    const league = (await organiser.rpc('desk_league', { p_academy: DEMO_LEAGUE })).data
+    const waiting = (await organiser.rpc('simple_home', { p_academy: DEMO_LEAGUE })).data?.organiser?.results?.count ?? null
     const count = Number(await page.$eval('[data-desk-nav="results"] [data-desk-count]', (el) => el.getAttribute('data-desk-count')).catch(() => 0))
-    check(count === (league?.results ?? []).length, `Results carries the number waiting (${count})`, `Results says ${count}, the database ${(league?.results ?? []).length}`)
+    check(count === waiting && count >= (league?.results ?? []).length, `Results carries the number waiting, the phone Home's own (${count})`, `Results says ${count}, the phone's Home ${waiting}, the desk's list ${(league?.results ?? []).length}`)
+    const needs = await page.$eval('[data-desk-need="results"]', (el) => el.innerText).catch(() => '')
+    check(waiting === 0 || new RegExp(`^\\s*\\d*\\s*${waiting} results? to enter`, 'i').test(needs.replace(/\n/g, ' ')), `Needs you says the same number`, `Needs you reads "${needs.slice(0, 60)}", wanted ${waiting}`)
     const weekend = Number(await page.$eval('[data-desk-weekend]', (el) => el.getAttribute('data-desk-weekend')))
     const grounds = await page.$$eval('[data-desk-ground]', (els) => els.map((e) => ({ ground: e.getAttribute('data-desk-ground'), games: e.querySelectorAll('[data-desk-game]').length })))
     // The busiest three grounds, five games each, and a door to the rest (design/dashboard-organiser).

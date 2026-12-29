@@ -8,7 +8,7 @@ import { Icon } from '@/components/icons'
 import { PRO_FEATURES } from '@/lib/features'
 import { currentItem, deskMenu, type MenuFacts, type MenuItem } from '@/lib/desk/menu'
 import { matchCommands, type DeskAction } from '@/lib/desk/commands'
-import { useCommandContext, useDeskData, type DeskData } from '@/lib/desk/use-desk-data'
+import { resultsToEnter, useCommandContext, useDeskData, type DeskData } from '@/lib/desk/use-desk-data'
 import { PLAYER_PREVIEW, type DeskKind } from '@/lib/desk/use-desk'
 import { playerSample } from '@/lib/desk/player'
 import { invalidateScreen } from '@/lib/hooks/use-screen'
@@ -103,7 +103,7 @@ function SideMenu({ kind, data }: { kind: DeskKind; data: DeskData }) {
   if (kind === 'league') {
     const weekend = data.games.state === 'ready' ? weekendGames(data.games.data.games, data.league?.today, data.league?.timezone) : []
     facts.competition = data.games.state === 'ready' ? data.games.data.current ?? data.games.data.competitions[0]?.id ?? null : home?.organiser?.current ?? null
-    facts.results = data.league?.results.length ?? home?.organiser?.results?.count ?? 0
+    facts.results = resultsToEnter(data)
     facts.referees = data.on('referees')
     facts.discipline = data.on('discipline')
     facts.noReferee = weekend.filter((g) => !g.has_referee).length

@@ -46,6 +46,17 @@ function subscribe(fn: () => void) {
   return () => window.removeEventListener(REFRESH, fn)
 }
 
+/**
+ * How many results a league has to enter: ONE number for the phone's Home, the desk's rail and its Needs you
+ * (30 Dec 2026). It is `simple_home`'s count — every game of the league's running competitions that kicked off
+ * more than ninety minutes ago, in the last 120 days, with no score in. `desk_league.results` is the same rule
+ * but a LIST, capped at forty for the desk to name and open; counting that list said "40" beside the phone's 45.
+ * The list's length is only the stand-in until Home has answered.
+ */
+export function resultsToEnter(d: { home?: SimpleHomeData | null; league?: DeskLeague | null }): number {
+  return d.home?.organiser?.results?.count ?? d.league?.results.length ?? 0
+}
+
 export type Ground = { id: string; name: string; lat: number | null; lng: number | null }
 
 export function useDeskData(kind: DeskKind | null) {

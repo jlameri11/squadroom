@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { askDesk, weekendGames } from '@/components/desk/desk-chrome'
 import { gameHref, type LeagueGame } from '@/lib/hooks/use-league-games'
-import type { DeskData } from '@/lib/desk/use-desk-data'
+import { resultsToEnter, type DeskData } from '@/lib/desk/use-desk-data'
 import { count } from '@/lib/plural'
 import { gameDayShort, kickOff, placeDate } from '@/lib/time'
 import { money } from '@/lib/money'
@@ -31,6 +31,8 @@ export function LeagueDesk({ data }: { data: DeskData }) {
   const referees = data.on('referees')
   const noReferee = referees ? weekend.filter((g) => !g.has_referee && g.status === 'scheduled') : []
   const results = league.results
+  // The number is Home's own count; `results` is the newest forty of them, to name and to open.
+  const toEnter = resultsToEnter(data)
   const needs = (results.length > 0 ? 1 : 0) + (noReferee.length > 0 ? 1 : 0)
   const vs = (g: LeagueGame) => `${g.home} v ${g.away}`
 
@@ -78,7 +80,7 @@ export function LeagueDesk({ data }: { data: DeskData }) {
       <div className="desk-panels">
         <NeedsBox empty={needsAll === 0} title="Needs you">
           {results.length > 0 && (
-            <Need id="results" title={`${count(results.length, 'result')} to enter`} sub={results.slice(0, 2).map(vs).join(', ')}>
+            <Need id="results" title={`${count(toEnter, 'result')} to enter`} sub={results.slice(0, 2).map(vs).join(', ')}>
               <Do onClick={() => askDesk({ kind: 'enter_result', id: results[0].id })} data-desk-do="results" data-desk-game={results[0].id}>Enter results</Do>
               <Look href={`${base}?tab=run`}>All games</Look>
             </Need>
