@@ -8450,7 +8450,7 @@ begin
       r4830 := case when v_refused = 5
                          and (v_bare -> 'has' ->> 'idp')::boolean = false and not exists (select 1 from jsonb_array_elements(v_bare -> 'players') x where x ? 'plan' or x ? 'load' or x ? 'standdown')
                          and v_leo -> 'plan' ->> 'status' = 'agreed' and v_leo -> 'load' ->> 'flag' is not null and v_leo -> 'standdown' ->> 'until' = (current_date + 21)::text
-                         and (v_full -> 'squad' ->> 'plans_agreed')::int = 1 and (v_full -> 'squad' ->> 'standing_down')::int >= 1
+                         and (v_full -> 'squad' ->> 'plans_agreed')::int = 1 and (v_full -> 'squad' ->> 'standing_down')::int between 1 and 3 and not exists (select 1 from jsonb_array_elements(v_bare -> 'players') x where x ? 'standdown')
                          and jsonb_array_length(v_full -> 'players') = (select count(*) from public.players where team_id = U8) then 'PASS'
                     else 'FAIL (refusals '||v_refused||' of 5; with nothing else on '||left(coalesce((v_bare -> 'has')::text,'null'), 120)||'; Leo '||left(coalesce(v_leo::text,'null'), 200)||')' end;
       raise exception 'rolled back on purpose' using errcode = 'P0001';

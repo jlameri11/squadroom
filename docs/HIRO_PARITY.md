@@ -16,7 +16,7 @@ Joey set on 20 Dec: items 1–2, then Coach Pro match day (25–29), then 8–11
 then the club website (36), then team management (17–24), then the rest.
 
 Count on 20 Dec, before any of the work: 0 ahead, 4 level, 33 behind.
-Now: 3 ahead, 17 level, 17 behind.
+Now: 3 ahead, 18 level, 16 behind.
 
 | # | hiro's feature | Status | Squadroom today | Where | Switch | Suite |
 |---|---|---|---|---|---|---|
@@ -54,7 +54,7 @@ Now: 3 ahead, 17 level, 17 behind.
 | 32 | Fitness testing | level | The battery — beep, Yo-Yo, 2 km, Cooper, 10/20/40 m sprints, agility — in test sessions per squad, with the whole squad's numbers entered down one sheet on a phone (a row a player, a number pad). Each player's results over time as a chart on their card, with where the latest stands in the squad and in the club's age group: the club's own data only, said with how many players it is, and not said under five. A family sees its own child's results only, never another child's or a ranking by name | A squad's page → Fitness testing (`app/admin/teams/[teamId]/fitness`); the child's card (Fitness testing). 0474: `fitness_sessions`, `fitness_results`, `fitness_team`, `save_fitness_session`, `delete_fitness_session`, `player_fitness` | `fitness_testing` (Coach Pro) | `test-hiro-32-fitness-testing` |
 | 33 | Training load (RPE) | level | After a training or a game somebody says how hard it was for a player, 1 to 10: a parent (or the player, where they have their own login) from a quiet card on Home or the session's page, or the coach for the squad down one list. Load is that number times the minutes (the session's, or the match board's for a game). A week's load per player and squad, the last 7 days against the usual week of the last 28, and plain flags — a spike, a big drop, nothing logged — labelled a guide, not medical advice. No push at all | Home (one quiet card), a session's page (Effort), a squad's page → Training load (`app/admin/teams/[teamId]/load`), the child's card. 0477–0478: `training_loads`, `log_rpe`, `log_squad_rpe`, `event_rpe`, `player_load`, `team_load`, `my_rpe_prompts` | `training_load` (Coach Pro) | `test-hiro-33-training-load` |
 | 34 | Career record | level | A player's career at the club: a row a season and squad — games, minutes, goals, assists, Player of the Match, cards — and the totals, following the player through every rollover and change of squad. On the child's card for staff and the child's own family | The child's card (Career record). 0480: `player_career` | `career_record` (Coach Pro) | `test-hiro-34-career-record` |
-| 35 | Coach development dashboard | behind | Not built | | `coach_dashboard` (Coach Pro) | |
+| 35 | Coach development dashboard | level | One screen per squad: each player a row with attendance %, share of minutes, the latest test results and which way they moved, the load flag, where the development plan is up to and its next review, and stand-down and suspended flags; the squad's numbers at the top; sortable; one tap into each. It only reads, and a column the club has not added is not there | A squad's page → Coach dashboard (`app/admin/teams/[teamId]/dashboard`). 0483–0484: `coach_dashboard` | `coach_dashboard` (Coach Pro) | `test-hiro-35-coach-dashboard` |
 | 36 | Club website | behind | A public club page with Register; no news, teams, ladders, sponsors or own domain | | `club_site` | |
 | 37 | Club-named app in the stores | behind (plan only) | A plan only (docs/WHITE_LABEL.md), by Joey's choice | | none | |
 

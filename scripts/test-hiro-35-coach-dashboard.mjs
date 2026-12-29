@@ -85,21 +85,25 @@ try {
   if (sus.error) throw new Error(`suspension: ${sus.error.message}`)
 
   head('2. One row a player, the squad at the top')
+  // The demo has its own register: what is expected is worked out from it.
+  const att = (await admin.from('event_attendance').select('player_id, status, events!inner(team_id, cancelled_at)').eq('events.team_id', U8).is('events.cancelled_at', null)).data ?? []
+  const pctOf = (rows) => Math.round((100 * rows.filter((a) => ['present', 'late'].includes(a.status)).length) / rows.length)
+  const attOf = (id) => pctOf(att.filter((a) => a.player_id === id))
   const before = await counts()
   r = await coach.client.rpc('coach_dashboard', { p_team: U8 })
   const d = r.data
   const row = (id) => d.players.find((p) => p.id === id)
   check(!r.error && d.players.length === playerRows.length && Object.values(d.has).every(Boolean), `one row for each of the squad's ${playerRows.length} players`, r.error?.message)
   const leo = row(LEO), zoe = row(ZOE)
-  check(leo.attendance.pct === 50 && leo.attendance.marked === 2 && zoe.attendance.pct === 100, 'attendance %: Leo at 1 of 2 marked sessions (50%), Zoe at both (late counts as there)', JSON.stringify(leo.attendance))
+  check(leo.attendance.pct === attOf(LEO) && leo.attendance.marked === att.filter((a) => a.player_id === LEO).length && zoe.attendance.pct === attOf(ZOE) && attOf(LEO) < 100, `attendance %: of the sessions the register was taken at, how many each player was at (Leo ${leo.attendance.pct}% of ${leo.attendance.marked}; an absence counts against, late counts as there)`, JSON.stringify(leo.attendance))
   const beep = leo.tests.find((t) => t.key === 'beep'), sprint = leo.tests.find((t) => t.key === 'sprint_20')
-  check(Number(beep.value) === 8 && beep.trend === 'better' && Number(sprint.value) === 4.2 && sprint.trend === 'worse' && zoe.tests[0].trend === null, 'the latest test results and their trend, the right way round: beep 6.5 → 8 is better, a sprint 4.0 → 4.2 s is not; one result has no trend', JSON.stringify(leo.tests))
+  check(Number(beep.value) === 8 && beep.trend === 'better' && Number(sprint.value) === 4.2 && sprint.trend === 'worse' && zoe.tests[0].trend == null, 'the latest test results and their trend, the right way round: beep 6.5 → 8 is better, a sprint 4.0 → 4.2 s is not; one result has no trend', JSON.stringify(leo.tests))
   check(leo.load.acute === 540 && typeof leo.load.flag === 'string' && row(others[2]).load.flag === 'nothing_logged', 'the load flag from the training-load feature (Leo 540 this week; a player nobody answered for: nothing logged)', JSON.stringify(leo.load))
   check(leo.plan.status === 'agreed' && leo.plan.next_review_on === '2027-03-01' && row(others[0]).plan.status === 'draft' && zoe.plan.status === 'none', 'the plan: agreed with its next review, a draft, none')
   check(zoe.standdown?.until && !leo.standdown && row(others[1]).suspended?.left === 2 && !leo.suspended, 'stand-down (with its date) and suspended (games left) flags')
   const s = d.squad
-  check(s.players === playerRows.length && s.attendance === 75 && s.tested === 2 && s.plans_agreed === 1 && s.plans_waiting === 1 && s.standing_down >= 1 && s.suspended === 1 && s.nothing_logged === playerRows.length - 2,
-    'the squad\'s numbers at the top: 75% attendance, 2 tested, 1 plan agreed and 1 to do, who is out', JSON.stringify(s))
+  check(s.players === playerRows.length && s.attendance === pctOf(att) && s.tested === 2 && s.plans_agreed === 1 && s.plans_waiting === 1 && s.standing_down >= 1 && s.suspended === 1 && s.nothing_logged === playerRows.length - 2,
+    `the squad's numbers at the top: ${s.attendance}% attendance, 2 tested, 1 plan agreed and 1 to do, who is out`, JSON.stringify(s))
 
   head('3. A column the club has not added is not there')
   await h.setSwitch('idp', false); await h.setSwitch('training_load', false); await h.setSwitch('fitness_testing', false)
@@ -124,9 +128,9 @@ try {
     await h.tap(page, '[data-pro-entry="dashboard"]')
     await page.waitForSelector('[data-coach-dashboard] [data-dashboard-rows]', { timeout: 30000 })
     const tiles = await h.text(page, '[data-squad-tiles]')
-    check(/75% Attendance/i.test(tiles) && /2 of 17 Players tested/i.test(tiles) && /1 of 17 Plans agreed/i.test(tiles) && /Standing down/i.test(tiles), 'one tap from the squad\'s page: the squad\'s numbers across the top')
+    check(new RegExp(`${s.attendance}% Attendance`, 'i').test(tiles) && /2 of 17 Players tested/i.test(tiles) && /1 of 17 Plans agreed/i.test(tiles) && /Standing down/i.test(tiles), 'one tap from the squad\'s page: the squad\'s numbers across the top')
     const leoRow = await h.text(page, `[data-row="${LEO}"]`)
-    check(/50% there \(1 of 2\)/.test(leoRow) && /Plan agreed · review 1 Mar/.test(leoRow) && /Load:/.test(leoRow) && /Beep test Level 8 ↑ better/.test(leoRow) && /20 m sprint 4\.20 s ↓ down/.test(leoRow), 'a player\'s row: attendance, plan and review, load, the latest tests with their trend', leoRow)
+    check(new RegExp(`${leo.attendance.pct}% there \\(${leo.attendance.there} of ${leo.attendance.marked}\\)`).test(leoRow) && /Plan agreed · review 1 Mar/.test(leoRow) && /Load:/.test(leoRow) && /Beep test Level 8 ↑ better/.test(leoRow) && /20 m sprint 4\.20 s ↓ down/.test(leoRow), 'a player\'s row: attendance, plan and review, load, the latest tests with their trend', leoRow)
     check(/Stand-down until/.test(await h.text(page, `[data-row="${ZOE}"]`)) && /Suspended, 2 games left/.test(await h.text(page, `[data-row="${others[1]}"]`)), 'and who is standing down or suspended')
     check(await h.fits(page), 'no sideways scroll at 375px')
     await h.shot(page, 'dashboard', true)
@@ -136,7 +140,9 @@ try {
     check([ZOE, others[1]].includes(first), 'sortable: "Out or flagged first" brings the stood-down and suspended players to the top')
     await page.select('[data-sort]', 'attendance')
     await sleep(200)
-    check(await page.$eval('[data-dashboard-rows] [data-row]', (el) => el.getAttribute('data-row')) === LEO, 'and "Attendance, lowest first" brings the lowest')
+    const lowest = Math.min(...d.players.filter((p) => p.attendance).map((p) => p.attendance.pct))
+    const top = await page.$eval('[data-dashboard-rows] [data-row]', (el) => el.getAttribute('data-row'))
+    check(row(top)?.attendance?.pct === lowest, `and "Attendance, lowest first" brings the lowest (${lowest}%)`)
     await h.shot(page, 'dashboard-sorted')
     // One tap into each.
     const hrefs = await page.$$eval(`[data-row="${LEO}"] a`, (as) => as.map((a) => a.getAttribute('href')))
