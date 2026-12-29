@@ -267,6 +267,13 @@ export function PaymentsList({
                       <span className="block text-xs font-normal text-ink-3 line-through">{money(row.amount_cents, row.currency)}</span>
                       {money(Math.max(0, row.amount_cents - row.voucher_cents), row.currency)}
                     </>
+                  ) : row.deposit_cents && row.total_cents != null && row.total_cents < row.amount_cents ? (
+                    // A fee in two parts is worked out for THIS family (the sibling discount): the
+                    // figure beside the title is what the two parts add up to, not the list price.
+                    <span data-family-total={row.total_cents}>
+                      <span className="block text-xs font-normal text-ink-3 line-through">{money(row.amount_cents, row.currency)}</span>
+                      {money(row.total_cents, row.currency)}
+                    </span>
                   ) : money(row.amount_cents, row.currency)}
                 </div>
               </div>
