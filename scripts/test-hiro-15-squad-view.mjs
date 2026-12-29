@@ -81,7 +81,7 @@ try {
     if (error) throw new Error(`attendance: ${error.message}`)
   }
   const sameMonth = new Date(at(-3)).getMonth() === new Date().getMonth()
-  const { data: comp, error: cErr } = await admin.from('competitions').insert({ organiser_id: DEMO_ACADEMY, name: `${TAG} Cup`, type: 'tournament', season: '2026', status: 'draft', mode: 'managed', visibility: 'participants', created_by: owner.session.user.id }).select('id').single()
+  const { data: comp, error: cErr } = await admin.from('competitions').insert({ organiser_id: DEMO_ACADEMY, name: `${TAG} Cup`, type: 'tournament', season: '2026', status: 'active', mode: 'managed', visibility: 'participants', created_by: owner.session.user.id }).select('id').single()
   if (cErr) throw new Error(`competition: ${cErr.message}`)
   const { error: sErr } = await admin.from('suspensions').insert({ competition_id: comp.id, player_id: kids[0], academy_id: DEMO_ACADEMY, reason: `${TAG} red card`, games: 2, served: 1, status: 'active' })
   if (sErr) throw new Error(`suspension: ${sErr.message}`)
