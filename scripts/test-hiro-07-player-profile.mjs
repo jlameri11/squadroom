@@ -109,7 +109,7 @@ try {
     const f = await phone(family.cookies)
     await f.go(`/card/${kai}`, 'body')
     await sleep(1200)
-    check(/Kai/.test(await words(f.page)) && !(await has(f.page, '[data-player-profile]')), 'the card is the card it was: no Profile section')
+    check(/kai/i.test(await words(f.page)) && !(await has(f.page, '[data-player-profile]')), 'the card is the card it was: no Profile section', (await words(f.page)).slice(0, 120))
     await f.context.close()
   }
 

@@ -23,7 +23,8 @@
 // reminded of anything: the suite writes the rows and reads them.
 import { hiroSuite, DEMO_ACADEMY, sleep } from './_hiro-suite.mjs'
 import { createAccount, deleteAccount, accountId } from './_account.mjs'
-import { rosterCsv, rosterFilled, ROSTER_COLUMNS } from '../lib/rosters.ts'
+import { rosterRows, rosterFilled, ROSTER_COLUMNS } from '../lib/rosters.ts'
+import { toCsv } from '../lib/csv.ts'
 
 const KEY = 'rosters'
 const TAG = 'ZZ-hiro14'
@@ -144,7 +145,7 @@ try {
   // ============================================================ 4. the file
   head('4. The same thing as a file')
   {
-    const csv = rosterCsv(r.events.filter((e) => e.team_id === team.id)).split('\r\n')
+    const csv = toCsv(rosterRows(r.events.filter((e) => e.team_id === team.id))).split('\r\n')
     check(csv[0] === ROSTER_COLUMNS.join(','), `the columns: ${csv[0]}`)
     const [y, m, d] = r.events.find((e) => e.event_id === next).date.split('-')
     check(csv.some((l) => l.startsWith(`${d}/${m}/${y},${TAG} U11,v ${TAG} City,${TAG} Canteen,Job,${fam.full_name},1,`)), 'a line a person on a job, the date day first, with the spots still open', csv[1])

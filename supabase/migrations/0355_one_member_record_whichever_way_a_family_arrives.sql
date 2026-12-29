@@ -374,8 +374,12 @@ begin
       select ae.profile_id into v_profile from public.account_emails ae
        where ae.email = v_email::citext and ae.verified_at is not null limit 1;
     end if;
-    if v_profile is not null and app_private.honour_family_invites(v_profile) > 0
-       and exists (select 1 from public.family_invites fi where fi.id = v_invite and fi.linked_at is not null) then
+    -- Two statements on purpose: a query does not see what a function it called
+    -- has just written, so "was it linked" is asked after, not beside.
+    if v_profile is not null then
+      perform app_private.honour_family_invites(v_profile);
+    end if;
+    if exists (select 1 from public.family_invites fi where fi.id = v_invite and fi.linked_at is not null) then
       v_linked := v_linked + 1;
     else
       v_waiting := v_waiting + 1;

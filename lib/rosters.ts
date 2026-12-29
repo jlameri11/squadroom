@@ -1,5 +1,6 @@
-// Hiro item 14 (0379): the club's rosters as one answer, and the file made from it.
-import { toCsv, type Cell } from './csv'
+// Hiro item 14 (0379): the club's rosters as one answer, and the rows of the file made from it.
+// No imports, so a suite reads it directly; the screen writes the rows out with lib/csv.ts.
+type Cell = string | number | null | undefined
 
 export type RosterJob = { id: string; title: string; spots: number; start: string | null; end: string | null; helpers: string[] }
 export type RosterDuty = { id: string; title: string; player: string; family: string | null; swap_asked: boolean }
@@ -44,7 +45,7 @@ export function rosterFilled(events: RosterEvent[]): { spots: number; filled: nu
 export const ROSTER_COLUMNS = ['Date', 'Squad or ground', 'Game', 'Job or duty', 'Kind', 'Who', 'Open spots', 'Swap asked'] as const
 
 /** One line a person on a job, one a duty, one for a job nobody has taken. Dates day first. */
-export function rosterCsv(events: RosterEvent[]): string {
+export function rosterRows(events: RosterEvent[]): Cell[][] {
   const dmy = (ymd: string) => ymd.split('-').reverse().join('/')
   const rows: Cell[][] = [[...ROSTER_COLUMNS]]
   for (const e of events) {
@@ -57,5 +58,5 @@ export function rosterCsv(events: RosterEvent[]): string {
     }
     for (const d of e.duties) rows.push([dmy(e.date), where, game, d.title, 'Duty', d.family ?? `${d.player}'s family`, 0, d.swap_asked ? 'yes' : ''])
   }
-  return toCsv(rows)
+  return rows
 }

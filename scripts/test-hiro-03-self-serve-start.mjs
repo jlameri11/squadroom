@@ -23,7 +23,6 @@
 // organisations are not touched.
 import { hiroSuite, sleep } from './_hiro-suite.mjs'
 import { createAccount, deleteAccount, accountId } from './_account.mjs'
-import { passTwoStep } from './_auth.mjs'
 
 const TAG = 'ZZ-hiro03'
 const EMAIL = 'zz.hiro03.founder@squadroom-demo.test'
@@ -62,7 +61,7 @@ try {
   taps++
   await tap(f.page, 'button[type="submit"]')
   taps++
-  await f.page.waitForSelector('[data-first-team="ask"]', { timeout: 30000 }).catch(() => null)
+  await f.page.waitForSelector('[data-first-team-name]', { timeout: 30000 }).catch(() => null)
   const tClub = Date.now()
   check(new URL(f.page.url()).pathname === '/start/team' && (await has(f.page, '[data-first-team-name]')), 'naming the club goes straight to "Your first team" — not a list of eleven links', f.page.url())
   check(/Step 2 of 2/i.test(await words(f.page)), 'and says it is the second of two steps')
@@ -104,7 +103,7 @@ try {
     const v = await phone(null, { org: null })
     await v.go(new URL(url).pathname, 'body')
     const t = await words(v.page)
-    check(new RegExp(`${TAG} Under 9s|${TAG} United`).test(t) && !/not found|expired|no longer/i.test(t), 'a stranger who opens it is asked to join that team', t.slice(0, 160))
+    check(new RegExp(`${TAG} Under 9s|${TAG} United`, "i").test(t) && !/not found|expired|no longer/i.test(t), 'a stranger who opens it is asked to join that team', t.slice(0, 160))
     await v.context.close()
   }
 
@@ -128,9 +127,15 @@ try {
     // A new club asks for two-step sign-in; until it is done the owner's powers are held back.
     check(/code/i.test(t) && !/Setting up is for a club.s owner or admin/i.test(t.split('\n')[0] ?? ''), 'the two-step step stands on the set-up list, where there used to be only "Setting up is for a club’s owner"', t.slice(0, 200))
     await shots(f.page, 'two-step-on-setup')
-    await passTwoStep(admin, founder.session)
-    await f.page.waitForSelector('[data-setup-step], [data-setup]', { timeout: 20000 }).catch(() => null)
-    await sleep(4500)
+    // As the founder would: the six digits (a demo account's are shown, never sent), then Continue.
+    await f.page.waitForSelector('[data-two-step-demo-code]', { timeout: 20000 }).catch(() => null)
+    const digits = (await words(f.page, '[data-two-step-demo-code]')).replace(/\D/g, '')
+    await setValue(f.page, '[data-two-step-wall-code]', digits)
+    await sleep(200)
+    await tap(f.page, '[data-two-step-wall] button[type="submit"]')
+    await f.page.waitForFunction(() => !document.querySelector('[data-two-step-wall]'), { timeout: 20000 }).catch(() => null)
+    check(!(await has(f.page, '[data-two-step-wall]')), 'six digits and Continue, and the wall is gone')
+    await sleep(5500)
     const after = (await founder.client.rpc('setup_progress', { p_academy: club.id })).data
     check(after?.steps?.some((x) => x.id === 'squads' && x.done), 'once it is passed the list answers, with "squads" already ticked', JSON.stringify(after?.steps?.map((x) => [x.id, x.done])).slice(0, 200))
     check(!/Setting up is for a club.s owner or admin/i.test(await words(f.page)), 'and the page shows the list without a reload')

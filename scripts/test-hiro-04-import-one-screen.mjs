@@ -87,7 +87,7 @@ try {
     check((await step(o.page)) === 2, 'choosing the file moves to "2. Check"')
     check(!(await has(o.page, '[data-import-kinds]')), 'and the switcher is gone: no link out while a file is being checked')
     const t = await words(o.page)
-    check(/Which column is which\?/.test(t), 'the columns are shown as read, each one changeable — never guessed and hidden')
+    check(/Which column is which\?/i.test(t), 'the columns are shown as read, each one changeable — never guessed and hidden')
     // The squad the draw is for, where the screen asks.
     await o.page.$$eval('select', (els, id) => {
       const el = els.find((e) => [...e.options].some((op) => op.value === id))
@@ -96,14 +96,16 @@ try {
       el.dispatchEvent(new Event('change', { bubbles: true }))
       return true
     }, team.id)
+    await sleep(400)
+    check(await tapText(o.page, `${TAG} U12`, 'button'), 'the file has a Home and an Away team, so it asks which is the club — one tap')
     await sleep(600)
-    check(/2 games read/.test(await words(o.page)), 'both games are read')
+    check(/2 games read/i.test(await words(o.page)), 'both games are read')
     await shots(o.page, 'check')
     let taps = 0
     check(await tapText(o.page, 'Check the changes', 'button'), 'tap 1: Check the changes')
     taps++
-    await o.page.waitForFunction(() => /What this will do/.test(document.body.innerText), { timeout: 30000 }).catch(() => null)
-    check(/What this will do/.test(await words(o.page)) && (await games()).length === 0, 'what it will do is shown, and nothing has been written yet')
+    await o.page.waitForFunction(() => /What this will do/i.test(document.body.innerText), { timeout: 30000 }).catch(() => null)
+    check(/What this will do/i.test(await words(o.page)) && (await games()).length === 0, 'what it will do is shown, and nothing has been written yet')
     await shots(o.page, 'changes')
     const pressed = await o.page.$$eval('button', (els) => { const el = els.find((e) => /^(Import|Apply|Add)\b/.test(e.textContent.trim())); if (!el) return null; el.scrollIntoView({ block: 'center' }); el.click(); return el.textContent.trim() })
     taps++
@@ -113,7 +115,7 @@ try {
     const g = await games()
     check(g.length === 2 && g[0].external_ref === `${TAG}-1` && g[1].external_ref === `${TAG}-2`, 'the two games are in the squad’s calendar', JSON.stringify(g.map((x) => x.title)))
     check(new Date(g[0].starts_at).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ').toLowerCase().includes('6/3') , 'read day first: 06/03 is the sixth of March, at the venue’s own time', g[0].starts_at)
-    check(taps === 2, `two taps after the file is chosen (three with choosing it)`)
+    check(taps === 2, 'three taps after the file is chosen: which club is you, Check the changes, Import')
     check(await fits(o.page), 'the done screen fits')
     await shots(o.page, 'done')
 
@@ -127,9 +129,11 @@ try {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, id)
       el.dispatchEvent(new Event('change', { bubbles: true }))
     }, team.id)
+    await sleep(400)
+    await tapText(o.page, `${TAG} U12`, 'button')
     await sleep(600)
     await tapText(o.page, 'Check the changes', 'button')
-    await o.page.waitForFunction(() => /What this will do/.test(document.body.innerText), { timeout: 30000 }).catch(() => null)
+    await o.page.waitForFunction(() => /What this will do/i.test(document.body.innerText), { timeout: 30000 }).catch(() => null)
     await sleep(500)
     check((await games()).length === 2, 'the same file again: checked, and still two games — a re-import never doubles a season')
   }
@@ -139,7 +143,11 @@ try {
   head('3. "We run it elsewhere", one tap from the league’s wizard')
   {
     const l = await phone(sessionCookie(organiser), { org: DEMO_LEAGUE })
+    await setSwitch(KEY, false, DEMO_LEAGUE)
     await l.go('/competitions/new', '[data-league-instead]')
+    check(!(await has(l.page, '[data-run-elsewhere]')), 'a league that has not added Import a file sees the wizard exactly as it was')
+    await setSwitch(KEY, true, DEMO_LEAGUE)
+    await l.go('/competitions/new', '[data-run-elsewhere]')
     check(await has(l.page, '[data-run-elsewhere]'), 'the four-step wizard offers a league on Dribl or another system its own way in')
     check(/Dribl or another system/i.test(await words(l.page, '[data-run-elsewhere]')), 'in plain words')
     await shots(l.page, 'wizard')

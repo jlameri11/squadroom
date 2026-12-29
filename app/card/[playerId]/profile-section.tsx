@@ -96,7 +96,7 @@ export function ProfileSection({ playerId, firstName }: { playerId: string; firs
               <button disabled={busy} onClick={() => void save('set_player_injury', { p_injured: false })} className="btn min-w-fit" data-injury-clear>
                 {busy ? 'Saving…' : 'Back playing'}
               </button>
-              <button onClick={() => { setNote(p.injured?.note ?? ''); setBack(p.injured?.back_about ?? ''); setError(null); setSheet('injury') }} className="btn-quiet min-w-fit" data-injury-change>
+              <button onClick={() => { setNote(p.injured?.note ?? ''); setBack(p.injured?.back_about ?? ''); setError(null); setSheet('injury') }} className="btn btn-quiet min-w-fit" data-injury-change>
                 Change the note
               </button>
             </div>
@@ -104,7 +104,7 @@ export function ProfileSection({ playerId, firstName }: { playerId: string; firs
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-ink-2">Carrying an injury? Let the coach know.</p>
-            <button onClick={() => { setNote(''); setBack(''); setError(null); setSheet('injury') }} className="btn-quiet min-w-fit" data-injury-flag>
+            <button onClick={() => { setNote(''); setBack(''); setError(null); setSheet('injury') }} className="btn btn-quiet min-w-fit" data-injury-flag>
               Mark as injured
             </button>
           </div>
@@ -176,7 +176,7 @@ export function ProfileSection({ playerId, firstName }: { playerId: string; firs
                 onClick={async () => { if (await save('set_player_injury', { p_injured: true, p_note: note.trim() || null, p_back_about: back || null })) setSheet(null) }}>
                 {busy ? 'Saving…' : 'Save'}
               </button>
-              <button onClick={() => setSheet(null)} className="btn-quiet min-w-fit">Not now</button>
+              <button onClick={() => setSheet(null)} className="btn btn-quiet min-w-fit">Not now</button>
             </div>
           </div>
         </Sheet>

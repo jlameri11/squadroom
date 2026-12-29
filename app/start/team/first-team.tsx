@@ -153,9 +153,9 @@ export function FirstTeam() {
                 {copied === 'link' ? 'Copied' : 'Copy the link'}
               </button>
               {typeof navigator !== 'undefined' && 'share' in navigator && (
-                <button onClick={() => void share()} className="btn-quiet min-w-fit" data-first-link-share>Share</button>
+                <button onClick={() => void share()} className="btn btn-quiet min-w-fit" data-first-link-share>Share</button>
               )}
-              <button onClick={() => void showQr()} className="btn-quiet min-w-fit" aria-expanded={Boolean(qr)} data-first-link-qr>
+              <button onClick={() => void showQr()} className="btn btn-quiet min-w-fit" aria-expanded={Boolean(qr)} data-first-link-qr>
                 {qr ? 'Hide the QR' : 'Show a QR code'}
               </button>
             </div>

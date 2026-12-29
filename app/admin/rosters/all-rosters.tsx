@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { DEFAULT_TZ } from '@/lib/time'
 import { count } from '@/lib/plural'
-import { rosterCsv, rosterFilled, type ClubRosters } from '@/lib/rosters'
+import { toCsv } from '@/lib/csv'
+import { rosterRows, rosterFilled, type ClubRosters } from '@/lib/rosters'
 
 /**
  * Hiro item 14 (0379): every roster of the club in one place. Under the
@@ -40,7 +41,7 @@ export function AllRosters({ orgId, timezone }: { orgId: string; timezone?: stri
   const total = rosterFilled(events)
 
   function download() {
-    const blob = new Blob([rosterCsv(data!.events)], { type: 'text/csv;charset=utf-8' })
+    const blob = new Blob([toCsv(rosterRows(data!.events))], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = `rosters-${data!.from}-to-${data!.to}.csv`
@@ -98,9 +99,11 @@ export function AllRosters({ orgId, timezone }: { orgId: string; timezone?: stri
                         {e.jobs.map((j) => (
                           <li key={j.id} className="flex items-baseline justify-between gap-3" data-roster-job>
                             <span className="text-ink-2">{j.title}</span>
-                            <span className="min-w-0 text-right" style={j.helpers.length < j.spots ? { color: 'var(--accent)' } : undefined}>
+                            <span className="min-w-0 text-right">
                               {j.helpers.length > 0 ? j.helpers.join(', ') : ''}
-                              {j.helpers.length < j.spots ? `${j.helpers.length > 0 ? ' · ' : ''}${j.spots - j.helpers.length} open` : ''}
+                              {j.helpers.length < j.spots && (
+                                <span style={{ color: 'var(--accent)' }}>{j.helpers.length > 0 ? ' · ' : ''}{j.spots - j.helpers.length} open</span>
+                              )}
                             </span>
                           </li>
                         ))}
@@ -122,7 +125,7 @@ export function AllRosters({ orgId, timezone }: { orgId: string; timezone?: stri
           </div>
         )}
         {data.events.length > 0 && (
-          <button onClick={download} className="btn-quiet mt-3 w-full" data-roster-download>Download as a spreadsheet</button>
+          <button onClick={download} className="btn btn-quiet mt-3 w-full" data-roster-download>Download as a spreadsheet</button>
         )}
       </section>
 

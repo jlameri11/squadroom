@@ -73,7 +73,7 @@ try {
   }
   const { data: team, error: tErr } = await admin.from('teams').insert({ academy_id: DEMO_ACADEMY, name: `${TAG} U9`, age_group: 'U9', season: '2099', status: 'active' }).select('id').single()
   if (tErr) throw new Error(`team: ${tErr.message}`)
-  const { error: eErr } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: team.id, type: 'training', title: `${TAG} training`, starts_at: new Date(Date.now() + 5 * 864e5).toISOString(), created_by: owner.session.user.id })
+  const { data: session, error: eErr } = await admin.from('events').insert({ academy_id: DEMO_ACADEMY, team_id: team.id, type: 'training', title: `${TAG} training`, starts_at: new Date(Date.now() + 5 * 864e5).toISOString(), created_by: owner.session.user.id }).select('id').single()
   if (eErr) throw new Error(`event: ${eErr.message}`)
   const born = `${new Date().getFullYear() - 9}-03-03`
   const kid = async (name, teamId = null) => {
@@ -91,7 +91,7 @@ try {
     const { data: chans } = await admin.from('channels').select('id').eq('team_id', team.id)
     const { count: chat } = await admin.from('channel_members').select('id', { count: 'exact', head: true }).eq('profile_id', p.id).in('channel_id', (chans ?? []).map((c) => c.id))
     const training = (await p.client.rpc('my_training', { p_academy: DEMO_ACADEMY })).data
-    return { member: am?.status === 'active', linked: Boolean(pg), squad: Boolean(tm), chat: (chat ?? 0) >= 1, toAnswer: JSON.stringify(training ?? '').includes(`${TAG} training`) }
+    return { member: am?.status === 'active', linked: Boolean(pg), squad: Boolean(tm), chat: (chat ?? 0) >= 1, toAnswer: Boolean(training?.events?.[session.id]) }
   }
   const whole = (r) => r.member && r.linked && r.squad && r.chat && r.toAnswer
 
@@ -165,6 +165,8 @@ try {
     check(imp.error == null && imp.data.created === 4, 'the roster is imported: four players', imp.error?.message ?? JSON.stringify(imp.data))
     check((await coach.client.rpc('import_guardians', { p_academy: DEMO_ACADEMY, p_rows: rows, p_batch: batch })).error?.code === '42501', 'a coach may import a roster but not its parents (owners, admins and the Registrar only)')
     const g = await owner.client.rpc('import_guardians', { p_academy: DEMO_ACADEMY, p_rows: rows, p_batch: batch })
+    const { data: au } = await admin.auth.admin.getUserById(filed.id)
+    console.log(`    (the filed parent's sign-in: ${au?.user?.email}, confirmed ${Boolean(au?.user?.email_confirmed_at)})`)
     check(g.error == null && g.data.linked === 1 && g.data.waiting === 1 && g.data.skipped.length === 1 && /email address/.test(g.data.skipped[0].why), 'the parents: 1 linked now, 1 waiting, 1 line refused with the reason, and the line with only a mobile left alone', g.error?.message ?? JSON.stringify(g.data))
     const { data: kids } = await admin.from('players').select('id, full_name').eq('academy_id', DEMO_ACADEMY).like('full_name', `${TAG}%`)
     const id = (n) => kids.find((k) => k.full_name === `${TAG} ${n}`)?.id
