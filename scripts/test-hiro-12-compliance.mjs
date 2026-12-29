@@ -19,7 +19,7 @@
 // Demo Academy only. No clearance row is written: the suite reads the demo
 // as it stands (Marcus coaches the U8s with no check on file) and removes
 // the reminders and notifications it made.
-import { hiroSuite, DEMO_ACADEMY, sleep } from './_hiro-suite.mjs'
+import { hiroSuite, DEMO_ACADEMY, RAVENS, sleep } from './_hiro-suite.mjs'
 import { STATE_ORDER } from '../lib/compliance.ts'
 
 const KEY = 'compliance'
@@ -29,8 +29,8 @@ const { admin, stranger, check, head, who, cookieOf, sessionCookie, get, setSwit
 const { owner, coach, parent, ravens } = who
 
 async function tidy() {
-  await admin.from('compliance_reminders').delete().eq('academy_id', DEMO_ACADEMY)
-  await admin.from('notification_queue').delete().eq('academy_id', DEMO_ACADEMY).in('kind', ['wwcc_expiring', 'accreditation_expiring']).eq('payload->>reminder', 'true')
+  await admin.from('compliance_reminders').delete().in('academy_id', [DEMO_ACADEMY, RAVENS])
+  await admin.from('notification_queue').delete().in('academy_id', [DEMO_ACADEMY, RAVENS]).in('kind', ['wwcc_expiring', 'accreditation_expiring']).eq('payload->>reminder', 'true')
 }
 await tidy()
 const { data: clearancesBefore } = await admin.from('staff_clearances').select('id, profile_id, outcome, expires_on, number').eq('academy_id', DEMO_ACADEMY).order('id')
@@ -92,11 +92,19 @@ try {
     check(Boolean(after.wwcc.reminded_at), 'the dashboard shows when he was last reminded')
     const fine = d.people.find((p) => p.wwcc.state === 'current')
     if (fine) check((await owner.client.rpc('compliance_remind', { p_academy: DEMO_ACADEMY, p_profile: fine.profile_id })).data?.result === 'fine', 'nobody whose check is in order is reminded')
-    const missing = d.wwcc.missing
-    const all = await owner.client.rpc('compliance_remind_all', { p_academy: DEMO_ACADEMY })
-    check(all.error == null && all.data.sent === missing - 1 && all.data.already_today === 1, `"Remind all missing": ${all.data?.sent} sent, Marcus left alone today`, all.error?.message ?? JSON.stringify(all.data) + ` of ${missing}`)
-    const { count: logged } = await admin.from('compliance_reminders').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY)
+    // "Remind all" is proven in the second demo club, whose only staff is its demo owner: the Demo
+    // Academy has a real person among its coaches, and a suite never sends a real person anything.
+    await setSwitch(KEY, true, RAVENS)
+    const rd = (await ravens.client.rpc('compliance_dashboard', { p_academy: RAVENS })).data
+    const missing = rd.wwcc.missing
+    const all = await ravens.client.rpc('compliance_remind_all', { p_academy: RAVENS })
+    check(all.error == null && missing >= 1 && all.data.sent === missing && all.data.already_today === 0, `"Remind all missing": ${all.data?.sent} sent`, all.error?.message ?? JSON.stringify(all.data) + ` of ${missing}`)
+    const again = await ravens.client.rpc('compliance_remind_all', { p_academy: RAVENS })
+    check(again.data?.sent === 0 && again.data.already_today === missing, 'and again the same day: nobody is sent a second one')
+    const { count: logged } = await admin.from('compliance_reminders').select('id', { count: 'exact', head: true }).eq('academy_id', RAVENS)
     check(logged === missing, 'every one of them is recorded once')
+    const { count: loggedHere } = await admin.from('compliance_reminders').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).neq('profile_id', MARCUS)
+    check(loggedHere === 0, 'and in the Demo Academy nobody but Marcus was sent anything')
     check((await owner.client.rpc('compliance_remind', { p_academy: DEMO_ACADEMY, p_profile: MARCUS, p_what: 'licence' })).error != null, 'a certificate reminder is refused while the club has no Coaching certificates')
   }
 
@@ -110,7 +118,8 @@ try {
     check(d2.people.filter((p) => !p.is_coach).every((p) => p.licence === null), 'someone who does not coach is not asked for one')
     const sum = ['current', 'expiring_30', 'expiring_60', 'expired', 'missing'].reduce((n, st) => n + d2.licences[st], 0)
     check(sum === coaches.length, 'and the certificate counts add up to the coaches')
-    const none = coaches.find((p) => p.licence.state === 'missing')
+    // Marcus and nobody else: the first coach on the list may be a real person.
+    const none = coaches.find((p) => p.profile_id === MARCUS && p.licence.state === 'missing')
     if (none) {
       const r = await owner.client.rpc('compliance_remind', { p_academy: DEMO_ACADEMY, p_profile: none.profile_id, p_what: 'licence' })
       check(r.data?.result === 'sent', 'a coach with no certificate on file can be reminded of that, separately from the check', r.error?.message ?? JSON.stringify(r.data))
@@ -175,14 +184,30 @@ try {
     await sleep(300)
     check(/Anyone already reminded today is left alone/.test(await words(o.page, '[data-compliance-confirm]')), '"Remind all missing" asks once, and says who is left alone')
     await shots(o.page, 'remind-all', '[data-compliance-confirm]')
-    await tap(o.page, '[data-compliance-confirm-all]')
-    await sleep(1800)
-    check(/already reminded today|reminders? sent/.test(await words(o.page, '[data-compliance-note]')), 'and reports what was sent')
+    await tap(o.page, '[data-compliance-confirm-no]')
+    await sleep(1200)
+    {
+      const { count: others } = await admin.from('compliance_reminders').select('id', { count: 'exact', head: true }).eq('academy_id', DEMO_ACADEMY).neq('profile_id', MARCUS)
+      const open = await has(o.page, '[data-compliance-confirm]')
+      check(!open && others === 0, '"Not now" closes it and sends nothing', `sheet ${open ? 'open' : 'closed'}, ${others} sent to others`)
+    }
     await tap(o.page, '[data-compliance-what="licence"]')
     await sleep(500)
     check(/coach/i.test(await words(o.page, '[data-compliance-counts]')), 'Coaching certificates is the same view for the coaches')
     await shots(o.page, 'certificates')
     await o.context.close()
+
+    // The confirm itself, on a phone, in the second demo club (see above).
+    await admin.from('compliance_reminders').delete().eq('academy_id', RAVENS)
+    const rv = await phone(sessionCookie(ravens))
+    await rv.go('/admin/compliance', '[data-compliance-people]')
+    await tap(rv.page, '[data-compliance-remind-all]')
+    await rv.page.waitForSelector('[data-compliance-confirm]', { timeout: 10000 }).catch(() => null)
+    await sleep(300)
+    await tap(rv.page, '[data-compliance-confirm-all]')
+    await sleep(1800)
+    check(/reminders? sent/.test(await words(rv.page, '[data-compliance-note]')), 'confirmed, it reports what was sent', await words(rv.page, '[data-compliance-note]').catch(() => ''))
+    await rv.context.close()
 
     const c = await phone(sessionCookie(coach))
     await c.go('/admin/compliance', 'body')

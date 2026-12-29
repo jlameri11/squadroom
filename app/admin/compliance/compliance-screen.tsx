@@ -235,7 +235,7 @@ export function ComplianceScreen() {
               <button onClick={() => void remindAll()} disabled={busy !== null} className="min-w-fit flex-1 rounded-md px-4 py-3 font-semibold text-brand-ink disabled:opacity-50" style={{ background: 'var(--brand)' }} data-compliance-confirm-all>
                 {busy === 'all' ? 'Sending…' : 'Send the reminders'}
               </button>
-              <button onClick={() => setConfirmAll(false)} className="min-w-fit rounded-md border px-4 py-3 text-sm font-semibold" style={{ borderColor: 'var(--line)' }}>
+              <button data-compliance-confirm-no onClick={() => setConfirmAll(false)} className="min-w-fit rounded-md border px-4 py-3 text-sm font-semibold" style={{ borderColor: 'var(--line)' }}>
                 Not now
               </button>
             </div>

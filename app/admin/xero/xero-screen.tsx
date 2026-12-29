@@ -327,7 +327,7 @@ export function XeroScreen() {
         </div>
         <p className="mt-1 text-xs text-ink-2">
           Who you paid for a day&apos;s coaching, canteen or set-up — a record for your books. Squadroom pays nobody and keeps no bank details.
-          {staff && staff.unpaid_cents > 0 ? ` ${money(staff.unpaid_cents)} is recorded as not yet paid.` : ''}
+          {staff && staff.unpaid_cents > 0 ? ` ${money(staff.unpaid_cents)} in all is recorded as not yet paid, these days and others.` : ''}
         </p>
         {staff && staff.rows.length === 0 && <p className="mt-2 text-sm text-ink-3">No records in these days.</p>}
         <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2">
