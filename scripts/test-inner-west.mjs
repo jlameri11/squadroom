@@ -86,7 +86,7 @@ head('3. The demo logins, each on their own lean Home with something on it')
 // are drawn in capitals, so they are matched whatever their case.
 const RUNS = 'Home|Fixtures|Teams|Chat', COACHES = 'Home|Fixtures|My team|Chat', FAMILY = 'Home|Fixtures|Chat'
 const LOGINS = [
-  ['iw.president@squadroom-demo.test', 'President', { kind: 'owner', word: 'Admin', tabs: RUNS, first: 'registrations', says: /registrations/i }],
+  ['iw.president@squadroom-demo.test', 'President', { kind: 'owner', word: 'Owner', tabs: RUNS, first: 'registrations', says: /registrations/i }],
   ['iw.secretary@squadroom-demo.test', 'Secretary', { kind: 'owner', word: 'Admin', tabs: RUNS, first: 'registrations', says: /registrations/i }],
   ['iw.registrar@squadroom-demo.test', 'Registrar', { kind: 'owner', word: 'Registrar', tabs: RUNS, first: 'registrations', says: /registrations/i }],
   ['iw.treasurer@squadroom-demo.test', 'Treasurer', { kind: 'owner', word: 'Treasurer', tabs: RUNS, first: 'job', says: /who owes \$[\d,]+/i }],

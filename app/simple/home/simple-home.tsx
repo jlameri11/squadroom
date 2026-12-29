@@ -7,7 +7,7 @@ import { Sheet } from '@/components/sheet'
 import { invalidateScreen, prefetchScreen, useScreen } from '@/lib/hooks/use-screen'
 import { hatFor, wearHat } from '@/lib/lean'
 import { getOrg, setOrg, useOrg, useReconcileOrg } from '@/lib/org'
-import { roleWordFor } from '@/lib/role-word'
+import { hatWordFor } from '@/lib/role-word'
 import { createClient } from '@/lib/supabase/client'
 import { DEFAULT_TZ, kickOff } from '@/lib/time'
 import { CoachHome } from './coach-home'
@@ -19,8 +19,6 @@ import { TeenHome, type PlayerHome } from './teen-home'
 import { HighlightsToReview } from '@/components/highlights/to-review'
 import type { SimpleHomeData } from './types'
 
-const HAT_WORD: Record<string, string> = { parent: 'Parent', player: 'Player', coach: 'Coach', owner: 'Admin', league: 'Organiser' }
-const hatWord = (persona: string) => roleWordFor(persona, HAT_WORD[persona] ?? 'Member')
 
 type Setup = { done: number; total: number; complete: boolean; completed_at: string | null }
 
@@ -105,6 +103,8 @@ export function SimpleHome() {
 
   const academy = data.academy
   const tz = academy.timezone || DEFAULT_TZ
+  // A hat's word here: the `owner` hat is an owner's or an admin's, and this membership's role says which.
+  const hatWord = (persona: string) => hatWordFor(persona, data.role)
   const refresh = () => {
     invalidateScreen('simple_home')
     invalidateScreen('player_home')
@@ -247,7 +247,7 @@ export function SimpleHome() {
                     <button key={o.id} onClick={() => goTo(o.id)} className="row w-full text-left" data-switch={o.id}>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{o.name}</span>
-                        <span className="block truncate text-xs text-ink-3">{hatWord(o.persona)}</span>
+                        <span className="block truncate text-xs text-ink-3">{hatWordFor(o.persona, o.role)}</span>
                       </span>
                       <span className="flex-none text-lg text-ink-3" aria-hidden>›</span>
                     </button>

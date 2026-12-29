@@ -14,7 +14,7 @@ import { playerSample } from '@/lib/desk/player'
 import { invalidateScreen } from '@/lib/hooks/use-screen'
 import { wearHat } from '@/lib/lean'
 import { getOrg, setOrg } from '@/lib/org'
-import { roleWordFor } from '@/lib/role-word'
+import { hatWordFor } from '@/lib/role-word'
 import { teamAdderFrom } from '@/app/admin/teams/new-team'
 import { DeskActionSheet, type DeskTask } from './desk-actions'
 
@@ -33,8 +33,6 @@ import { DeskActionSheet, type DeskTask } from './desk-actions'
  * login — whose frame is dark whatever the theme, as designed.
  */
 
-const HAT_WORD: Record<string, string> = { parent: 'Parent', player: 'Player', coach: 'Coach', owner: 'Owner', league: 'Organiser' }
-const hatWord = (persona: string) => roleWordFor(persona, HAT_WORD[persona] ?? 'Member')
 
 export default function DeskChrome({ kind }: { kind: DeskKind }) {
   const data = useDeskData(kind)
@@ -96,6 +94,8 @@ const MENU_NAME: Record<DeskKind, string> = { club: 'Club menu', coach: 'Coach m
 function SideMenu({ kind, data }: { kind: DeskKind; data: DeskData }) {
   const pathname = usePathname()
   const home = data.home
+  // A hat's word here: the `owner` hat is an owner's or an admin's, and this membership's role says which.
+  const hatWord = (persona: string) => hatWordFor(persona, home?.role)
   const academy = home?.academy
   const unread = (data.chat?.channels ?? []).reduce((n, c) => n + (c.muted ? 0 : c.unread_count), 0)
 
@@ -449,6 +449,8 @@ function NewMenu({ kind, data, onTask }: { kind: DeskKind; data: DeskData; onTas
 function PersonMenu({ data }: { data: DeskData }) {
   const { open, setOpen, ref } = useMenu()
   const home = data.home
+  // A hat's word here: the `owner` hat is an owner's or an admin's, and this membership's role says which.
+  const hatWord = (persona: string) => hatWordFor(persona, home?.role)
   const name = home?.me?.name ?? ''
   const initials = name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '·'
   const hats = home?.hats ?? []
@@ -512,7 +514,7 @@ function PersonMenu({ data }: { data: DeskData }) {
             <button key={o.id} type="button" role="menuitem" onClick={() => goTo(o.id)} className={MENU_ROW} data-switch={o.id}>
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{o.name}</span>
-                <span className="block truncate text-xs font-normal text-ink-3">{hatWord(o.persona)}</span>
+                <span className="block truncate text-xs font-normal text-ink-3">{hatWordFor(o.persona, o.role)}</span>
               </span>
             </button>
           ))}

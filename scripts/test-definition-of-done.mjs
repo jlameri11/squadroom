@@ -306,7 +306,7 @@ try {
   const COACHES = { kind: 'coach', tabs: 'Home|Fixtures|My team|Chat', blocks: ['next'] }
   const FAMILY = { kind: 'parent', tabs: 'Home|Fixtures|Chat' }
   const HOME = {
-    president:   { ...RUNS, word: 'Admin', blocks: ['registrations', 'teams', 'fixtures'], needs: ['registrations', 'teams'] },
+    president:   { ...RUNS, word: 'Owner', blocks: ['registrations', 'teams', 'fixtures'], needs: ['registrations', 'teams'] },
     secretary:   { ...RUNS, word: 'Admin', blocks: ['registrations', 'teams', 'fixtures'], needs: ['registrations', 'teams'] },
     registrar:   { ...RUNS, word: 'Registrar', blocks: ['registrations', 'teams', 'fixtures'], needs: ['registrations', 'teams'] },
     treasurer:   { ...RUNS, word: 'Treasurer', blocks: ['job', 'teams', 'fixtures'], needs: ['job', 'teams'], job: /who owes/i, says: /\$[\d,]+/ },

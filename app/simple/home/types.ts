@@ -47,7 +47,8 @@ export type SimpleHomeData = {
   role: string | null
   persona: string
   hats: string[]
-  switch: { id: string; name: string; type: string; persona: string }[]
+  /** Elsewhere this person belongs; `role` is their own role there (it names the `owner` hat: Owner or Admin). */
+  switch: { id: string; name: string; type: string; role?: string | null; persona: string }[]
   kind: 'owner' | 'coach' | 'parent' | 'organiser'
   called_off: { id: string; title: string; starts_at: string } | null
   owner?: OwnerData

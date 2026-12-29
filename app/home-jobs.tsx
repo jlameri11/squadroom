@@ -6,6 +6,7 @@ import { getOrg, setOrg } from '@/lib/org'
 import { invalidateScreen, useScreen } from '@/lib/hooks/use-screen'
 import { DEFAULT_TZ } from '@/lib/time'
 import { WhenOn } from '@/components/when-on'
+import { hatWordFor, isKnownHat } from '@/lib/role-word'
 import { RoleRequests } from '@/app/admin/requests/role-requests'
 
 type Job = { id: string; label: string; detail: string | null; href: string; count: number }
@@ -57,20 +58,6 @@ const HEADING: Record<Persona, string> = {
   volunteers: 'Volunteers',
 }
 
-const PERSONA_WORD: Record<Persona, string> = {
-  parent: 'Parent',
-  player: 'Player',
-  coach: 'Coach',
-  owner: 'Admin',
-  league: 'Organiser',
-  president: 'President',
-  treasurer: 'Treasurer',
-  registrar: 'Registrar',
-  coordinator: 'Coordinator',
-  manager: 'Team manager',
-  welfare: 'Welfare officer',
-  volunteers: 'Volunteers',
-}
 
 /** The hat being worn on this organisation's Home, remembered per organisation (0237). */
 const hatKey = (org: string) => `squadroom.hat:${org}`
@@ -146,7 +133,7 @@ export function HomeJobs({ onJobs }: { onJobs?: (jobs: JobsHandoff) => void }) {
   const ann = data.announcement && isFreshAnnouncement(data.announcement.created_at) ? data.announcement : null
   // A parent's jobs are rows in Needs you, not a strip above it: one list.
   const tiles = data.persona !== 'parent'
-  const hats = (data.hats ?? []).filter((h) => h in PERSONA_WORD)
+  const hats = (data.hats ?? []).filter((h) => isKnownHat(h))
 
   return (
     <section className="px-3.5 pt-4" data-persona={data.persona}>
@@ -164,7 +151,7 @@ export function HomeJobs({ onJobs }: { onJobs?: (jobs: JobsHandoff) => void }) {
                 ? { background: 'var(--brand)', color: 'var(--brand-ink)', borderColor: 'var(--brand)' }
                 : { borderColor: 'var(--line)', background: 'var(--surface)', color: 'var(--ink-2)' }}
             >
-              {PERSONA_WORD[h]}
+              {hatWordFor(h, data.role)}
             </button>
           ))}
         </div>
@@ -175,7 +162,7 @@ export function HomeJobs({ onJobs }: { onJobs?: (jobs: JobsHandoff) => void }) {
             className="flex-none rounded-full px-3 py-1.5 text-xs font-semibold"
             style={{ background: 'var(--brand)', color: 'var(--brand-ink)' }}
           >
-            {PERSONA_WORD[data.persona]} here
+            {hatWordFor(data.persona, data.role)} here
           </span>
           {data.switch.map((o) => (
             <button
@@ -185,7 +172,7 @@ export function HomeJobs({ onJobs }: { onJobs?: (jobs: JobsHandoff) => void }) {
               className="flex-none rounded-full border px-3 py-1.5 text-xs font-semibold"
               style={{ borderColor: 'var(--line)', background: 'var(--surface)', color: 'var(--ink-2)' }}
             >
-              {o.name} · {PERSONA_WORD[o.persona]}
+              {o.name} · {hatWordFor(o.persona, o.role)}
             </button>
           ))}
         </div>
