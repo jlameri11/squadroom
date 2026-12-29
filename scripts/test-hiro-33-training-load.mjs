@@ -83,19 +83,22 @@ try {
 
   head('3. Weeks, the ratio and the flags')
   // History, written directly (older than a person may log for): Leo light, others[0] heavy, others[2] nothing.
-  for (const [e, p, rpe] of [[old1, LEO, 3], [old2, LEO, 3], [old1, others[0], 9], [old2, others[0], 9], [old1, others[1], 5], [old2, others[1], 5]]) {
+  for (const [e, p, rpe] of [[old1, LEO, 3], [old2, LEO, 3], [old1, others[0], 9], [old2, others[0], 9], [old1, others[1], 6], [old2, others[1], 6]]) {
     const ins = await admin.from('training_loads').insert({ event_id: e.id, player_id: p, academy_id: DEMO_ACADEMY, team_id: U8, rpe, minutes: 60, session_at: e.starts_at, logged_as: 'coach' })
     if (ins.error) throw new Error(ins.error.message)
   }
   await admin.from('training_loads').delete().eq('event_id', tr.id).eq('player_id', others[0])
   await admin.from('training_loads').delete().eq('event_id', game.id).eq('player_id', others[0])
+  await coach.client.rpc('log_rpe', { p_event: tr.id, p_player: others[5], p_rpe: 7 })
   const team = (await coach.client.rpc('team_load', { p_team: U8 })).data
   const tp = (id) => team.players.find((p) => p.id === id)
   check(tp(LEO).acute === 945 && tp(LEO).flag === 'spike' && tp(LEO).ratio > 1.5, `Leo: 945 in the last 7 days against a usual week of ${tp(LEO).chronic} — "a spike" (${tp(LEO).ratio}×)`, JSON.stringify(tp(LEO)).slice(0, 160))
   check(tp(others[0]).flag === 'drop' && tp(others[0]).acute === 0, 'a player with heavy earlier weeks and nothing this week: "a big drop"')
   check(tp(others[2]).flag === 'nothing_logged' && tp(others[1]).flag === 'steady', 'nobody answered for a player in two weeks: "nothing logged"; about the usual week: steady')
+  check(tp(others[5]).flag === 'starting' && tp(others[5]).acute === 630, 'a player whose first answer was this week is "just started", not a spike: there is nothing earlier to compare with', JSON.stringify(tp(others[5])))
   const thisWeek = team.weeks[team.weeks.length - 1]
-  check(team.weeks.length === 6 && team.weeks.reduce((n, w) => n + w.load, 0) === 945 + 360 + 360 + 1080 + 600 + 300 && thisWeek.load >= 0 && team.sessions.some((s) => s.event_id === tr.id && s.answered === 1), 'the squad: six weeks of load adding up to every answer, and its recent sessions with how many have answered', JSON.stringify(team.weeks))
+  const everyAnswer = ((await admin.from('training_loads').select('load').eq('team_id', U8)).data ?? []).reduce((n, x) => n + x.load, 0)
+  check(team.weeks.length === 6 && team.weeks.reduce((n, w) => n + w.load, 0) === everyAnswer && everyAnswer > 0 && thisWeek.load >= 0 && team.sessions.some((s) => s.event_id === tr.id && s.answered === 2), 'the squad: six weeks of load adding up to every answer, and its recent sessions with how many have answered', JSON.stringify(team.weeks))
   const mine = (await parent.client.rpc('player_load', { p_player: LEO })).data
   check(mine?.flag === 'spike' && mine.weeks.length === 6 && mine.recent.length === 4 && mine.recent[0].load != null, 'the family reads their own child\'s weeks, flag and recent sessions')
 
@@ -138,7 +141,7 @@ try {
   {
     const { context, page } = await h.open(coach, `/calendar/${tr.id}`)
     await page.waitForSelector('[data-event-effort="coach"] [data-open-effort]', { timeout: 30000 })
-    check(/2 of 17 logged/.test(await h.text(page, '[data-event-effort="coach"]')), 'the coach\'s session page says how many are logged (2 of 17)')
+    check(/3 of 17 logged/.test(await h.text(page, '[data-event-effort="coach"]')), 'the coach\'s session page says how many are logged (3 of 17)')
     await h.tap(page, '[data-open-effort]')
     await page.waitForSelector('[data-squad-effort]')
     await h.type(page, `[data-effort-input="${others[3]}"]`, '5')
@@ -148,7 +151,7 @@ try {
     await page.evaluate(() => window.scrollBy(0, -90))
     await h.shot(page, 'squad-entry')
     await h.tap(page, '[data-save-effort]')
-    await page.waitForFunction(() => /4 of 17 logged/.test(document.querySelector('[data-event-effort="coach"]')?.innerText ?? ''), { timeout: 15000 })
+    await page.waitForFunction(() => /5 of 17 logged/.test(document.querySelector('[data-event-effort="coach"]')?.innerText ?? ''), { timeout: 15000 })
     check((await rowOf(tr.id, others[4]))?.load === 630, 'the coach fills in the rest down one list with a number pad')
     await context.close()
   }

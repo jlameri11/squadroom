@@ -9,7 +9,7 @@ import { LOAD_GUIDE } from '@/components/load/effort'
 
 type Player = { id: string; name: string; acute: number; chronic: number; ratio: number | null; flag: string; weeks: Week[] }
 type Team = { team: { id: string; name: string }; players: Player[]; weeks: (Week & { players: number })[]; sessions: { event_id: string; title: string; type: string; starts_at: string; answered: number }[] }
-const ORDER: Record<string, number> = { spike: 0, drop: 1, nothing_logged: 2, steady: 3 }
+const ORDER: Record<string, number> = { spike: 0, drop: 1, nothing_logged: 2, starting: 3, steady: 4 }
 
 export function LoadLoader({ teamId }: { teamId: string }) {
   return <ProTeamGate teamId={teamId} feature="training_load" name="Training load">{() => <Screen teamId={teamId} />}</ProTeamGate>

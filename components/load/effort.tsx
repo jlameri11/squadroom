@@ -17,6 +17,7 @@ export const FLAG: Record<string, { word: string; what: string; tone: 'no' | 'ma
   drop: { word: 'A big drop', what: 'Much less this week than the usual week.', tone: 'maybe' },
   nothing_logged: { word: 'Nothing logged', what: 'No effort logged in the last two weeks.', tone: 'quiet' },
   steady: { word: 'Steady', what: 'About the usual week.', tone: 'quiet' },
+  starting: { word: 'Just started', what: 'Not enough weeks yet to compare.', tone: 'quiet' },
 }
 const EFFORT = ['', 'Very easy', 'Easy', 'Easy', 'Moderate', 'Moderate', 'Hard', 'Hard', 'Very hard', 'Very hard', 'As hard as it gets']
 const line = { borderColor: 'var(--line)' }

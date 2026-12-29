@@ -45,7 +45,7 @@ export function FlagLine({ flag, ratio }: { flag: string; ratio?: number | null 
   return (
     <p className="text-sm" data-load-flag={flag}>
       <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={f.tone === 'no' ? { background: 'var(--no-bg)', color: 'var(--no)' } : { background: 'var(--surface-2)', color: 'var(--ink-2)' }}>{f.word}</span>{' '}
-      <span className="text-ink-2">{f.what}{ratio != null && flag !== 'nothing_logged' ? ` (${ratio.toFixed(1)} times the usual week.)` : ''}</span>
+      <span className="text-ink-2">{f.what}{ratio != null && (flag === 'spike' || flag === 'drop' || flag === 'steady') ? ` (${ratio.toFixed(1)} times the usual week.)` : ''}</span>
     </p>
   )
 }
