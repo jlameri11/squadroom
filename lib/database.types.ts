@@ -353,6 +353,7 @@ export type Database = {
           role: Database["public"]["Enums"]["academy_role"]
           roles: Database["public"]["Enums"]["academy_role"][]
           status: Database["public"]["Enums"]["member_status"]
+          via_family: boolean
         }
         ComputedFields: never
         Insert: {
@@ -365,6 +366,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["academy_role"]
           roles?: Database["public"]["Enums"]["academy_role"][]
           status?: Database["public"]["Enums"]["member_status"]
+          via_family?: boolean
         }
         Update: {
           academy_id?: string
@@ -376,6 +378,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["academy_role"]
           roles?: Database["public"]["Enums"]["academy_role"][]
           status?: Database["public"]["Enums"]["member_status"]
+          via_family?: boolean
         }
         Relationships: [
           {
@@ -12707,6 +12710,7 @@ export type Database = {
           profile_id: string
           role: Database["public"]["Enums"]["academy_role"]
           team_id: string
+          via_family: boolean
         }
         ComputedFields: never
         Insert: {
@@ -12716,6 +12720,7 @@ export type Database = {
           profile_id: string
           role?: Database["public"]["Enums"]["academy_role"]
           team_id: string
+          via_family?: boolean
         }
         Update: {
           academy_id?: string
@@ -12724,6 +12729,7 @@ export type Database = {
           profile_id?: string
           role?: Database["public"]["Enums"]["academy_role"]
           team_id?: string
+          via_family?: boolean
         }
         Relationships: [
           {
@@ -14164,6 +14170,10 @@ export type Database = {
           title: string
           url: string
         }[]
+      }
+      claim_membership: {
+        Args: { p_academy: string; p_profile: string; p_team?: string }
+        Returns: undefined
       }
       claim_notifications: {
         Args: { p_limit?: number }
